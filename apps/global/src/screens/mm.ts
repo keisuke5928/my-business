@@ -7,6 +7,7 @@ import { h, sheet, toast } from "../ui";
 import { busy, flagUnclear, notChecked, showSheet, speakJa, toastBi } from "../common";
 import { bi, btnBi, curLang, t, textBi, tl, trOf } from "../i18n";
 import { staffLangBar } from "./start";
+import { mmInstrBanner, mmInstrs } from "./instr";
 
 const open = new Set<string>();
 // 本人の言葉の訳がない決まりと言い方があれば、サーバーに足してもらう（言葉ごとに1回）
@@ -26,7 +27,7 @@ export function mmRules(): HTMLElement {
   ensureFilled();
   const my = mine(), list = [...S.rules].reverse();
   const fresh = list.filter((r) => !my[r.id]).length;
-  return h("div", { class: "view" }, staffLangBar(),
+  return h("div", { class: "view" }, staffLangBar(), mmInstrBanner(() => { S.tab = "today"; rerender(); }),
     h("section", { class: "hero" }, bi(t("welcome"), "lead"), fresh ? h("p", { class: "count" }, `${textBi(t("newMark"))} ${fresh}`) : null),
     list.length ? h("ul", { class: "cards" }, list.map((r) => ruleItem(r, !!my[r.id]))) : h("p", { class: "empty" }, bi(t("noRules"))));
 }
@@ -105,7 +106,7 @@ export function mmToday(): HTMLElement {
     catch (e) { toast("送れませんでした"); }
     busy(send as HTMLButtonElement, false);
   } });
-  return h("div", { class: "view" }, staffLangBar(), mood,
+  return h("div", { class: "view" }, staffLangBar(), mmInstrs(), mood,
     h("section", { class: "card" }, h("h2", null, bi(t("consultTitle"))), bi(t("consultNote"), "sub"), ta, h("label", { class: "check" }, anon, bi(t("anon"))), send),
     h("p", { class: "urgent" }, bi(t("urgent"))));
 }

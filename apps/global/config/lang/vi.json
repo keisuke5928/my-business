@@ -56,6 +56,17 @@
     "tabTalk": "Hội thoại",
     "tabToday": "Hôm nay",
     "ruby": "Furigana",
-    "lang": "Ngôn ngữ"
+    "lang": "Ngôn ngữ",
+    "instrTitle": "Chỉ dẫn",
+    "instrNew": "Chỉ dẫn mới",
+    "instrNone": "Chưa có chỉ dẫn.",
+    "aiTr": "Đây là bản dịch của AI. Nếu không hiểu, hãy hỏi.",
+    "instrDanger": "Đây là việc quan trọng. Hãy hỏi trực tiếp người phụ trách.",
+    "quizTitle": "Kiểm tra xem bạn đã hiểu chưa",
+    "quizRight": "Đúng rồi!",
+    "quizWrong": "Đáp án đúng:",
+    "next": "Tiếp",
+    "quizDone": "Cảm ơn bạn!",
+    "instrDone": "Đã kiểm tra"
   }
 }

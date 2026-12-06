@@ -56,6 +56,17 @@
     "tabTalk": "Percakapan",
     "tabToday": "Hari ini",
     "ruby": "Furigana",
-    "lang": "Bahasa"
+    "lang": "Bahasa",
+    "instrTitle": "Instruksi",
+    "instrNew": "Instruksi baru",
+    "instrNone": "Belum ada instruksi.",
+    "aiTr": "Ini terjemahan AI. Jika tidak jelas, silakan bertanya.",
+    "instrDanger": "Ini penting. Silakan tanya langsung kepada penanggung jawab.",
+    "quizTitle": "Mari cek pemahaman Anda",
+    "quizRight": "Benar!",
+    "quizWrong": "Jawaban yang benar:",
+    "next": "Berikutnya",
+    "quizDone": "Terima kasih!",
+    "instrDone": "Sudah dicek"
   }
 }

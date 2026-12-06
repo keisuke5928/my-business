@@ -13,7 +13,7 @@ const T = {
   mm: token("mm1", { gteam: "t1", grole: "mm" }), mm2: token("mm2", { gteam: "t1", grole: "mm" }), ja: token("ja1", { gteam: "t1", grole: "ja" }), lead: token("ld1", { gteam: "t1", grole: "leader" }), admin: token("ad1", { gteam: "t1", grole: "admin" }),
   other: token("x1", { gteam: "t2", grole: "admin" }), left: token("gone", { gteam: "t1", grole: "admin" }), op: token("op", { role: "operator" }), owner: "owner",
 };
-const val = (v) => typeof v === "number" ? { integerValue: String(v) } : typeof v === "boolean" ? { booleanValue: v } : v && typeof v === "object" ? { mapValue: { fields: fields(v) } } : { stringValue: String(v) };
+const val = (v) => Array.isArray(v) ? { arrayValue: { values: v.map(val) } } : typeof v === "number" ? { integerValue: String(v) } : typeof v === "boolean" ? { booleanValue: v } : v && typeof v === "object" ? { mapValue: { fields: fields(v) } } : { stringValue: String(v) };
 function fields(o) { return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, val(v)])); }
 async function req(method, path, who, body, mask) {
   const q = mask ? "?" + mask.map((m) => `updateMask.fieldPaths=${m}`).join("&") : "";
@@ -21,8 +21,9 @@ async function req(method, path, who, body, mask) {
   return r.status;
 }
 const get = (p, w) => req("GET", p, w), put = (p, w, b) => req("PATCH", p, w, b), patch = (p, w, b) => req("PATCH", p, w, b, Object.keys(b)), del = (p, w) => req("DELETE", p, w);
-async function list(parent, coll, who) {
-  const r = await fetch(`${FS}/${parent}:runQuery`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${T[who]}` }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], limit: 5 } }) });
+async function list(parent, coll, who, eq) {
+  const where = eq ? { fieldFilter: { field: { fieldPath: eq[0] }, op: "EQUAL", value: val(eq[1]) } } : undefined;
+  const r = await fetch(`${FS}/${parent}:runQuery`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${T[who]}` }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], where, limit: 5 } }) });
   return r.status;
 }
 const A = (s) => s === 200, D = (s) => s === 403;
@@ -83,6 +84,29 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("すれちがいは外国人スタッフからは見えない", D(await get(`${t}/troubles/x1`, "mm")) && D(await list(t, "troubles", "mm")));
   ok("「わかりにくい」はだれでも送れる", A(await put(`${t}/flags/f1`, "mm", { kind: "rule", target: "r1", lang: "my", by: "mm1", at: now })));
   ok("「わかりにくい」を読むのは日本人スタッフと担当者", D(await get(`${t}/flags/f1`, "mm")) && A(await get(`${t}/flags/f1`, "ja")) && A(await get(`${t}/flags/f1`, "lead")));
+  // 指示とクイズ（P0-1）
+  const quiz = [{ q: "何枚？", choices: ["1", "2", "3"], answer: 1, tr: { my: { q: "ဘယ်နှစ်ခု", choices: ["1", "2", "3"] } } }];
+  const ins = { ja: "タオルを2枚", easy: "タオルを 2枚{まい}", level: "N4", tr: { my: { text: "မ", back: "" } }, quiz, danger: "", to: "all", by: "ja1", at: now };
+  ok("日本人スタッフは指示を送れる（全員あて）", A(await put(`${t}/instructions/i1`, "ja", ins)));
+  ok("現場リーダーは1人あてに送れる", A(await put(`${t}/instructions/i2`, "lead", { ...ins, to: "mm1", by: "ld1" })));
+  ok("外国人スタッフは指示を送れない", D(await put(`${t}/instructions/i3`, "mm", { ...ins, by: "mm1" })));
+  ok("危ない話題の指示に、クイズはつけられない", D(await put(`${t}/instructions/i4`, "ja", { ...ins, danger: "allergy" })) && A(await put(`${t}/instructions/i5`, "ja", { ...ins, danger: "allergy", quiz: [] })));
+  ok("決まっていないレベルや項目は入れられない", D(await put(`${t}/instructions/i6`, "ja", { ...ins, level: "N1" })) && D(await put(`${t}/instructions/i7`, "ja", { ...ins, name: "山田" })));
+  ok("全員あての指示は外国人スタッフが読める", A(await get(`${t}/instructions/i1`, "mm2")) && A(await list(t, "instructions", "mm2", ["to", "all"])));
+  ok("1人あての指示は、ほかの外国人スタッフは読めない", A(await get(`${t}/instructions/i2`, "mm")) && D(await get(`${t}/instructions/i2`, "mm2")) && A(await list(t, "instructions", "mm", ["to", "mm1"])) && D(await list(t, "instructions", "mm2", ["to", "mm1"])));
+  ok("外国人スタッフは指示を全部まとめては読めない", D(await list(t, "instructions", "mm")));
+  ok("日本人スタッフは、ほかの人が送った指示を読めない", D(await get(`${t}/instructions/i2`, "ja")) && A(await get(`${t}/instructions/i1`, "ja")) && A(await list(t, "instructions", "ja", ["by", "ja1"])));
+  ok("担当者は全部の指示を読める", A(await list(t, "instructions", "admin")));
+  ok("指示は直せない（取り消して送り直す）", D(await patch(`${t}/instructions/i1`, "ja", { ja: "変える" })));
+  ok("本人は「読んだ」「わかった」とクイズの答えを残せる", A(await put(`${t}/instrReads/i1_mm1`, "mm", { instr: "i1", uid: "mm1", sender: "ja1", seenAt: now })) && A(await patch(`${t}/instrReads/i1_mm1`, "mm", { okAt: now, picks: [1], correct: 1, total: 1 })));
+  ok("ほかの人の名前では残せない", D(await put(`${t}/instrReads/i1_mm2`, "mm", { instr: "i1", uid: "mm2", sender: "ja1", seenAt: now })) && D(await put(`${t}/instrReads/i1_mm2`, "mm", { instr: "i1", uid: "mm1", sender: "ja1", seenAt: now })));
+  ok("自分あてでない指示には残せない", D(await put(`${t}/instrReads/i2_mm2`, "mm2", { instr: "i2", uid: "mm2", sender: "ld1", seenAt: now })));
+  ok("送った人をいつわれない", D(await put(`${t}/instrReads/i1_mm2`, "mm2", { instr: "i1", uid: "mm2", sender: "ld1", seenAt: now })));
+  await put(`${t}/instrReads/i2_mm1`, "mm", { instr: "i2", uid: "mm1", sender: "ld1", seenAt: now });
+  ok("クイズの結果：日本人スタッフは読めない", D(await get(`${t}/instrReads/i1_mm1`, "ja")) && D(await list(t, "instrReads", "ja", ["sender", "ja1"])));
+  ok("クイズの結果：現場リーダーは自分が送った指示の分だけ", A(await get(`${t}/instrReads/i2_mm1`, "lead")) && D(await get(`${t}/instrReads/i1_mm1`, "lead")) && A(await list(t, "instrReads", "lead", ["sender", "ld1"])));
+  ok("クイズの結果：担当者は読める。ほかの外国人スタッフは読めない", A(await get(`${t}/instrReads/i1_mm1`, "admin")) && D(await get(`${t}/instrReads/i1_mm1`, "mm2")));
+  ok("ほかのチームの人は指示を読めない", D(await get(`${t}/instructions/i1`, "other")));
   // 名前、コード
   ok("自分の呼び名と同意は書ける", A(await patch(`${t}/members/mm1`, "mm", { nick: "ミン", consentAt: now })));
   ok("自分の言葉とふりがなの設定は書ける", A(await patch(`${t}/members/mm1`, "mm", { nick: "ミン", lang: "vi", ruby: false })));

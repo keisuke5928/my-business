@@ -13,9 +13,9 @@ import examples from "../../config/examples.json";
 import guide from "../../config/guide.json";
 
 // 言葉ごとの訳と、戻した日本語
-const backBox = (tr: Record<string, Tr | { text: string; back?: string }>) => h("div", { class: "trans" },
+export const backBox = (tr: Record<string, Tr | { text: string; back?: string }>) => h("div", { class: "trans" },
   Object.entries(tr).map(([c, x]) => h("div", { class: "tr1" }, h("span", { class: "lname" }, langName(c)), h("p", { lang: c }, x.text), h("p", { class: "back" }, h("b", null, "戻した日本語："), x.back || "（なし）"))));
-const langsLabel = (ls: string[]) => ls.map(langName).join("、");
+export const langsLabel = (ls: string[]) => ls.map(langName).join("、");
 const uncheckedLangs = (tr: TrMap, checked: Record<string, boolean>) => Object.keys(tr).filter((c) => !checked[c]);
 
 // ---------- 決まり ----------
@@ -103,8 +103,9 @@ async function insertExamples(): Promise<void> {
 }
 
 // ---------- 会話 ----------
-const talkDraft: { text: string; result: Easy | null; busy: boolean } = { text: "", result: null, busy: false };
+const talkDraft: { uid: string; text: string; result: Easy | null; busy: boolean } = { uid: "", text: "", result: null, busy: false };
 export function jaTalk(): HTMLElement {
+  if (talkDraft.uid !== S.uid) Object.assign(talkDraft, { uid: S.uid, text: "", result: null, busy: false });
   const langs = teamLangs();
   const theirs = S.phrases.filter((p) => p.from === "mm"), mine = S.phrases.filter((p) => p.from === "ja");
   // 書きかけの文と、直した結果は、画面が描き直されても残す（ほかの人が言い方を足したときなど）

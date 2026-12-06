@@ -2,7 +2,7 @@
 // AIは、Claudeのアプリの「sample」で本物のClaudeを使う。使えないときは、例の言い方のミャンマー語訳を使い、なければ見本の印をつけて返す。
 import { store } from "../../note/demo/store";
 import { getAuth } from "./auth";
-import { prompt, userText, clean, cleanLangs, langName, type AiKind } from "../src/lib/ai";
+import { prompt, userText, clean, cleanLangs, cleanLevel, langName, sampleInstr, type AiKind } from "../src/lib/ai";
 import { dangerKind } from "../src/lib/danger";
 import { FILL_MAX, STAFF_SIDE, makeCode, moodPatch, nextStreak, type Streak } from "../src/lib/team";
 import examples from "../config/examples.json";
@@ -26,6 +26,7 @@ void sample();
 const SAMPLE_TEXT: Record<string, string> = { my: "（နမူနာ）", en: "(sample translation)", vi: "(bản dịch mẫu)", id: "(contoh terjemahan)", ne: "(नमुना अनुवाद)" };
 const ex = (t: string) => examples.phrases.find((p) => p.ja === t || p.my === t) || examples.rules.find((r) => r.ja === t || r.my === t || r.why === t);
 function fake(kind: AiKind, text: string, langs: string[]): Data {
+  if (kind === "instr") return sampleInstr(text, langs, (c) => `${SAMPLE_TEXT[c] || "(sample)"} ${langName(c)}`) as unknown as Data;
   const e = ex(text.trim());
   if (kind === "x2ja") return { ja: e ? e.ja : `（見本：ここに日本語訳が出ます）${text}`, risk: "" };
   const tr: Data = {};
@@ -33,11 +34,11 @@ function fake(kind: AiKind, text: string, langs: string[]): Data {
   if (kind === "easy") return { easy: text.replace(/適当に|なるべく|とりあえず/g, "").trim(), ruby: [], tr };
   return { tr };
 }
-async function translate(kind: AiKind, text: string, langs: string[]): Promise<Data> {
+async function translate(kind: AiKind, text: string, langs: string[], level = "N4"): Promise<Data> {
   const s = await sample();
   if (s) {
     try {
-      const r = clean(kind, await s.json(`${prompt(kind, langs)}\n\n${userText(text)}`, { modelTier: "quick" }), langs) as unknown as Data;
+      const r = clean(kind, await s.json(`${prompt(kind, langs, level)}\n\n${userText(text)}`, { modelTier: "quick" }), langs) as unknown as Data;
       if (kind === "x2ja" ? r.ja : Object.keys(r.tr as Data).length === langs.length) return r;
     } catch (e) { if ((e as { code?: string }).code === "not_granted") { aiMode = "fake"; sp = Promise.resolve(null); tell(); } }
   }
@@ -49,10 +50,11 @@ const handlers: Record<string, (d: Data) => Promise<unknown>> = {
   async glbAi(d) {
     const m = me(); if (!m.team) throw err("permission-denied", "チームに入っていません");
     const kind = String(d.kind) as AiKind, text = String(d.text || "").trim().slice(0, 1500), langs = cleanLangs(d.langs);
-    if (!["ja2x", "x2ja", "easy"].includes(kind) || !text) throw err("invalid-argument", "文が空です");
+    if (!["ja2x", "x2ja", "easy", "instr"].includes(kind) || !text) throw err("invalid-argument", "文が空です");
     if (kind !== "x2ja" && !langs.length) throw err("invalid-argument", "訳す言葉がありません");
     if (m.role === "mm" && kind !== "x2ja") throw err("permission-denied", "使えません");
-    const out = await translate(kind, text, langs);
+    const out = await translate(kind, text, langs, cleanLevel(d.level));
+    if (kind === "instr") { const k = dangerKind(text); const f = out.flags as string[]; if (k && !f.includes(k)) f.push(k); if (f.length) out.quiz = []; }
     if (kind !== "x2ja") log(m, kind, text, langs, out);
     return out;
   },

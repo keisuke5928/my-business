@@ -2,7 +2,7 @@
 //   glbTeamCreate : 運営者が、チームを作る。担当者・日本人スタッフ・外国人スタッフのコードを返す
 //   glbJoin       : コードでチームに入る（役割はカスタムクレーム gteam、grole）
 //   glbCodes      : 担当者が、コードを見る、作り直す
-//   glbAi         : 訳す（日本語→外国語は逆翻訳つき、外国語→日本語、やさしい日本語）。AIの記録を残す
+//   glbAi         : 訳す（日本語→外国語は逆翻訳つき、外国語→日本語、やさしい日本語、指示とクイズ）。AIの記録を残す
 //   glbFill       : 本人の言葉の訳がない決まりと言い方を、訳して足す
 //   glbConsult    : 外国人スタッフの相談を訳して、担当者に届ける（名前を伏せることもできる）
 //   glbCheckin    : 外国人スタッフの今日の気分。担当者には人数だけを見せる
@@ -13,7 +13,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomBytes } from "node:crypto";
-import { prompt, userText, clean, cleanLangs, parseJsonText, type AiKind } from "./shared/ai";
+import { prompt, userText, clean, cleanLangs, cleanLevel, parseJsonText, sampleInstr, type AiKind } from "./shared/ai";
 import { dangerKind } from "./shared/danger";
 import { FILL_MAX, LIMITS, ROLES, STAFF_SIDE, makeCode, moodPatch, nextStreak, type Streak } from "./shared/team";
 import aiCfg from "./config/ai.json";
@@ -93,34 +93,37 @@ export const glbCodes = onCall(async (req) => {
 // AI_FAKE=1（エミュレーター）のときの答え。言葉ごとに、その文字のテスト訳を返す
 const FAKE: Record<string, string> = { my: "စမ်းသပ်ဘာသာပြန်", en: "test translation", vi: "bản dịch thử", id: "terjemahan uji", ne: "परीक्षण अनुवाद" };
 function fakeAnswer(kind: AiKind, text: string, langs: string[]): unknown {
+  if (kind === "instr") return sampleInstr(text, langs, (c) => FAKE[c] || "test");
   if (kind === "x2ja") return { ja: `（テスト訳）${text}`, risk: "" };
   const tr = Object.fromEntries(langs.map((c) => [c, { text: FAKE[c] || "test", back: text }]));
   return kind === "easy" ? { easy: text, ruby: [], tr } : { tr };
 }
-async function callClaude(kind: AiKind, text: string, langs: string[], uid: string): Promise<unknown> {
+async function callClaude(kind: AiKind, text: string, langs: string[], uid: string, level = "N4"): Promise<unknown> {
   if (process.env.AI_FAKE === "1") return fakeAnswer(kind, text, langs);
   const Anthropic = (await import("@anthropic-ai/sdk")).default;
   const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
   let res;
-  try { res = await client.messages.create({ model: GLOBAL_AI_MODEL.value() || aiCfg.model, max_tokens: aiCfg.maxTokens, system: prompt(kind, langs), messages: [{ role: "user", content: userText(text) }] }); }
+  try { res = await client.messages.create({ model: GLOBAL_AI_MODEL.value() || aiCfg.model, max_tokens: kind === "instr" ? aiCfg.maxTokensInstr : aiCfg.maxTokens, system: prompt(kind, langs, level), messages: [{ role: "user", content: userText(text) }] }); }
   catch (e) { throw new HttpsError("unavailable", "AIにつながりませんでした"); }
   await db().doc(`glbUsage/${uid}_${jstDay()}`).set({ tokIn: FieldValue.increment(res.usage.input_tokens || 0), tokOut: FieldValue.increment(res.usage.output_tokens || 0) }, { merge: true });
   const t = res.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("").trim();
   try { return parseJsonText(t); } catch (e) { throw new HttpsError("internal", "AIの答えを読み取れませんでした"); }
 }
-async function translate(kind: AiKind, text: string, langs: string[], uid: string): Promise<Record<string, unknown>> {
-  const r = clean(kind, await callClaude(kind, text, langs, uid), langs) as unknown as Record<string, unknown>;
+async function translate(kind: AiKind, text: string, langs: string[], uid: string, level = "N4"): Promise<Record<string, unknown>> {
+  const r = clean(kind, await callClaude(kind, text, langs, uid, level), langs) as unknown as Record<string, unknown>;
   need(kind === "x2ja" ? r.ja : Object.keys(r.tr as object).length > 0, "failed-precondition", "訳せませんでした");
   return r;
 }
 export const glbAi = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60 }, async (req) => {
   const kind = str((req.data || {}).kind, 10) as AiKind, text = str((req.data || {}).text, 1500), langs = cleanLangs((req.data || {}).langs);
-  need(["ja2x", "x2ja", "easy"].includes(kind) && text, "invalid-argument", "文が空です");
+  need(["ja2x", "x2ja", "easy", "instr"].includes(kind) && text, "invalid-argument", "文が空です");
   need(kind === "x2ja" || langs.length, "invalid-argument", "訳す言葉がありません");
   // 外国人スタッフが使うのは、自分の言葉→日本語だけ
   const m = await member(req, kind === "x2ja" ? [...ROLES] : (STAFF_SIDE as Role[]));
   await count(m.uid, "ai", LIMITS.aiPerDay);
-  const out = await translate(kind, text, langs, m.uid);
+  const out = await translate(kind, text, langs, m.uid, cleanLevel((req.data || {}).level));
+  // 指示：AIが見落としても、言葉の一覧で危ない話題を見つけたら印をつけ、クイズは作らない
+  if (kind === "instr") { const d = dangerKind(text); const f = out.flags as string[]; if (d && !f.includes(d)) f.push(d); if (f.length) out.quiz = []; }
   // AIが作った訳とやさしい日本語は、記録を残す（担当者が見られる）。外国人スタッフの文は相談などを含むので残さない
   if (kind !== "x2ja") await db().collection(`teams/${m.team}/aiLogs`).add({ kind, input: text, output: JSON.stringify(out), langs, by: m.uid, at: Date.now() });
   return out;

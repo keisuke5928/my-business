@@ -1,5 +1,6 @@
 {
-  "_説明": "外国人スタッフ版のAIの設定。モデル名はここで変える。",
+  "_説明": "外国人スタッフ版のAIの設定。モデル名はここで変える。指示（クイズつき）は長いので maxTokensInstr を使う。",
   "model": "claude-haiku-5-5",
-  "maxTokens": 1200
+  "maxTokens": 1200,
+  "maxTokensInstr": 3000
 }

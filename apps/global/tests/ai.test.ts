@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clean, cleanLangs, hasMyanmar, looksLike, parseJsonText, prompt, LANGS } from "../src/lib/ai";
+import { clean, cleanLangs, cleanLevel, hasMyanmar, looksLike, parseJsonText, prompt, sampleInstr, LANGS, type Instr } from "../src/lib/ai";
 import { dangerKind } from "../src/lib/danger";
 import { nextStreak, moodPatch, makeCode, ROLES } from "../src/lib/team";
 import langsCfg from "../config/langs.json";
@@ -27,6 +27,23 @@ describe("AIの答えを整える", () => {
   });
   it("訳す言葉は、決まった一覧の中だけ", () => { expect(cleanLangs(["my", "xx", "my", "ja", "ne"])).toEqual(["my", "ne"]); });
   it("文字の種類の見分け", () => { expect(looksLike("ne", "नमस्ते")).toBe(true); expect(looksLike("my", "hello")).toBe(false); expect(looksLike("en", "")).toBe(false); });
+});
+describe("指示とクイズ（P0-1）", () => {
+  const q = (o: object) => ({ q: "何枚ですか？", choices: ["1枚", "2枚", "3枚"], answer: 1, tr: { my: { q: "ဘယ်နှစ်ထည်လဲ", choices: ["၁", "၂", "၃"] }, vi: { q: "何枚", choices: ["a", "b", "c"] } }, ...o });
+  it("正しいクイズだけ残す（選択肢は3つ、答えは0〜2、訳は文字の種類を確かめる）", () => {
+    const r = clean("instr", { easy: "タオルを 2枚 たたみます", quiz: [q({}), q({ answer: 5 }), q({ choices: ["a", "b"] }), q({ q: "" })] }, ["my", "vi"]) as Instr;
+    expect(r.quiz).toHaveLength(1); expect(Object.keys(r.quiz[0].tr)).toEqual(["my"]);
+  });
+  it("危ない話題の印があると、クイズは作らない", () => {
+    const r = clean("instr", { easy: "x", flags: ["allergy", "xxx", "quit"], quiz: [q({})] }, ["my"]) as Instr;
+    expect(r.flags).toEqual(["allergy"]); expect(r.quiz).toEqual([]);
+  });
+  it("あいまいな言葉と、強い言い方を受け取る", () => {
+    const r = clean("instr", { easy: "x", ambiguous: [{ word: "適当に", suggestion: "何枚？" }, { word: "" }], tone: [{ from: "早くしろ", to: "急いでお願いします" }, { from: "a" }] }, []) as Instr;
+    expect(r.ambiguous).toEqual([{ word: "適当に", suggestion: "何枚？" }]); expect(r.tone).toHaveLength(1);
+  });
+  it("レベルは N5、N4、N3 だけ（ほかは N4）。指示の中に入る", () => { expect(cleanLevel("N1")).toBe("N4"); expect(cleanLevel("N5")).toBe("N5"); expect(prompt("instr", ["vi"], "N5")).toContain("ひらがな"); });
+  it("AIが使えないときも、あいまいな言葉は見つける", () => { expect(sampleInstr("適当にまとめといて", ["en"], () => "x").ambiguous[0].word).toBe("適当に"); });
 });
 describe("言葉のファイル", () => {
   const keys = Object.keys(ja.strings);

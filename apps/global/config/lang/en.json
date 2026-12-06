@@ -56,6 +56,17 @@
     "tabTalk": "Talk",
     "tabToday": "Today",
     "ruby": "Furigana",
-    "lang": "Language"
+    "lang": "Language",
+    "instrTitle": "Instructions",
+    "instrNew": "New instructions",
+    "instrNone": "No instructions yet.",
+    "aiTr": "This is an AI translation. If it is unclear, please ask.",
+    "instrDanger": "This is important. Please ask the person in charge directly.",
+    "quizTitle": "Let's check what you understood",
+    "quizRight": "Correct!",
+    "quizWrong": "Correct answer:",
+    "next": "Next",
+    "quizDone": "Thank you!",
+    "instrDone": "Checked"
   }
 }

@@ -77,9 +77,29 @@ async function callFn(name, token, data) {
     ok("現場リーダーは決まりを足せる画面", !!(await ld.$("#addrule")));
     ok("現場リーダーには相談とチームのタブがない", !(await ld.$('#nav [data-tab="consults"]')) && !(await ld.$('#nav [data-tab="team"]')));
 
+    // 指示とクイズ（P0-1）
+    await ja.click('#nav [data-tab="instr"]'); await ja.fill("#itext", "手が空いたら、適当に3階のリネンをまとめといて"); await ja.click("#iconv");
+    await ja.waitForSelector("#ipreview", { timeout: 20000 });
+    ok("指示：あいまいな言葉を知らせる", /適当に/.test(await ja.textContent("#iamb")));
+    ok("指示：クイズができる", !!(await ja.$("#iquiz"))); await shot(ja, "g4-ja-instr");
+    await ja.click("#isend"); await ja.waitForFunction(() => !document.querySelector("#ipreview") && document.querySelector("[data-instr]"), null, { timeout: 10000 });
+    ok("日本人スタッフには、クイズの結果を出さない", /送りました/.test(await ja.textContent("[data-instr]")) && !/クイズ \d/.test(await ja.textContent("[data-instr]")));
+    await ja.fill("#itext", "卵アレルギーのお客様の料理の出し方"); await ja.click("#iconv"); await ja.waitForSelector("#ipreview", { timeout: 20000 });
+    ok("危ない話題は「直接伝えて」と出し、クイズは作らない", !!(await ja.$("#idanger")) && !(await ja.$("#iquiz")));
+    await ja.click("text=やめる");
+    await mm.click('#nav [data-tab="rules"]'); await mm.waitForSelector("#instrbanner", { timeout: 10000 }); ok("外国人スタッフに新しい指示の知らせ", true);
+    await mm.click("#instrbanner"); await mm.waitForSelector("[data-iok]"); await shot(mm, "g5-mm-instr");
+    await mm.click("[data-iok]"); await mm.waitForSelector('#quizbox [data-choice]'); await mm.click('[data-choice="0"]');
+    ok("クイズの答え合わせが出る", !!(await mm.waitForSelector("#quizfb", { timeout: 5000 })));
+    await mm.click("#quiznext"); await mm.waitForFunction(() => !document.querySelector("[data-iok]"), null, { timeout: 10000 });
+    ok("わかったになり、知らせが消える", !(await mm.$("[data-iok]")) && !(await mm.$('#nav [data-tab="today"] .badge')));
+
     // 担当者
     const ad = await newPage(); await join(ad, codes.admin); await agree(ad); await ad.waitForSelector("#code-mm", { timeout: 15000 });
     ok("担当者：コードが見える", (await ad.textContent("#code-mm")) === codes.mm);
+    await ad.click('#nav [data-tab="instr"]'); await ad.waitForSelector("[data-instr]", { timeout: 10000 });
+    ok("担当者：指示の結果（読んだ、わかった、クイズ）", /わかった 1\/1/.test(await ad.textContent("[data-instr]")) && /クイズ 100%/.test(await ad.textContent("[data-instr]")));
+    await ad.click('#nav [data-tab="team"]'); await ad.waitForSelector("#code-mm");
     ok("気分は人数だけ", /よくない/.test(await ad.textContent("main")) && !/ミン/.test(await ad.textContent("main")));
     await shot(ad, "g3-admin");
     await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector(".consult", { timeout: 10000 });
@@ -88,7 +108,7 @@ async function callFn(name, token, data) {
     ok("訳を確認済みにする", (await ad.$$("[data-check]")).length === n0 - 1, n0);
 
     // 日本人スタッフが答える → 外国人スタッフに見える
-    await ja.waitForSelector("[data-answer]", { timeout: 10000 }); await ja.fill("[data-answer]", "2階の棚に置きます。"); await ja.click(".q .btn");
+    await ja.click('#nav [data-tab="rules"]'); await ja.waitForSelector("[data-answer]", { timeout: 10000 }); await ja.fill("[data-answer]", "2階の棚に置きます。"); await ja.click(".q .btn");
     await mm.click('#nav [data-tab="rules"]'); await mm.waitForFunction(() => /A\./.test(document.querySelector("main").textContent), null, { timeout: 15000 }); ok("答えが外国人スタッフに届く", true);
     ok("日本人スタッフには相談のタブがない", !(await ja.$('#nav [data-tab="consults"]')));
 
