@@ -124,6 +124,77 @@ service cloud.firestore {
       allow read: if isOperator();
     }
 
+    // ---------- 外国人スタッフ版（apps/global）----------
+    // 役割はカスタムクレームの gteam（チーム）と grole（mm：外国人スタッフ、ja：日本人スタッフ、admin：担当者）。
+    // チームを抜けた人は members がないので、何も読めない。運営者もチームの中身は読まない。
+    // コード（glbInvites、glbCodes）と回数（glbUsage）は、サーバーだけ。
+    function gIn(t) { return signedIn() && request.auth.token.get('gteam', '') == t && exists(/databases/$(database)/documents/teams/$(t)/members/$(request.auth.uid)); }
+    function gRole(t, roles) { return gIn(t) && request.auth.token.get('grole', '') in roles; }
+    function mine() { return request.resource.data.by == request.auth.uid; }
+    function onlyKeys(ks) { return request.resource.data.keys().hasOnly(ks); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    match /teams/{t} {
+      allow read: if gIn(t);
+      match /members/{uid} {
+        allow read: if gIn(t);
+        allow update: if gIn(t) && uid == request.auth.uid && changed().hasOnly(['nick', 'consentAt'])
+          && request.resource.data.nick is string && request.resource.data.nick.size() <= 20;
+      }
+      // 決まり：日本人スタッフと担当者が足す。「確認済み」にできるのは担当者だけ
+      match /rules/{id} {
+        allow read: if gIn(t);
+        allow create: if gRole(t, ['ja', 'admin']) && mine() && onlyKeys(['ja', 'why', 'my', 'whyMy', 'back', 'checked', 'by', 'at'])
+          && request.resource.data.checked == false && request.resource.data.ja is string && request.resource.data.ja.size() <= 400;
+        allow update: if (gRole(t, ['ja', 'admin']) && changed().hasOnly(['ja', 'why', 'my', 'whyMy', 'back', 'checked', 'by', 'at']) && request.resource.data.checked == false && mine())
+          || (gRole(t, ['admin']) && changed().hasOnly(['checked']));
+        allow delete: if gRole(t, ['admin']);
+      }
+      // 言い方：だれでも足せる。外国人スタッフは「自分が言いたいこと」だけ
+      match /phrases/{id} {
+        allow read: if gIn(t);
+        allow create: if gIn(t) && mine() && onlyKeys(['from', 'ja', 'my', 'back', 'checked', 'by', 'at']) && request.resource.data.checked == false
+          && (gRole(t, ['ja', 'admin']) || request.resource.data.from == 'mm');
+        allow update: if gRole(t, ['admin']) && changed().hasOnly(['checked']);
+        allow delete: if gRole(t, ['admin']) || (gIn(t) && resource.data.by == request.auth.uid);
+      }
+      // 質問：外国人スタッフが聞き、日本人スタッフと担当者が答える
+      match /questions/{id} {
+        allow read: if gIn(t);
+        allow create: if gRole(t, ['mm']) && mine() && onlyKeys(['ruleId', 'my', 'ja', 'by', 'at']) && request.resource.data.my is string && request.resource.data.my.size() <= 1500;
+        allow update: if gRole(t, ['ja', 'admin']) && changed().hasOnly(['answerJa', 'answerMy', 'answerBack', 'answeredAt']);
+        allow delete: if gRole(t, ['admin']);
+      }
+      // わかった：本人の文書に、決まりごとの日時を入れる
+      match /understood/{uid} {
+        allow read: if gIn(t);
+        allow write: if gRole(t, ['mm']) && uid == request.auth.uid;
+      }
+      // 相談：書くのはサーバー（訳と印をつける）。読むのは担当者だけ。担当者が変えられるのは「対応済み」だけ
+      match /consults/{id} {
+        allow read: if gRole(t, ['admin']);
+        allow update: if gRole(t, ['admin']) && changed().hasOnly(['status']) && request.resource.data.status in ['new', 'done'];
+      }
+      // 気分：本人は自分の続き具合だけ読める。担当者は日ごとの人数だけ読める。書くのはサーバー
+      match /streaks/{uid} {
+        allow read: if gIn(t) && uid == request.auth.uid;
+      }
+      match /moods/{day} {
+        allow read: if gRole(t, ['admin']);
+      }
+      // すれちがいの記録：日本人スタッフと担当者だけ
+      match /troubles/{id} {
+        allow read: if gRole(t, ['ja', 'admin']);
+        allow create: if gRole(t, ['ja', 'admin']) && mine() && onlyKeys(['ruleId', 'what', 'by', 'at']) && request.resource.data.what.size() <= 400;
+        allow delete: if gRole(t, ['admin']);
+      }
+      // 訳がわかりにくいの知らせ：だれでも送れる。読むのは日本人スタッフと担当者
+      match /flags/{id} {
+        allow read: if gRole(t, ['ja', 'admin']);
+        allow create: if gIn(t) && mine() && onlyKeys(['kind', 'target', 'by', 'at']) && request.resource.data.kind in ['rule', 'phrase'];
+        allow delete: if gRole(t, ['admin']);
+      }
+    }
+
     // それ以外は、すべて禁止
     match /{document=**} {
       allow read, write: if false;

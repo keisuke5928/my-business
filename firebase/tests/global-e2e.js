@@ -1,0 +1,91 @@
+// 外国人スタッフ版を、幅390pxのブラウザで通しで試す（エミュレーター。AIは AI_FAKE=1 のにせもの）。
+// 運営者がチームを作る → 日本人スタッフ、外国人スタッフ、担当者がコードで入る → 決まり、質問、気分、相談、訳の確認。
+// 使い方: エミュレーターを動かしてから node tests/global-e2e.js
+const { chromium } = require("playwright");
+const P = "demo-yado", H = "http://127.0.0.1", APP = `${H}:5000/global/`;
+const FN = `${H}:5001/${P}/asia-northeast1`, AU = `${H}:9099`;
+const results = [];
+const ok = (name, cond, extra) => results.push([cond ? "OK" : "NG", name, extra || ""]);
+const OUT = process.env.SHOTS || "";
+const shot = async (p, n) => { if (OUT) await p.screenshot({ path: `${OUT}/${n}.png`, fullPage: true }); };
+
+async function wipe() {
+  await fetch(`${H}:8080/emulator/v1/projects/${P}/databases/(default)/documents`, { method: "DELETE" });
+  await fetch(`${AU}/emulator/v1/projects/${P}/accounts`, { method: "DELETE" });
+}
+// 運営者：名前のないアカウントを作り、運営者の印をつけ、印の入った鍵を取り直す
+async function operatorToken() {
+  const s = await (await fetch(`${AU}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=x`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json();
+  await fetch(`${AU}/identitytoolkit.googleapis.com/v1/projects/${P}/accounts:update`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer owner" }, body: JSON.stringify({ localId: s.localId, customAttributes: JSON.stringify({ role: "operator" }) }) });
+  const r = await (await fetch(`${AU}/securetoken.googleapis.com/v1/token?key=x`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `grant_type=refresh_token&refresh_token=${s.refreshToken}` })).json();
+  return r.id_token;
+}
+async function callFn(name, token, data) {
+  const r = await fetch(`${FN}/${name}`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ data }) });
+  return { status: r.status, body: await r.json() };
+}
+
+(async () => {
+  await wipe();
+  const browser = await chromium.launch(), errors = [];
+  const newPage = async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage();
+    p.on("pageerror", (e) => errors.push(e.message)); await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort()); return p;
+  };
+  const join = async (p, code) => { await p.goto(APP); await p.waitForSelector("#code", { timeout: 20000 }); await p.fill("#code", code); await p.click("#join"); await p.waitForSelector("#agree", { timeout: 20000 }); };
+  const agree = async (p) => { await p.check("#agree"); await p.click("#start"); await p.waitForSelector("#nav button", { timeout: 10000 }); };
+  try {
+    // 運営者がチームを作る
+    const op = await operatorToken();
+    ok("運営者でない人はチームを作れない", (await callFn("glbTeamCreate", null, { name: "x" })).status !== 200);
+    const made = await callFn("glbTeamCreate", op, { name: "見本旅館 客室" });
+    ok("運営者がチームを作れる", made.status === 200, made.status);
+    const codes = made.body.result.codes;
+    ok("まちがったコードでは入れない", (await callFn("glbJoin", op, { code: "ZZZZ-ZZZZ" })).status !== 200);
+
+    // 日本人スタッフ
+    const ja = await newPage(); await join(ja, codes.ja); await agree(ja);
+    await ja.click("#examples"); await ja.waitForSelector("[data-rule]"); ok("日本人スタッフ：例を入れる", (await ja.$$("[data-rule]")).length === 3);
+    await ja.click("#addrule"); await ja.fill("#rja", "タオルは3つ折りにする。"); await ja.fill("#rwhy", "棚に同じ向きでそろえるため。"); await ja.click("#rtrans");
+    await ja.waitForSelector("#rout .trans", { timeout: 20000 }); ok("決まりを訳す（逆翻訳つき）", /戻した日本語/.test(await ja.textContent("#rout"))); await ja.click("#rsave"); await ja.waitForTimeout(800);
+    ok("決まりが4つになる", (await ja.$$("[data-rule]")).length === 4); await shot(ja, "g1-ja");
+
+    // 外国人スタッフ
+    const mm = await newPage(); await join(mm, codes.mm);
+    ok("同意はミャンマー語と日本語", /မစခင်/.test(await mm.textContent("main")) && /はじめる前に/.test(await mm.textContent("main")));
+    await agree(mm); await mm.waitForSelector(".rule.fresh");
+    ok("新しい決まりが4つ", (await mm.$$(".rule.fresh")).length === 4); await shot(mm, "g2-mm");
+    await mm.click("[data-ok]"); await mm.waitForTimeout(800); ok("わかった", (await mm.$$(".rule.fresh")).length === 3);
+    await mm.click("[data-ask]"); await mm.fill("#qtext", "ဘယ်မှာ ထားရမလဲ"); await mm.click("#qsend"); await mm.waitForTimeout(1500);
+    ok("質問を送る", /Q\./.test(await mm.textContent("main")));
+    await mm.click('#nav [data-tab="today"]'); await mm.click('[data-mood="1"]'); await mm.waitForFunction(() => /ပြောပြပြီး/.test(document.querySelector("main").textContent), null, { timeout: 10000 });
+    ok("気分は1日1回", !(await mm.$("[data-mood]")));
+    await mm.fill("#ctext", "ခေါင်းကိုက်တယ်"); await mm.check("#anon"); await mm.click("#csend"); await mm.waitForTimeout(2000);
+
+    // 担当者
+    const ad = await newPage(); await join(ad, codes.admin); await agree(ad); await ad.waitForSelector("#code-mm", { timeout: 15000 });
+    ok("担当者：コードが見える", (await ad.textContent("#code-mm")) === codes.mm);
+    ok("気分は人数だけ", /よくない/.test(await ad.textContent("main")) && !/ミン/.test(await ad.textContent("main")));
+    await shot(ad, "g3-admin");
+    await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector(".consult", { timeout: 10000 });
+    ok("相談が届く（名前なし、訳つき）", /名前なし/.test(await ad.textContent("main")) && /テスト訳/.test(await ad.textContent("main")));
+    await ad.click('#nav [data-tab="check"]'); const n0 = (await ad.$$("[data-check]")).length; await ad.click("[data-check]"); await ad.waitForTimeout(800);
+    ok("訳を確認済みにする", (await ad.$$("[data-check]")).length === n0 - 1, n0);
+
+    // 日本人スタッフが答える → 外国人スタッフに見える
+    await ja.waitForSelector("[data-answer]", { timeout: 10000 }); await ja.fill("[data-answer]", "2階の棚に置きます。"); await ja.click(".q .btn");
+    await mm.click('#nav [data-tab="rules"]'); await mm.waitForFunction(() => /A\./.test(document.querySelector("main").textContent), null, { timeout: 15000 }); ok("答えが外国人スタッフに届く", true);
+    ok("日本人スタッフには相談のタブがない", !(await ja.$('#nav [data-tab="consults"]')));
+
+    // コードを作り直すと、前のコードでは入れない
+    ad.on("dialog", (d) => d.accept()); await ad.click('#nav [data-tab="team"]'); await ad.click("text=コードを作り直す");
+    await ad.waitForFunction((c) => document.querySelector("#code-mm") && document.querySelector("#code-mm").textContent !== c, codes.mm, { timeout: 10000 });
+    ok("作り直す前のコードでは入れない", (await callFn("glbJoin", op, { code: codes.mm })).status !== 200);
+    ok("横にはみ出さない", !(await mm.evaluate(() => document.documentElement.scrollWidth > innerWidth)) && !(await ad.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+  } catch (e) { results.push(["NG", "途中で止まった", e.message.split("\n")[0]]); }
+  ok("画面のエラーなし", errors.length === 0, errors.slice(0, 2).join(" | "));
+  await browser.close();
+  for (const [s, n, x] of results) console.log(`${s}  ${n}${x !== "" ? "  (" + x + ")" : ""}`);
+  const ng = results.filter((r) => r[0] !== "OK").length;
+  console.log(`\n${results.length}項目、NG ${ng}`); process.exit(ng ? 1 : 0);
+})();
