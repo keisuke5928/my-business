@@ -67,6 +67,22 @@
     "quizWrong": "Đáp án đúng:",
     "next": "Tiếp",
     "quizDone": "Cảm ơn bạn!",
-    "instrDone": "Đã kiểm tra"
+    "instrDone": "Đã kiểm tra",
+    "tabLearn": "Học",
+    "learnTitle": "Học công việc",
+    "lessonBasic": "Đây là ví dụ cơ bản dùng cho mọi nơi. Nếu nơi bạn làm có cách khác, hãy làm theo cách của nơi đó.",
+    "goal": "Mục tiêu",
+    "stepsT": "Cách làm",
+    "okT": "Ví dụ tốt",
+    "ngT": "Ví dụ không tốt",
+    "whyT": "Tại sao",
+    "phraseT": "Câu nói dùng",
+    "check": "Kiểm tra",
+    "back": "Quay lại",
+    "ojt1": "Đã xem",
+    "ojt2": "Đã làm cùng",
+    "ojt3": "Tự làm được",
+    "mySkills": "Việc tôi làm được",
+    "notYet": "Chưa"
   }
 }

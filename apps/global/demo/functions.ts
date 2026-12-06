@@ -2,7 +2,8 @@
 // AIは、Claudeのアプリの「sample」で本物のClaudeを使う。使えないときは、例の言い方のミャンマー語訳を使い、なければ見本の印をつけて返す。
 import { store } from "../../note/demo/store";
 import { getAuth } from "./auth";
-import { prompt, userText, clean, cleanLangs, cleanLevel, langName, sampleInstr, type AiKind } from "../src/lib/ai";
+import { prompt, userText, clean, cleanLangs, cleanLevel, langName, sampleInstr, lessonPlain, lessonPrompt, cleanLessonTr, sampleLessonTr, LANGS, type AiKind, type LessonSrc } from "../src/lib/ai";
+import lessonsCfg from "../config/lessons.json";
 import { dangerKind } from "../src/lib/danger";
 import { FILL_MAX, STAFF_SIDE, makeCode, moodPatch, nextStreak, type Streak } from "../src/lib/team";
 import examples from "../config/examples.json";
@@ -57,6 +58,21 @@ const handlers: Record<string, (d: Data) => Promise<unknown>> = {
     if (kind === "instr") { const k = dangerKind(text); const f = out.flags as string[]; if (k && !f.includes(k)) f.push(k); if (f.length) out.quiz = []; }
     if (kind !== "x2ja") log(m, kind, text, langs, out);
     return out;
+  },
+  async glbLessonTr(d) {
+    const m = me(); const lang = String(d.lang || ""), id = String(d.lesson || "");
+    const l = (lessonsCfg.lessons as LessonSrc[]).find((x) => x.id === id);
+    if (!m.team || !l || !LANGS.includes(lang)) throw err("invalid-argument", "教材か言葉の指定が正しくありません");
+    const path = `teams/${m.team}/lessonTr/${id}_${lang}`, old = store.get(path);
+    if (old && old.ver === l.ver) return old;
+    const src = lessonPlain(l); let tr = null;
+    const s = await sample();
+    if (s) { try { tr = cleanLessonTr(await s.json(`${lessonPrompt(lang)}\n\n${JSON.stringify(src)}`, { modelTier: "quick" }), src, lang); } catch (e) { if ((e as { code?: string }).code === "not_granted") { aiMode = "fake"; sp = Promise.resolve(null); tell(); } } }
+    if (!tr) tr = cleanLessonTr(sampleLessonTr(src, `${SAMPLE_TEXT[lang] || "(sample)"}`), src, lang);
+    if (!tr) throw err("failed-precondition", "訳せませんでした");
+    const doc = { ...tr, lesson: id, lang, ver: l.ver, at: Date.now() } as unknown as Data;
+    store.set(path, doc); log(m, "lesson", `${id}（${l.ver}）`, [lang], tr as unknown as Data);
+    return doc;
   },
   async glbFill(d) {
     const m = me(); const lang = cleanLangs([d.lang])[0]; if (!lang || !m.team) throw err("invalid-argument", "言葉の指定が正しくありません");

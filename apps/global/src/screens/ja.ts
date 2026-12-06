@@ -6,7 +6,7 @@ import { easy, ja2x } from "../ai";
 import { dangerKind } from "../lib/danger";
 import { langName, type Easy, type Tr } from "../lib/ai";
 import { S, col, mmMembers, ref, rerender, teamLangs, understoodCount, type Phrase, type Question, type Rule, type TrMap } from "../state";
-import { fmtDate, h, sheet, toast } from "../ui";
+import { h, sheet, toast } from "../ui";
 import { J, busy, showSheet, speakJa } from "../common";
 import { rb, rbPairs } from "../i18n";
 import examples from "../../config/examples.json";
@@ -137,7 +137,7 @@ export function jaTalk(): HTMLElement {
 
 // ---------- コツ ----------
 export function jaGuide(): HTMLElement {
-  return h("div", { class: "view" }, h("h1", null, "伝え方のコツ"),
+  return h("section", { class: "guide", id: "guide" }, h("h2", null, "伝え方のコツ"),
     h("ol", { class: "tips" }, guide.tips.map((x) => h("li", { class: "card" }, h("h3", null, x.t), h("p", null, x.d)))),
-    h("p", { class: "sub" }, `${fmtDate(Date.now())}　国ごとの習慣については、その言葉が分かる人に確かめてから足します。個人差があり、国籍で決めつけないようにします。`));
+    h("p", { class: "sub" }, "国ごとの習慣については、その言葉が分かる人に確かめてから足します。個人差があり、国籍で決めつけないようにします。"));
 }

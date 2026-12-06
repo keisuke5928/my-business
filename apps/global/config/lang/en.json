@@ -67,6 +67,22 @@
     "quizWrong": "Correct answer:",
     "next": "Next",
     "quizDone": "Thank you!",
-    "instrDone": "Checked"
+    "instrDone": "Checked",
+    "tabLearn": "Learn",
+    "learnTitle": "Learn your work",
+    "lessonBasic": "This is a basic example for any inn. If your inn does it differently, follow your inn's way.",
+    "goal": "Goal",
+    "stepsT": "How to do it",
+    "okT": "Good example",
+    "ngT": "Bad example",
+    "whyT": "Why",
+    "phraseT": "Words to use",
+    "check": "Check",
+    "back": "Back",
+    "ojt1": "Watched",
+    "ojt2": "Did it together",
+    "ojt3": "Can do alone",
+    "mySkills": "What I can do",
+    "notYet": "Not yet"
   }
 }

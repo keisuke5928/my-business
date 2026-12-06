@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clean, cleanLangs, cleanLevel, hasMyanmar, looksLike, parseJsonText, prompt, sampleInstr, LANGS, type Instr } from "../src/lib/ai";
+import { clean, cleanLangs, cleanLevel, cleanLessonTr, hasMyanmar, lessonPlain, looksLike, parseJsonText, prompt, sampleInstr, sampleLessonTr, LANGS, type Instr, type LessonSrc } from "../src/lib/ai";
+import lessons from "../config/lessons.json";
 import { dangerKind } from "../src/lib/danger";
 import { nextStreak, moodPatch, makeCode, ROLES } from "../src/lib/team";
 import langsCfg from "../config/langs.json";
@@ -44,6 +45,25 @@ describe("指示とクイズ（P0-1）", () => {
   });
   it("レベルは N5、N4、N3 だけ（ほかは N4）。指示の中に入る", () => { expect(cleanLevel("N1")).toBe("N4"); expect(cleanLevel("N5")).toBe("N5"); expect(prompt("instr", ["vi"], "N5")).toContain("ひらがな"); });
   it("AIが使えないときも、あいまいな言葉は見つける", () => { expect(sampleInstr("適当にまとめといて", ["en"], () => "x").ambiguous[0].word).toBe("適当に"); });
+});
+describe("教材（P0-2）", () => {
+  const L = lessons.lessons as LessonSrc[];
+  it("10本。idは重ならない。クイズは3択で、答えは0〜2", () => {
+    expect(L).toHaveLength(10); expect(new Set(L.map((l) => l.id)).size).toBe(10);
+    for (const l of L) { expect(l.quiz.length).toBeGreaterThan(0); for (const q of l.quiz) { expect(q.choices).toHaveLength(3); expect([0, 1, 2]).toContain(q.answer); } }
+  });
+  it("正解の位置が1つにかたよらない", () => { const n = [0, 1, 2].map((a) => L.flatMap((l) => l.quiz).filter((q) => q.answer === a).length); expect(Math.min(...n)).toBeGreaterThan(2); });
+  it("ふりがなの書き方がこわれていない", () => { for (const v of JSON.stringify(lessons).match(/"[^"]*"/g) || []) expect(v).not.toMatch(/\{[^}]*\{|\{\}/); });
+  it("避難誘導は入れない。アレルギーと苦情は手順を教えない注意がある", () => {
+    expect(JSON.stringify(L)).not.toMatch(/避難/);
+    expect(L.find((l) => l.id === "l05")!.note).toMatch(/アレルギー/); expect(L.find((l) => l.id === "l10")!.note).toMatch(/苦情/);
+  });
+  it("訳は、配列の数がそろっていて、その言葉の文字のときだけ使う", () => {
+    const src = lessonPlain(L[0]);
+    expect(cleanLessonTr(sampleLessonTr(src, "(sample)"), src, "en")).not.toBeNull();
+    expect(cleanLessonTr(sampleLessonTr(src, "(sample)"), src, "my")).toBeNull();
+    expect(cleanLessonTr({ ...sampleLessonTr(src, "x"), steps: ["a"] }, src, "en")).toBeNull();
+  });
 });
 describe("言葉のファイル", () => {
   const keys = Object.keys(ja.strings);

@@ -94,6 +94,21 @@ async function callFn(name, token, data) {
     await mm.click("#quiznext"); await mm.waitForFunction(() => !document.querySelector("[data-iok]"), null, { timeout: 10000 });
     ok("わかったになり、知らせが消える", !(await mm.$("[data-iok]")) && !(await mm.$('#nav [data-tab="today"] .badge')));
 
+    // 教材（P0-2）
+    await mm.click('#nav [data-tab="learn"]'); await mm.waitForSelector("[data-lesson]");
+    ok("教材が10本ある", (await mm.$$("[data-lesson]")).length === 10);
+    await mm.click('[data-lesson="l01"]'); await mm.waitForFunction(() => /စမ်းသပ်/.test(document.querySelector("main").textContent), null, { timeout: 20000 });
+    ok("教材が本人の言葉に訳される", true); await shot(mm, "g6-mm-lesson");
+    await mm.click("#lquiz"); await mm.click('[data-choice="1"]'); await mm.click("#quiznext"); await mm.click('[data-choice="0"]'); await mm.click("#quiznext");
+    await mm.waitForFunction(() => /✓ 2\/2/.test(document.querySelector("main").textContent), null, { timeout: 10000 }); ok("教材のクイズの結果が残る", true);
+    await ld.click('#nav [data-tab="learn"]'); await ld.waitForSelector("#skillmap [data-cell]", { timeout: 10000 });
+    ok("現場リーダーにスキルマップ（クイズの✓つき）", !!(await ld.waitForSelector('[data-cell$=":l01"] i', { timeout: 10000 })));
+    await ld.click('[data-cell$=":l01"]'); await ld.click('#ojtsheet [data-lv="3"]'); await ld.waitForSelector('[data-cell$=":l01"].lv3', { timeout: 10000 });
+    ok("現場リーダーがOJTを記録できる", true); await shot(ld, "g7-leader-skill");
+    await mm.click("#lback"); await mm.waitForSelector("#myskills"); await mm.waitForFunction(() => /1 \/ 10/.test(document.querySelector("#myskills").textContent), null, { timeout: 10000 }); ok("本人の「できること」に出る", true);
+    await ja.click('#nav [data-tab="learn"]'); await ja.waitForSelector("[data-lesson]");
+    ok("日本人スタッフは教材とコツを見られる。スキルマップは見えない", !!(await ja.$("#guide")) && !(await ja.$("#skillmap")));
+
     // 担当者
     const ad = await newPage(); await join(ad, codes.admin); await agree(ad); await ad.waitForSelector("#code-mm", { timeout: 15000 });
     ok("担当者：コードが見える", (await ad.textContent("#code-mm")) === codes.mm);

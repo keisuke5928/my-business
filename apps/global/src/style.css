@@ -162,3 +162,31 @@ ol.choices li.right{color:var(--ok);font-weight:700}
 .btn.choice:disabled{opacity:1}
 .stat{font-weight:700;color:var(--main)}
 .card.instr select,.field select{width:100%}
+/* 教材とスキルマップ */
+.lessons{list-style:none;padding:0}
+.card.lesson{display:flex;flex-direction:row;gap:12px;align-items:center;width:100%;text-align:left;cursor:pointer;font:inherit;color:var(--ink);border:1px solid var(--line)}
+.licon{font-size:1.6rem;flex:none;width:40px;text-align:center}
+.licon.big{font-size:2.4rem;width:auto;text-align:left;margin:0}
+.ltext{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;flex:1}
+.ltitle{font-weight:700}
+.lsec{margin:14px 0}
+.lsec h3{font-size:.95rem;color:var(--main);margin:0 0 4px}
+.lsec li{margin:6px 0}
+.lsec li .l1,.lsec li .ja{display:block}
+ul.oks,ul.ngs{list-style:none;padding:0}
+ul.oks li::before{content:"○ ";color:var(--ok);font-weight:700}
+ul.ngs li::before{content:"× ";color:var(--warn);font-weight:700}
+.tag.lv1{background:var(--gold-soft);color:var(--gold)}
+.tag.lv2{background:var(--main-soft);color:var(--main)}
+.tag.lv3{background:var(--ok-soft);color:var(--ok)}
+.skill{border-top:1px solid var(--line);padding:10px 0}
+.sname{font-weight:700;margin:0 0 6px}
+.cells{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.cell{position:relative;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font:inherit;font-weight:700;cursor:pointer;color:var(--muted)}
+.cell i{position:absolute;top:2px;right:5px;font-style:normal;font-size:.72rem;color:var(--ok)}
+.cell.lv1{background:var(--gold-soft);color:var(--gold);border-color:var(--gold-soft)}
+.cell.lv2{background:var(--main-soft);color:var(--main);border-color:var(--main-soft)}
+.cell.lv3{background:var(--main);color:var(--surface);border-color:var(--main)}
+.cell.lv3 i{color:var(--surface)}
+.legend{list-style:none;padding:0;margin:10px 0 0;font-size:.8rem;color:var(--muted);columns:2;column-gap:12px}
+.guide{margin-top:24px}

@@ -113,3 +113,37 @@ export function sampleInstr(text: string, langs: string[], trText: (c: string) =
     tone: /何回言ったら|早くしろ|なんで.*できない/.test(text) ? [{ from: (text.match(/何回言ったら[^。]*|早くしろ|なんで[^。]*できない/) || [""])[0], to: "もう一度、いっしょに確かめましょう。" }] : [],
     flags: [], quiz: [{ q: "これは何の話ですか？", choices: [easy.slice(0, 18), "休みの話", "ごはんの話"], answer: 0, tr: Object.fromEntries(langs.map((c) => [c, { q: trText(c), choices: [trText(c) + " 1", trText(c) + " 2", trText(c) + " 3"] }])) }] };
 }
+
+// ---------- 教材（P0-2）の訳 ----------
+// 教材の文は config/lessons.json（やさしい日本語、ふりがなの印つき）。言葉ごとの訳は、はじめて開いたときにサーバーが作って残す。
+export interface LessonText { title: string; goal: string; steps: string[]; ok: string[]; ng: string[]; why: string; phrase: string; note?: string; quiz: { q: string; choices: string[] }[]; }
+export interface LessonSrc extends Omit<LessonText, "quiz"> { id: string; ver: number; icon: string; quiz: { q: string; choices: string[]; answer: number }[]; }
+const noRuby = (t: string): string => t.replace(/\{[^}]*\}/g, "");
+export function lessonPlain(l: LessonSrc): LessonText {
+  return { title: noRuby(l.title), goal: noRuby(l.goal), steps: l.steps.map(noRuby), ok: l.ok.map(noRuby), ng: l.ng.map(noRuby), why: noRuby(l.why), phrase: noRuby(l.phrase),
+    ...(l.note ? { note: noRuby(l.note) } : {}), quiz: l.quiz.map((q) => ({ q: noRuby(q.q), choices: q.choices.map(noRuby) })) };
+}
+export function lessonPrompt(lang: string): string {
+  return `${BASE}
+仕事：旅館の新人向け教材の1枚（JSON）を、${lang}（${langName(lang)}）に訳す。
+決まり：
+1. 項目と、配列の数と順番は変えない。足さない、減らさない。
+2. 旅館の言葉（お膳、ふすま、敷居、大浴場など）は、日本語の読みを残して、短い説明を付ける。
+3. 「〇〇」は、そのまま残す。
+4. アレルギー、けが、苦情の手順は足さない。元の文にあることだけを訳す。
+形：入力と同じ形のJSON（title、goal、steps、ok、ng、why、phrase、note、quiz）。quiz は [{"q":"…","choices":["…","…","…"]}]。`;
+}
+export function cleanLessonTr(raw: unknown, src: LessonText, lang: string): LessonText | null {
+  const r = (raw || {}) as Record<string, unknown>;
+  const list = (v: unknown, n: number): string[] | null => { const a = Array.isArray(v) ? v.map((x) => s(x, 400)) : []; return a.length === n && a.every((x) => x) ? a : null; };
+  const title = s(r.title, 200), goal = s(r.goal, 400), why = s(r.why, 400), phrase = s(r.phrase, 300), note = s(r.note, 400);
+  const steps = list(r.steps, src.steps.length), ok = list(r.ok, src.ok.length), ng = list(r.ng, src.ng.length);
+  const qin = Array.isArray(r.quiz) ? r.quiz as Record<string, unknown>[] : [];
+  const quiz = src.quiz.map((q, i) => { const x = qin[i] || {}; const c = list(x.choices, q.choices.length); const qq = s(x.q, 300); return qq && c ? { q: qq, choices: c } : null; });
+  if (!looksLike(lang, title) || !goal || !why || !phrase || !steps || !ok || !ng || quiz.some((q) => !q) || (src.note && !note)) return null;
+  return { title, goal, steps, ok, ng, why, phrase, ...(src.note ? { note } : {}), quiz: quiz as LessonText["quiz"] };
+}
+export function sampleLessonTr(src: LessonText, mark: string): LessonText {
+  const m = (t: string) => `${mark} ${t}`;
+  return { title: m(src.title), goal: m(src.goal), steps: src.steps.map(m), ok: src.ok.map(m), ng: src.ng.map(m), why: m(src.why), phrase: m(src.phrase), ...(src.note ? { note: m(src.note) } : {}), quiz: src.quiz.map((q) => ({ q: m(q.q), choices: q.choices.map(m) })) };
+}

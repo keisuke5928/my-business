@@ -222,6 +222,30 @@ service cloud.firestore {
           && gInstr(t, request.resource.data.instr).by == request.resource.data.sender
           && gInstr(t, request.resource.data.instr).to in ['all', request.auth.uid];
       }
+      // 教材のクイズの結果：本人が書く。読めるのは本人、現場リーダー、担当者（日本人スタッフやほかの外国人スタッフは読めない）
+      match /lessonResults/{rid} {
+        allow read: if gIn(t) && (resource.data.uid == request.auth.uid || gRole(t, ['leader', 'admin']));
+        allow create, update: if gIn(t) && request.resource.data.uid == request.auth.uid
+          && rid == request.resource.data.lesson + '_' + request.auth.uid
+          && onlyKeys(['uid', 'lesson', 'correct', 'total', 'at'])
+          && request.resource.data.lesson is string && request.resource.data.lesson.size() <= 10
+          && request.resource.data.total is int && request.resource.data.total <= 5
+          && request.resource.data.correct is int && request.resource.data.correct >= 0 && request.resource.data.correct <= request.resource.data.total;
+      }
+      // OJT（1見た、2いっしょにやった、3一人でできた）：現場リーダーと担当者が、外国人スタッフの分を書く。読めるのは本人、現場リーダー、担当者
+      match /ojt/{rid} {
+        allow read: if gIn(t) && (resource.data.uid == request.auth.uid || gRole(t, ['leader', 'admin']));
+        allow create, update: if gRole(t, ['leader', 'admin']) && mine()
+          && rid == request.resource.data.lesson + '_' + request.resource.data.uid
+          && onlyKeys(['uid', 'lesson', 'level', 'by', 'at']) && request.resource.data.level in [1, 2, 3]
+          && request.resource.data.lesson is string && request.resource.data.lesson.size() <= 10
+          && get(/databases/$(database)/documents/teams/$(t)/members/$(request.resource.data.uid)).data.role == 'mm';
+        allow delete: if gRole(t, ['leader', 'admin']);
+      }
+      // 教材の訳：書くのはサーバー。チームの人が読む
+      match /lessonTr/{id} {
+        allow read: if gIn(t);
+      }
       // AIの記録：書くのはサーバー。読むのは担当者
       match /aiLogs/{id} {
         allow read: if gRole(t, ['admin']);

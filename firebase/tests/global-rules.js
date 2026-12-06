@@ -107,6 +107,17 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("クイズの結果：現場リーダーは自分が送った指示の分だけ", A(await get(`${t}/instrReads/i2_mm1`, "lead")) && D(await get(`${t}/instrReads/i1_mm1`, "lead")) && A(await list(t, "instrReads", "lead", ["sender", "ld1"])));
   ok("クイズの結果：担当者は読める。ほかの外国人スタッフは読めない", A(await get(`${t}/instrReads/i1_mm1`, "admin")) && D(await get(`${t}/instrReads/i1_mm1`, "mm2")));
   ok("ほかのチームの人は指示を読めない", D(await get(`${t}/instructions/i1`, "other")));
+  // 教材（P0-2）
+  ok("本人はクイズの結果を残せる", A(await put(`${t}/lessonResults/l01_mm1`, "mm", { uid: "mm1", lesson: "l01", correct: 2, total: 2, at: now })));
+  ok("ほかの人の結果は残せない、数がおかしいものも残せない", D(await put(`${t}/lessonResults/l01_mm2`, "mm", { uid: "mm2", lesson: "l01", correct: 2, total: 2, at: now })) && D(await put(`${t}/lessonResults/l01_mm1`, "mm", { uid: "mm1", lesson: "l01", correct: 3, total: 2, at: now })));
+  ok("クイズの結果：本人、現場リーダー、担当者は読める", A(await get(`${t}/lessonResults/l01_mm1`, "mm")) && A(await get(`${t}/lessonResults/l01_mm1`, "lead")) && A(await get(`${t}/lessonResults/l01_mm1`, "admin")) && A(await list(t, "lessonResults", "mm", ["uid", "mm1"])));
+  ok("クイズの結果：日本人スタッフとほかの外国人スタッフは読めない", D(await get(`${t}/lessonResults/l01_mm1`, "ja")) && D(await get(`${t}/lessonResults/l01_mm1`, "mm2")) && D(await list(t, "lessonResults", "mm2")));
+  ok("現場リーダーはOJTを記録できる", A(await put(`${t}/ojt/l01_mm1`, "lead", { uid: "mm1", lesson: "l01", level: 2, by: "ld1", at: now })));
+  ok("OJTは、外国人スタッフ本人や日本人スタッフは記録できない", D(await put(`${t}/ojt/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", level: 3, by: "mm1", at: now })) && D(await put(`${t}/ojt/l02_mm1`, "ja", { uid: "mm1", lesson: "l02", level: 3, by: "ja1", at: now })));
+  ok("OJTは外国人スタッフの分だけ、決まった段階だけ", D(await put(`${t}/ojt/l01_ja1`, "lead", { uid: "ja1", lesson: "l01", level: 1, by: "ld1", at: now })) && D(await put(`${t}/ojt/l03_mm1`, "lead", { uid: "mm1", lesson: "l03", level: 5, by: "ld1", at: now })));
+  ok("OJT：本人は読める。ほかの外国人スタッフと日本人スタッフは読めない", A(await get(`${t}/ojt/l01_mm1`, "mm")) && D(await get(`${t}/ojt/l01_mm1`, "mm2")) && D(await get(`${t}/ojt/l01_mm1`, "ja")));
+  await put(`${t}/lessonTr/l01_my`, "owner", { lesson: "l01", lang: "my", ver: 1, title: "မ" });
+  ok("教材の訳はチームの人が読める。だれも書けない（サーバーだけ）", A(await get(`${t}/lessonTr/l01_my`, "mm")) && D(await put(`${t}/lessonTr/l02_my`, "admin", { title: "x" })) && D(await get(`${t}/lessonTr/l01_my`, "other")));
   // 名前、コード
   ok("自分の呼び名と同意は書ける", A(await patch(`${t}/members/mm1`, "mm", { nick: "ミン", consentAt: now })));
   ok("自分の言葉とふりがなの設定は書ける", A(await patch(`${t}/members/mm1`, "mm", { nick: "ミン", lang: "vi", ruby: false })));

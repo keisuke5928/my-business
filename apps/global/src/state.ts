@@ -2,7 +2,7 @@
 // だれが何を読めるかは firebase/firestore.rules の teams の所。
 // 役割の名前：mm＝外国人スタッフ（はじめミャンマー語だけだった名残。今はどの言葉の人も mm）、ja＝日本人スタッフ、leader＝現場リーダー、admin＝支配人・人事・教育担当。
 import { collection, doc, onSnapshot, query, where, type Unsubscribe } from "firebase/firestore";
-import type { QuizItem } from "./lib/ai";
+import type { LessonText, QuizItem } from "./lib/ai";
 import { db } from "./fb";
 
 export type Role = "mm" | "ja" | "leader" | "admin";
@@ -20,6 +20,9 @@ export interface AiLog { id: string; kind: string; input: string; output: string
 export interface Instruction { id: string; ja: string; easy: string; level: string; tr: Record<string, { text: string; back: string }>; quiz: QuizItem[]; danger: string; to: string; by: string; at: number; }
 // 指示を読んだ記録。id は「指示のid_本人のuid」。sender は送った人（現場リーダーが自分の指示の結果を見るため）
 export interface InstrRead { id: string; instr: string; uid: string; sender: string; seenAt?: number; okAt?: number; picks?: number[]; correct?: number; total?: number; }
+// 教材（P0-2）。id は「教材のid_本人のuid」。クイズの結果は本人が書く。OJT（1見た、2一緒にやった、3一人でできた）は現場リーダーと担当者が書く
+export interface LessonResult { id: string; uid: string; lesson: string; correct: number; total: number; at: number; }
+export interface Ojt { id: string; uid: string; lesson: string; level: 1 | 2 | 3; by: string; at: number; }
 export interface Streak { last: string; level: number; lowRun: number; }
 
 export const S = {
@@ -27,6 +30,7 @@ export const S = {
   tab: "", me: null as Member | null, members: [] as Member[], rules: [] as Rule[], phrases: [] as Phrase[], questions: [] as Question[],
   understood: {} as Record<string, Record<string, number>>, consults: [] as Consult[], moods: [] as Mood[], troubles: [] as Trouble[], flags: [] as Flag[],
   aiLogs: [] as AiLog[], streak: null as Streak | null, instrs: [] as Instruction[], instrReads: [] as InstrRead[],
+  lessonRes: [] as LessonResult[], ojt: [] as Ojt[], lessonTr: {} as Record<string, LessonText>,
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -76,6 +80,11 @@ export function watchTeam(): void {
   if (S.role === "mm") { qOn<Instruction>([query(ic, where("to", "==", "all")), query(ic, where("to", "==", S.uid))], (v) => { S.instrs = v; }); qOn<InstrRead>([query(rc, where("uid", "==", S.uid))], (v) => { S.instrReads = v; }); }
   else if (S.role === "admin") { qOn<Instruction>([query(ic)], (v) => { S.instrs = v; }); qOn<InstrRead>([query(rc)], (v) => { S.instrReads = v; }); }
   else { qOn<Instruction>([query(ic, where("by", "==", S.uid))], (v) => { S.instrs = v; }); if (S.role === "leader") qOn<InstrRead>([query(rc, where("sender", "==", S.uid))], (v) => { S.instrReads = v; }); }
+  // 教材：結果とOJTは、本人の分だけ（現場リーダーと担当者は全員分）。訳はチームで使い回す
+  const lr = col("lessonResults"), oc = col("ojt"), lead = S.role === "leader" || S.role === "admin";
+  qOn<LessonResult>([lead ? query(lr) : query(lr, where("uid", "==", S.uid))], (v) => { S.lessonRes = v; });
+  qOn<Ojt>([lead ? query(oc) : query(oc, where("uid", "==", S.uid))], (v) => { S.ojt = v; });
+  subs.push(onSnapshot(col("lessonTr"), (s) => { const m: Record<string, LessonText> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data() as LessonText; }); S.lessonTr = m; rer(); }, () => {}));
   if (isStaffSide(S.role)) { on("troubles", (v: Trouble[]) => { S.troubles = v; }); on("flags", (v: Flag[]) => { S.flags = v; }); }
 }
 export const readOf = (instrId: string, uid = S.uid): InstrRead | undefined => S.instrReads.find((r) => r.instr === instrId && r.uid === uid);

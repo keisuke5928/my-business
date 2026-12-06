@@ -67,6 +67,22 @@
     "quizWrong": "Jawaban yang benar:",
     "next": "Berikutnya",
     "quizDone": "Terima kasih!",
-    "instrDone": "Sudah dicek"
+    "instrDone": "Sudah dicek",
+    "tabLearn": "Belajar",
+    "learnTitle": "Belajar pekerjaan",
+    "lessonBasic": "Ini contoh dasar untuk semua penginapan. Jika tempat Anda punya cara lain, ikuti cara tempat Anda.",
+    "goal": "Tujuan",
+    "stepsT": "Cara melakukan",
+    "okT": "Contoh baik",
+    "ngT": "Contoh tidak baik",
+    "whyT": "Mengapa",
+    "phraseT": "Kata-kata yang dipakai",
+    "check": "Cek",
+    "back": "Kembali",
+    "ojt1": "Sudah melihat",
+    "ojt2": "Sudah melakukan bersama",
+    "ojt3": "Bisa sendiri",
+    "mySkills": "Yang bisa saya lakukan",
+    "notYet": "Belum"
   }
 }

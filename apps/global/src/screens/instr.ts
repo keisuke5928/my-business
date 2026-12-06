@@ -5,8 +5,9 @@ import { db } from "../fb";
 import { instr as convert } from "../ai";
 import { LEVELS, type Instr, type QuizItem } from "../lib/ai";
 import { S, col, mmMembers, ref, readOf, rerender, teamLangs, type Instruction } from "../state";
-import { fmtDate, h, sheet, toast } from "../ui";
+import { fmtDate, h, toast } from "../ui";
 import { busy, speakJa, toastBi } from "../common";
+import { runQuiz } from "../quiz";
 import { bi, btnBi, curLang, plain, rb, rbPairs, t, textBi } from "../i18n";
 import { backBox, langsLabel } from "./ja";
 
@@ -112,29 +113,8 @@ export function mmInstrs(): HTMLElement {
     })) : h("p", { class: "empty" }, bi(t("instrNone"))));
 }
 function quizSheet(x: Instruction): void {
-  const lang = curLang(), picks: number[] = [];
-  sheet((close) => {
-    const box = h("div", { id: "quizbox" });
-    const step = (i: number): void => {
-      box.textContent = "";
-      if (i >= x.quiz.length) {
-        const correct = picks.filter((p, k) => p === x.quiz[k].answer).length;
-        void saveRead(x, { okAt: Date.now(), picks, correct, total: x.quiz.length }).then(() => toastBi(t("quizDone"))).catch(() => toast("送れませんでした"));
-        close(); return;
-      }
-      const q: QuizItem = x.quiz[i], qt = q.tr[lang];
-      box.append(h("div", null, h("p", { class: "sub" }, `${i + 1} / ${x.quiz.length}`),
-        lang !== "ja" && qt ? h("p", { class: "l1 big", lang }, qt.q) : null, h("p", { class: lang === "ja" ? "jbig" : "ja" }, q.q)),
-        h("div", { class: "choices" }, q.choices.map((c, k) => h("button", { class: "btn ghost choice", "data-choice": String(k), onclick: () => answer(i, k) },
-          lang !== "ja" && qt ? h("span", { class: "l1", lang }, qt.choices[k]) : null, h("span", { class: "ja" }, c)))));
-    };
-    const answer = (i: number, k: number): void => {
-      picks[i] = k; const q = x.quiz[i], qt = q.tr[lang], ok = k === q.answer;
-      box.querySelectorAll<HTMLButtonElement>(".choice").forEach((b, j) => { b.disabled = true; if (j === q.answer) b.classList.add("right"); else if (j === k) b.classList.add("wrong"); });
-      box.append(h("p", { class: ok ? "ok" : "warnbox", id: "quizfb" }, ok ? bi(t("quizRight")) : [bi(t("quizWrong")), " ", lang !== "ja" && qt ? `${qt.choices[q.answer]}（${q.choices[q.answer]}）` : q.choices[q.answer]]),
-        btnBi(t("next"), { class: "btn wide", id: "quiznext", onclick: () => step(i + 1) }));
-    };
-    step(0);
-    return h("div", null, h("h2", null, bi(t("quizTitle"))), box);
+  const lang = curLang();
+  runQuiz(x.quiz.map((q: QuizItem) => ({ q: q.q, choices: q.choices, answer: q.answer, tr: q.tr[lang] })), (picks, correct) => {
+    void saveRead(x, { okAt: Date.now(), picks, correct, total: x.quiz.length }).then(() => toastBi(t("quizDone"))).catch(() => toast("送れませんでした"));
   });
 }

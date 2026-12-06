@@ -3,6 +3,7 @@
 //   glbJoin       : コードでチームに入る（役割はカスタムクレーム gteam、grole）
 //   glbCodes      : 担当者が、コードを見る、作り直す
 //   glbAi         : 訳す（日本語→外国語は逆翻訳つき、外国語→日本語、やさしい日本語、指示とクイズ）。AIの記録を残す
+//   glbLessonTr   : 教材を本人の言葉に訳して残す（言葉ごとに1回。教材を直したら作り直す）
 //   glbFill       : 本人の言葉の訳がない決まりと言い方を、訳して足す
 //   glbConsult    : 外国人スタッフの相談を訳して、担当者に届ける（名前を伏せることもできる）
 //   glbCheckin    : 外国人スタッフの今日の気分。担当者には人数だけを見せる
@@ -13,7 +14,8 @@ import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomBytes } from "node:crypto";
-import { prompt, userText, clean, cleanLangs, cleanLevel, parseJsonText, sampleInstr, type AiKind } from "./shared/ai";
+import { prompt, userText, clean, cleanLangs, cleanLevel, parseJsonText, sampleInstr, lessonPlain, lessonPrompt, cleanLessonTr, sampleLessonTr, LANGS, type AiKind, type LessonSrc } from "./shared/ai";
+import lessonsCfg from "./config/lessons.json";
 import { dangerKind } from "./shared/danger";
 import { FILL_MAX, LIMITS, ROLES, STAFF_SIDE, makeCode, moodPatch, nextStreak, type Streak } from "./shared/team";
 import aiCfg from "./config/ai.json";
@@ -100,10 +102,13 @@ function fakeAnswer(kind: AiKind, text: string, langs: string[]): unknown {
 }
 async function callClaude(kind: AiKind, text: string, langs: string[], uid: string, level = "N4"): Promise<unknown> {
   if (process.env.AI_FAKE === "1") return fakeAnswer(kind, text, langs);
+  return askClaude(prompt(kind, langs, level), userText(text), kind === "instr" ? aiCfg.maxTokensInstr : aiCfg.maxTokens, uid);
+}
+async function askClaude(system: string, user: string, maxTokens: number, uid: string): Promise<unknown> {
   const Anthropic = (await import("@anthropic-ai/sdk")).default;
   const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
   let res;
-  try { res = await client.messages.create({ model: GLOBAL_AI_MODEL.value() || aiCfg.model, max_tokens: kind === "instr" ? aiCfg.maxTokensInstr : aiCfg.maxTokens, system: prompt(kind, langs, level), messages: [{ role: "user", content: userText(text) }] }); }
+  try { res = await client.messages.create({ model: GLOBAL_AI_MODEL.value() || aiCfg.model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }); }
   catch (e) { throw new HttpsError("unavailable", "AIにつながりませんでした"); }
   await db().doc(`glbUsage/${uid}_${jstDay()}`).set({ tokIn: FieldValue.increment(res.usage.input_tokens || 0), tokOut: FieldValue.increment(res.usage.output_tokens || 0) }, { merge: true });
   const t = res.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("").trim();
@@ -127,6 +132,24 @@ export const glbAi = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60 }
   // AIが作った訳とやさしい日本語は、記録を残す（担当者が見られる）。外国人スタッフの文は相談などを含むので残さない
   if (kind !== "x2ja") await db().collection(`teams/${m.team}/aiLogs`).add({ kind, input: text, output: JSON.stringify(out), langs, by: m.uid, at: Date.now() });
   return out;
+});
+// 教材の訳。チームの中に残し、同じ言葉の人は使い回す。教材の ver が上がったら作り直す
+export const glbLessonTr = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120 }, async (req) => {
+  const m = await member(req, [...ROLES]);
+  const lang = str((req.data || {}).lang, 5), id = str((req.data || {}).lesson, 10);
+  const l = (lessonsCfg.lessons as LessonSrc[]).find((x) => x.id === id);
+  need(l && LANGS.includes(lang), "invalid-argument", "教材か言葉の指定が正しくありません");
+  const path = `teams/${m.team}/lessonTr/${id}_${lang}`, old = await db().doc(path).get();
+  if (old.exists && old.get("ver") === l.ver) return old.data();
+  await count(m.uid, "ai", LIMITS.aiPerDay);
+  const src = lessonPlain(l);
+  const raw = process.env.AI_FAKE === "1" ? sampleLessonTr(src, FAKE[lang] || "test") : await askClaude(lessonPrompt(lang), JSON.stringify(src), aiCfg.maxTokensInstr, m.uid);
+  const tr = cleanLessonTr(raw, src, lang);
+  need(tr, "failed-precondition", "訳せませんでした");
+  const doc = { ...tr, lesson: id, lang, ver: l.ver, at: Date.now() };
+  await db().doc(path).set(doc);
+  await db().collection(`teams/${m.team}/aiLogs`).add({ kind: "lesson", input: `${id}（${l.ver}）`, output: JSON.stringify(tr), langs: [lang], by: m.uid, at: Date.now() });
+  return doc;
 });
 // 本人の言葉の訳がない決まりと言い方を、訳して足す（新しい言葉の人が入ったとき）
 export const glbFill = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300 }, async (req) => {
