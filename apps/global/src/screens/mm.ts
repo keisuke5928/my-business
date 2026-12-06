@@ -1,90 +1,111 @@
-// 外国人スタッフ（ミャンマー語）の画面：決まり、会話、今日。
+// 外国人スタッフの画面：決まり、会話、今日。本人が選んだ言葉で出す（やさしい日本語を選んだ人には日本語だけ）。
 import { addDoc, setDoc } from "firebase/firestore";
 import { call } from "../fb";
-import { ai } from "../ai";
-import { S, col, mine, ref, rerender, type Rule } from "../state";
+import { fill, x2ja } from "../ai";
+import { S, col, mine, ref, rerender, type Phrase, type Rule } from "../state";
 import { h, sheet, toast } from "../ui";
-import { M, bi, btnBi, busy, flagUnclear, notChecked, showSheet, speakJa, toastBi } from "../common";
+import { busy, flagUnclear, notChecked, showSheet, speakJa, toastBi } from "../common";
+import { bi, btnBi, curLang, t, textBi, tl, trOf } from "../i18n";
+import { staffLangBar } from "./start";
 
 const open = new Set<string>();
+// 本人の言葉の訳がない決まりと言い方があれば、サーバーに足してもらう（言葉ごとに1回）
+const filling = new Set<string>();
+function ensureFilled(): void {
+  const lang = curLang(); if (lang === "ja" || filling.has(lang)) return;
+  const missing = S.rules.some((r) => !r.tr[lang]) || S.phrases.some((p) => !p.tr[lang] && p.srcLang !== lang);
+  if (!missing) return;
+  filling.add(lang); void fill(lang).catch(() => filling.delete(lang));
+}
+const isJa = () => curLang() === "ja";
+const l1 = (text: string) => h("p", { class: "l1 big", lang: curLang() }, text);
+const checkedHere = (c: Record<string, boolean>) => isJa() || !!c[curLang()];
+
 // ---------- 決まり ----------
 export function mmRules(): HTMLElement {
+  ensureFilled();
   const my = mine(), list = [...S.rules].reverse();
   const fresh = list.filter((r) => !my[r.id]).length;
-  return h("div", { class: "view" },
-    h("section", { class: "hero" }, bi(M.welcome, "lead"), fresh ? h("p", { class: "count" }, h("span", { class: "my", lang: "my" }, `${M.newMark.my} ${fresh}`), h("span", { class: "ja" }, ` ${M.newMark.ja} ${fresh}`)) : null),
-    list.length ? h("ul", { class: "cards" }, list.map((r) => ruleItem(r, !!my[r.id]))) : h("p", { class: "empty" }, bi(M.noRules)));
+  return h("div", { class: "view" }, staffLangBar(),
+    h("section", { class: "hero" }, bi(t("welcome"), "lead"), fresh ? h("p", { class: "count" }, `${textBi(t("newMark"))} ${fresh}`) : null),
+    list.length ? h("ul", { class: "cards" }, list.map((r) => ruleItem(r, !!my[r.id]))) : h("p", { class: "empty" }, bi(t("noRules"))));
 }
 function ruleItem(r: Rule, done: boolean): HTMLElement {
-  const qs = S.questions.filter((q) => q.ruleId === r.id);
+  const qs = S.questions.filter((q) => q.ruleId === r.id), text = trOf(r), why = trOf(r, "why");
   return h("li", { class: `card rule ${done ? "done" : "fresh"}`, "data-rule": r.id },
-    !done ? h("span", { class: "tag new" }, h("span", { lang: "my", class: "my" }, M.newMark.my), " ", M.newMark.ja) : null,
-    h("p", { class: "my big", lang: "my" }, r.my || "…"), h("p", { class: "ja sub" }, r.ja),
-    !r.checked ? notChecked() : null,
-    open.has(r.id) && r.whyMy ? h("div", { class: "why" }, h("p", { class: "my", lang: "my" }, r.whyMy), h("p", { class: "ja sub" }, r.why)) : null,
-    qs.length ? h("ul", { class: "qa" }, qs.map((q) => h("li", null, h("p", { class: "my", lang: "my" }, "Q. ", q.my),
-      q.answerMy ? h("p", { class: "my ans", lang: "my" }, "A. ", q.answerMy) : h("p", { class: "sub" }, h("span", { lang: "my", class: "my" }, M.waiting.my), " ", M.waiting.ja)))) : null,
+    !done ? h("span", { class: "tag new" }, textBi(t("newMark"))) : null,
+    isJa() ? h("p", { class: "jbig" }, r.ja) : [text ? l1(text) : h("p", { class: "sub" }, textBi(t("translating"))), h("p", { class: "ja sub" }, r.ja)],
+    !checkedHere(r.checked) ? notChecked() : null,
+    open.has(r.id) && r.why ? h("div", { class: "why" }, !isJa() && why ? h("p", { class: "l1", lang: curLang() }, why) : null, h("p", { class: "ja sub" }, r.why)) : null,
+    qs.length ? h("ul", { class: "qa" }, qs.map((q) => { const a = q.answerTr?.[curLang()]?.text || (isJa() ? q.answerJa : "") || "";
+      return h("li", null, h("p", { lang: q.lang }, "Q. ", q.text), q.answerJa ? [h("p", { class: "ans", lang: curLang() }, "A. ", a || q.answerJa), a && !isJa() ? h("p", { class: "sub" }, q.answerJa) : null] : h("p", { class: "sub" }, textBi(t("waiting")))); })) : null,
     h("div", { class: "row wrap" },
-      done ? h("span", { class: "tag ok" }, h("span", { lang: "my", class: "my" }, M.understoodDone.my), " ", M.understoodDone.ja)
-        : btnBi(M.understood, { class: "btn", "data-ok": r.id, onclick: () => setDoc(ref(`understood/${S.uid}`), { [r.id]: Date.now() }, { merge: true }) }),
-      r.whyMy ? btnBi(M.why, { class: "btn ghost", onclick: () => { open.has(r.id) ? open.delete(r.id) : open.add(r.id); rerender(); } }) : null,
-      btnBi(M.ask, { class: "btn ghost", "data-ask": r.id, onclick: () => askSheet(r) }),
-      btnBi(M.show, { class: "btn ghost", onclick: () => showSheet(r.ja, "ja", r.my) })),
-    h("button", { class: "link small", onclick: () => flagUnclear("rule", r.id) }, h("span", { lang: "my", class: "my" }, M.unclear.my), " ", M.unclear.ja));
+      done ? h("span", { class: "tag ok" }, textBi(t("understoodDone")))
+        : btnBi(t("understood"), { class: "btn", "data-ok": r.id, onclick: () => setDoc(ref(`understood/${S.uid}`), { [r.id]: Date.now() }, { merge: true }) }),
+      r.why ? btnBi(t("why"), { class: "btn ghost", onclick: () => { open.has(r.id) ? open.delete(r.id) : open.add(r.id); rerender(); } }) : null,
+      btnBi(t("ask"), { class: "btn ghost", "data-ask": r.id, onclick: () => askSheet(r) }),
+      btnBi(t("show"), { class: "btn ghost", onclick: () => showSheet(r.ja, "ja", text, curLang()) })),
+    h("button", { class: "link small", onclick: () => flagUnclear("rule", r.id) }, textBi(t("unclear"))));
 }
 function askSheet(r: Rule): void {
   sheet((close) => {
-    const t = h("textarea", { id: "qtext", rows: "4", lang: "my", placeholder: `${M.askPlaceholder.my}（${M.askPlaceholder.ja}）` });
-    const send = btnBi(M.send, { class: "btn wide", id: "qsend", onclick: async () => {
-      const my = t.value.trim(); if (!my) return; busy(send as HTMLButtonElement, true); toastBi(M.translating);
-      let ja = ""; try { ja = (await ai("my2ja", my)).ja; } catch (e) { toastBi(M.aiFail); }
-      try { await addDoc(col("questions"), { ruleId: r.id, my, ja, by: S.uid, at: Date.now() }); toastBi(M.sent); close(); }
+    const ta = h("textarea", { id: "qtext", rows: "4", lang: curLang(), placeholder: textBi(t("askPlaceholder")) });
+    const send = btnBi(t("send"), { class: "btn wide", id: "qsend", onclick: async () => {
+      const text = ta.value.trim(); if (!text) return; busy(send as HTMLButtonElement, true);
+      let ja = isJa() ? text : "";
+      if (!ja) { toastBi(t("translating")); try { ja = (await x2ja(text)).ja; } catch (e) { toastBi(t("aiFail")); } }
+      try { await addDoc(col("questions"), { ruleId: r.id, text, lang: curLang(), ja, by: S.uid, at: Date.now() }); toastBi(t("sent")); close(); }
       catch (e) { toast("送れませんでした"); busy(send as HTMLButtonElement, false); }
     } });
-    return h("div", null, h("p", { class: "my", lang: "my" }, r.my), h("p", { class: "sub" }, r.ja), t, send);
+    return h("div", null, isJa() ? h("p", { class: "jbig" }, r.ja) : [h("p", { lang: curLang() }, trOf(r)), h("p", { class: "sub" }, r.ja)], ta, send);
   });
 }
 
 // ---------- 会話 ----------
 export function mmTalk(): HTMLElement {
+  ensureFilled();
   const mineP = S.phrases.filter((p) => p.from === "mm"), theirs = S.phrases.filter((p) => p.from === "ja");
-  const t = h("textarea", { id: "ptext", rows: "2", lang: "my", placeholder: `${M.phrasePlaceholder.my}` });
-  const add = btnBi(M.send, { class: "btn", id: "padd", onclick: async () => {
-    const my = t.value.trim(); if (!my) return; busy(add as HTMLButtonElement, true); toastBi(M.translating);
-    try { const r = await ai("my2ja", my); await addDoc(col("phrases"), { from: "mm", my, ja: r.ja, back: "", checked: false, by: S.uid, at: Date.now() }); t.value = ""; }
-    catch (e) { toastBi(M.aiFail); }
+  const ta = h("textarea", { id: "ptext", rows: "2", lang: curLang(), placeholder: textBi(t("phrasePlaceholder")) });
+  const add = btnBi(t("send"), { class: "btn", id: "padd", onclick: async () => {
+    const text = ta.value.trim(); if (!text) return; busy(add as HTMLButtonElement, true); toastBi(t("translating"));
+    try {
+      const ja = isJa() ? text : (await x2ja(text)).ja;
+      await addDoc(col("phrases"), { from: "mm", src: text, srcLang: curLang(), ja, tr: isJa() ? {} : { [curLang()]: { text, back: "" } }, checked: {}, by: S.uid, at: Date.now() }); ta.value = "";
+    } catch (e) { toastBi(t("aiFail")); }
     busy(add as HTMLButtonElement, false);
   } });
-  const item = (p: (typeof S.phrases)[number], bigJa: boolean) => h("li", { class: "card phrase", onclick: () => bigJa ? showSheet(p.ja, "ja", p.my) : speakJa(p.ja) },
-    h("p", { class: "my", lang: "my" }, p.my), h("p", { class: "ja jbig" }, p.ja),
-    h("div", { class: "row" }, h("button", { class: "icon", "aria-label": "音", onclick: (e: Event) => { e.stopPropagation(); speakJa(p.ja); } }, "🔊"), !p.checked ? notChecked() : null,
-      h("button", { class: "link small", onclick: (e: Event) => { e.stopPropagation(); void flagUnclear("phrase", p.id); } }, h("span", { lang: "my", class: "my" }, M.unclear.my))));
-  return h("div", { class: "view" },
-    h("h2", null, bi(M.myAsk)), h("p", { class: "sub" }, h("span", { lang: "my", class: "my" }, M.show.my), " ", "タップすると、日本語を大きく見せます。"),
+  const mineText = (p: Phrase) => (p.srcLang === curLang() ? p.src || "" : trOf(p));
+  const item = (p: Phrase, bigJa: boolean) => { const own = mineText(p);
+    return h("li", { class: "card phrase", onclick: () => (bigJa ? showSheet(p.ja, "ja", own, curLang()) : speakJa(p.ja)) },
+      !isJa() && own ? h("p", { lang: curLang() }, own) : null, h("p", { class: "jbig" }, p.ja),
+      h("div", { class: "row" }, h("button", { class: "icon", "aria-label": "音", onclick: (e: Event) => { e.stopPropagation(); speakJa(p.ja); } }, "🔊"), !checkedHere(p.checked) && p.srcLang !== curLang() ? notChecked() : null,
+        h("button", { class: "link small", onclick: (e: Event) => { e.stopPropagation(); void flagUnclear("phrase", p.id); } }, textBi(t("unclear"))))); };
+  return h("div", { class: "view" }, staffLangBar(),
+    h("h2", null, bi(t("myAsk"))), h("p", { class: "sub" }, textBi(t("tapShow"))),
     h("ul", { class: "cards" }, mineP.map((p) => item(p, true))),
-    h("div", { class: "card add" }, bi(M.addPhrase), t, add),
-    h("h2", null, bi(M.theyAsk)), h("ul", { class: "cards" }, theirs.map((p) => item(p, false))));
+    h("div", { class: "card add" }, bi(t("addPhrase")), ta, add),
+    h("h2", null, bi(t("theyAsk"))), h("ul", { class: "cards" }, theirs.map((p) => item(p, false))));
 }
 
 // ---------- 今日 ----------
 export function mmToday(): HTMLElement {
   const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   const doneToday = S.streak?.last === day;
-  const mood = h("section", { class: "card" }, h("h2", null, bi(M.mood)),
-    doneToday ? h("p", { class: "ok" }, bi(M.moodDone)) :
-      h("div", { class: "moods" }, M.moods.map((m, i) => h("button", { class: `mood m${i + 1}`, "data-mood": String(3 - i), onclick: async () => {
-        try { await call("glbCheckin", { team: S.team, level: 3 - i }); toastBi(M.moodThanks); } catch (e) { toast("送れませんでした"); }
-      } }, h("span", { class: "face" }, ["😊", "😐", "😞"][i]), h("span", { class: "my", lang: "my" }, m.my), h("span", { class: "ja" }, m.ja)))),
-    h("p", { class: "sub" }, h("span", { lang: "my", class: "my" }, M.moodPrivacy.my), " ", M.moodPrivacy.ja));
-  const t = h("textarea", { id: "ctext", rows: "5", lang: "my", placeholder: M.askPlaceholder.my });
+  const mood = h("section", { class: "card" }, h("h2", null, bi(t("mood"))),
+    doneToday ? h("p", { class: "ok" }, bi(t("moodDone"))) :
+      h("div", { class: "moods" }, tl("moods").map((m, i) => h("button", { class: `mood m${i + 1}`, "data-mood": String(3 - i), onclick: async () => {
+        try { await call("glbCheckin", { team: S.team, level: 3 - i }); toastBi(t("moodThanks")); } catch (e) { toast("送れませんでした"); }
+      } }, h("span", { class: "face" }, ["😊", "😐", "😞"][i]), bi(m)))),
+    h("p", { class: "sub" }, textBi(t("moodPrivacy"))));
+  const ta = h("textarea", { id: "ctext", rows: "5", lang: curLang(), placeholder: textBi(t("askPlaceholder")) });
   const anon = h("input", { type: "checkbox", id: "anon" });
-  const send = btnBi(M.send, { class: "btn wide", id: "csend", onclick: async () => {
-    const my = t.value.trim(); if (!my) return; busy(send as HTMLButtonElement, true); toastBi(M.translating);
-    try { await call("glbConsult", { team: S.team, text: my, anon: anon.checked }); t.value = ""; toastBi(M.sent); }
+  const send = btnBi(t("send"), { class: "btn wide", id: "csend", onclick: async () => {
+    const text = ta.value.trim(); if (!text) return; busy(send as HTMLButtonElement, true); toastBi(t("translating"));
+    try { await call("glbConsult", { team: S.team, text, lang: curLang(), anon: anon.checked }); ta.value = ""; toastBi(t("sent")); }
     catch (e) { toast("送れませんでした"); }
     busy(send as HTMLButtonElement, false);
   } });
-  return h("div", { class: "view" }, mood,
-    h("section", { class: "card" }, h("h2", null, bi(M.consultTitle)), bi(M.consultNote, "sub"), t, h("label", { class: "check" }, anon, bi(M.anon)), send),
-    h("p", { class: "urgent" }, bi(M.urgent)));
+  return h("div", { class: "view" }, staffLangBar(), mood,
+    h("section", { class: "card" }, h("h2", null, bi(t("consultTitle"))), bi(t("consultNote"), "sub"), ta, h("label", { class: "check" }, anon, bi(t("anon"))), send),
+    h("p", { class: "urgent" }, bi(t("urgent"))));
 }

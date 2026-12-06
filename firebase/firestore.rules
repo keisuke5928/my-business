@@ -125,43 +125,49 @@ service cloud.firestore {
     }
 
     // ---------- 外国人スタッフ版（apps/global）----------
-    // 役割はカスタムクレームの gteam（チーム）と grole（mm：外国人スタッフ、ja：日本人スタッフ、admin：担当者）。
+    // 役割はカスタムクレームの gteam（チーム）と grole（mm：外国人スタッフ、ja：日本人スタッフ、leader：現場リーダー、admin：支配人・人事・教育担当）。
     // チームを抜けた人は members がないので、何も読めない。運営者もチームの中身は読まない。
     // コード（glbInvites、glbCodes）と回数（glbUsage）は、サーバーだけ。
+    // 訳（tr）は言葉ごと。「確認済み」（checked）も言葉ごとで、付けられるのは担当者だけ。
     function gIn(t) { return signedIn() && request.auth.token.get('gteam', '') == t && exists(/databases/$(database)/documents/teams/$(t)/members/$(request.auth.uid)); }
     function gRole(t, roles) { return gIn(t) && request.auth.token.get('grole', '') in roles; }
+    function gSide(t) { return gRole(t, ['ja', 'leader', 'admin']); }
     function mine() { return request.resource.data.by == request.auth.uid; }
     function onlyKeys(ks) { return request.resource.data.keys().hasOnly(ks); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function noChecks() { return request.resource.data.checked is map && request.resource.data.checked.size() == 0; }
+    function trOk() { return request.resource.data.tr is map && request.resource.data.tr.size() <= 12; }
     match /teams/{t} {
       allow read: if gIn(t);
       match /members/{uid} {
         allow read: if gIn(t);
-        allow update: if gIn(t) && uid == request.auth.uid && changed().hasOnly(['nick', 'consentAt'])
-          && request.resource.data.nick is string && request.resource.data.nick.size() <= 20;
+        allow update: if gIn(t) && uid == request.auth.uid && changed().hasOnly(['nick', 'consentAt', 'lang', 'ruby'])
+          && request.resource.data.nick is string && request.resource.data.nick.size() <= 20
+          && (!('lang' in request.resource.data) || (request.resource.data.lang is string && request.resource.data.lang.size() <= 5))
+          && (!('ruby' in request.resource.data) || request.resource.data.ruby is bool);
       }
-      // 決まり：日本人スタッフと担当者が足す。「確認済み」にできるのは担当者だけ
+      // 決まり：日本の側（日本人スタッフ、現場リーダー、担当者）が足す。直すと、確認済みは外れる
       match /rules/{id} {
         allow read: if gIn(t);
-        allow create: if gRole(t, ['ja', 'admin']) && mine() && onlyKeys(['ja', 'why', 'my', 'whyMy', 'back', 'checked', 'by', 'at'])
-          && request.resource.data.checked == false && request.resource.data.ja is string && request.resource.data.ja.size() <= 400;
-        allow update: if (gRole(t, ['ja', 'admin']) && changed().hasOnly(['ja', 'why', 'my', 'whyMy', 'back', 'checked', 'by', 'at']) && request.resource.data.checked == false && mine())
-          || (gRole(t, ['admin']) && changed().hasOnly(['checked']));
+        allow create: if gSide(t) && mine() && onlyKeys(['ja', 'why', 'tr', 'checked', 'by', 'at']) && noChecks() && trOk()
+          && request.resource.data.ja is string && request.resource.data.ja.size() <= 400;
+        allow update: if (gSide(t) && mine() && changed().hasOnly(['ja', 'why', 'tr', 'checked', 'by', 'at']) && noChecks() && trOk())
+          || (gRole(t, ['admin']) && changed().hasOnly(['checked']) && request.resource.data.checked is map);
         allow delete: if gRole(t, ['admin']);
       }
       // 言い方：だれでも足せる。外国人スタッフは「自分が言いたいこと」だけ
       match /phrases/{id} {
         allow read: if gIn(t);
-        allow create: if gIn(t) && mine() && onlyKeys(['from', 'ja', 'my', 'back', 'checked', 'by', 'at']) && request.resource.data.checked == false
-          && (gRole(t, ['ja', 'admin']) || request.resource.data.from == 'mm');
-        allow update: if gRole(t, ['admin']) && changed().hasOnly(['checked']);
+        allow create: if gIn(t) && mine() && onlyKeys(['from', 'ja', 'tr', 'src', 'srcLang', 'checked', 'by', 'at']) && noChecks() && trOk()
+          && (gSide(t) || request.resource.data.from == 'mm');
+        allow update: if gRole(t, ['admin']) && changed().hasOnly(['checked']) && request.resource.data.checked is map;
         allow delete: if gRole(t, ['admin']) || (gIn(t) && resource.data.by == request.auth.uid);
       }
-      // 質問：外国人スタッフが聞き、日本人スタッフと担当者が答える
+      // 質問：外国人スタッフが聞き、日本の側が答える
       match /questions/{id} {
         allow read: if gIn(t);
-        allow create: if gRole(t, ['mm']) && mine() && onlyKeys(['ruleId', 'my', 'ja', 'by', 'at']) && request.resource.data.my is string && request.resource.data.my.size() <= 1500;
-        allow update: if gRole(t, ['ja', 'admin']) && changed().hasOnly(['answerJa', 'answerMy', 'answerBack', 'answeredAt']);
+        allow create: if gRole(t, ['mm']) && mine() && onlyKeys(['ruleId', 'text', 'lang', 'ja', 'by', 'at']) && request.resource.data.text is string && request.resource.data.text.size() <= 1500;
+        allow update: if gSide(t) && changed().hasOnly(['answerJa', 'answerTr', 'answeredAt']);
         allow delete: if gRole(t, ['admin']);
       }
       // わかった：本人の文書に、決まりごとの日時を入れる
@@ -169,7 +175,7 @@ service cloud.firestore {
         allow read: if gIn(t);
         allow write: if gRole(t, ['mm']) && uid == request.auth.uid;
       }
-      // 相談：書くのはサーバー（訳と印をつける）。読むのは担当者だけ。担当者が変えられるのは「対応済み」だけ
+      // 相談：書くのはサーバー（訳と印をつける）。読むのは担当者だけ（現場リーダーも読めない）。担当者が変えられるのは「対応済み」だけ
       match /consults/{id} {
         allow read: if gRole(t, ['admin']);
         allow update: if gRole(t, ['admin']) && changed().hasOnly(['status']) && request.resource.data.status in ['new', 'done'];
@@ -181,17 +187,21 @@ service cloud.firestore {
       match /moods/{day} {
         allow read: if gRole(t, ['admin']);
       }
-      // すれちがいの記録：日本人スタッフと担当者だけ
+      // すれちがいの記録：日本の側だけ
       match /troubles/{id} {
-        allow read: if gRole(t, ['ja', 'admin']);
-        allow create: if gRole(t, ['ja', 'admin']) && mine() && onlyKeys(['ruleId', 'what', 'by', 'at']) && request.resource.data.what.size() <= 400;
+        allow read: if gSide(t);
+        allow create: if gSide(t) && mine() && onlyKeys(['ruleId', 'what', 'by', 'at']) && request.resource.data.what.size() <= 400;
         allow delete: if gRole(t, ['admin']);
       }
-      // 訳がわかりにくいの知らせ：だれでも送れる。読むのは日本人スタッフと担当者
+      // 訳がわかりにくいの知らせ：だれでも送れる。読むのは日本の側
       match /flags/{id} {
-        allow read: if gRole(t, ['ja', 'admin']);
-        allow create: if gIn(t) && mine() && onlyKeys(['kind', 'target', 'by', 'at']) && request.resource.data.kind in ['rule', 'phrase'];
+        allow read: if gSide(t);
+        allow create: if gIn(t) && mine() && onlyKeys(['kind', 'target', 'lang', 'by', 'at']) && request.resource.data.kind in ['rule', 'phrase'];
         allow delete: if gRole(t, ['admin']);
+      }
+      // AIの記録：書くのはサーバー。読むのは担当者
+      match /aiLogs/{id} {
+        allow read: if gRole(t, ['admin']);
       }
     }
 

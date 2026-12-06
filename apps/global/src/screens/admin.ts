@@ -1,9 +1,10 @@
-// 担当者の画面：様子（わかった、気分、すれちがい、コード）、相談、訳の確認。
+// 担当者の画面：様子（わかった、気分、すれちがい、コード）、相談、訳の確認（言葉ごと）、AIの記録。
 import { deleteDoc, updateDoc } from "firebase/firestore";
 import { call } from "../fb";
 import { S, mmMembers, ref, rerender, understoodCount } from "../state";
 import { fmtDate, h, toast } from "../ui";
 import { J } from "../common";
+import { langName } from "../lib/ai";
 
 const RISK: Record<string, string> = { allergy: "アレルギー", body: "けが・体調", money: "お金", guest: "お客様とのトラブル", harass: "ハラスメント", disaster: "災害", quit: "辞めたい気持ち" };
 let codes: Record<string, string> | null = null, loadingCodes = false;
@@ -15,12 +16,12 @@ async function loadCodes(renew = false): Promise<void> {
 
 export function adminTeam(): HTMLElement {
   if (!codes && !loadingCodes) void loadCodes();
-  const n = mmMembers().length, ja = S.members.filter((m) => m.role === "ja").length;
+  const n = mmMembers().length, ja = S.members.filter((m) => m.role === "ja").length, leaders = S.members.filter((m) => m.role === "leader").length;
   const rate = S.rules.length && n ? Math.round((S.rules.reduce((a, r) => a + understoodCount(r.id), 0) / (S.rules.length * n)) * 100) : 0;
   const last7 = S.moods.slice(-7), alert = S.moods.length ? S.moods[S.moods.length - 1].alert : 0;
   const newConsults = S.consults.filter((c) => c.status === "new").length;
   return h("div", { class: "view" },
-    h("section", { class: "hero" }, h("h1", null, "チームの様子"), h("p", { class: "sub" }, `外国人スタッフ ${n}人、日本人スタッフ ${ja}人`)),
+    h("section", { class: "hero" }, h("h1", null, "チームの様子"), h("p", { class: "sub" }, `外国人スタッフ ${n}人、日本人スタッフ ${ja}人、現場リーダー ${leaders}人`)),
     alert ? h("p", { class: "warnbox", id: "moodalert" }, J.moodAlert.replace("{n}", String(alert))) : null,
     h("div", { class: "kpis" },
       h("div", { class: "kpi" }, h("b", null, `${rate}%`), h("span", null, "決まりの「わかった」")),
@@ -36,7 +37,7 @@ export function adminTeam(): HTMLElement {
     h("section", { class: "card" }, h("h2", null, "すれちがいの記録"), h("p", { class: "sub" }, "決まりを足したり、直したりするときに使ってください。"),
       S.troubles.length ? h("ol", { class: "plain" }, [...S.troubles].reverse().map((t) => h("li", null, h("b", null, S.rules.find((r) => r.id === t.ruleId)?.ja || "（決まり）"), h("br"), t.what, h("span", { class: "sub" }, `　${fmtDate(t.at)}`)))) : h("p", { class: "empty" }, "まだありません。")),
     h("section", { class: "card", id: "codes" }, h("h2", null, "チームに入るコード"),
-      codes ? h("ol", { class: "plain" }, h("li", null, "外国人スタッフ：", h("code", { id: "code-mm" }, codes.mm)), h("li", null, "日本人スタッフ：", h("code", { id: "code-ja" }, codes.ja)), h("li", null, "担当者：", h("code", { id: "code-admin" }, codes.admin))) : h("p", null, "読み込んでいます…"),
+      codes ? h("ol", { class: "plain" }, h("li", null, "外国人スタッフ：", h("code", { id: "code-mm" }, codes.mm)), h("li", null, "日本人スタッフ：", h("code", { id: "code-ja" }, codes.ja)), h("li", null, "現場リーダー：", h("code", { id: "code-leader" }, codes.leader || "")), h("li", null, "担当者：", h("code", { id: "code-admin" }, codes.admin))) : h("p", null, "読み込んでいます…"),
       h("p", { class: "sub" }, "コードを知っている人は、だれでもチームに入れます。辞めた人がいるときや、外にもれたときは、作り直してください。"),
       h("button", { class: "btn ghost", onclick: () => { if (confirm("コードを作り直しますか？前のコードは使えなくなります。")) void loadCodes(true); } }, "コードを作り直す")));
 }
@@ -45,21 +46,31 @@ export function adminConsults(): HTMLElement {
   return h("div", { class: "view" }, h("h1", null, "相談"), h("p", { class: "sub" }, "外国人スタッフの相談を、日本語に訳したものです。印は、AIが内容から付けた目安です。"),
     S.consults.length ? h("ul", { class: "cards" }, S.consults.map((c) => h("li", { class: `card consult ${c.status}` },
       h("div", { class: "row wrap" }, h("span", { class: "sub" }, `${fmtDate(c.at)}　${c.anon ? "名前なし" : c.nick || "名前の入力なし"}`), c.risk ? h("span", { class: "tag danger" }, RISK[c.risk] || c.risk) : null, c.status === "done" ? h("span", { class: "tag ok" }, "対応済み") : null),
-      h("p", { class: "jbig" }, c.ja || "（訳せませんでした）"), h("details", null, h("summary", null, "元のミャンマー語"), h("p", { class: "my", lang: "my" }, c.my)),
+      h("p", { class: "jbig" }, c.ja || "（訳せませんでした）"), h("details", null, h("summary", null, `元の文（${langName(c.lang || "my")}）`), h("p", { lang: c.lang || "my" }, c.text || (c as unknown as { my?: string }).my || "")),
       c.risk ? h("p", { class: "warnbox" }, "早めに、直接話を聞いてください。必要なら、職場の決まった窓口につないでください。") : null,
       h("button", { class: "btn ghost", onclick: () => updateDoc(ref(`consults/${c.id}`), { status: c.status === "done" ? "new" : "done" }) }, c.status === "done" ? "対応済みを外す" : "対応済みにする"))))
       : h("p", { class: "empty" }, "まだ相談はありません。"));
 }
 
 export function adminCheck(): HTMLElement {
-  const rules = S.rules.filter((r) => !r.checked), phrases = S.phrases.filter((p) => !p.checked);
-  const fl = (id: string) => S.flags.filter((f) => f.target === id);
-  const item = (kind: "rules" | "phrases", id: string, ja: string, my: string, back: string) => h("li", { class: "card" },
-    fl(id).length ? h("span", { class: "tag warn" }, `わかりにくい ${fl(id).length}`) : null,
-    h("p", { class: "jbig" }, ja), h("p", { class: "my", lang: "my" }, my), back ? h("p", { class: "back" }, h("b", null, "戻した日本語："), back) : null,
-    h("button", { class: "btn", "data-check": id, onclick: async () => { await updateDoc(ref(`${kind}/${id}`), { checked: true }); await Promise.all(fl(id).map((f) => deleteDoc(ref(`flags/${f.id}`)))); toast("確認済みにしました"); } }, "確認済みにする"));
+  // 確かめていない訳を、決まり・言い方と言葉の組ごとに出す
+  type Row = { kind: "rules" | "phrases"; id: string; ja: string; lang: string; text: string; back: string; checked: Record<string, boolean> };
+  const rows: Row[] = [];
+  for (const r of S.rules) for (const [c, x] of Object.entries(r.tr)) if (!r.checked[c]) rows.push({ kind: "rules", id: r.id, ja: r.ja, lang: c, text: x.text, back: x.back || "", checked: r.checked });
+  for (const p of S.phrases) for (const [c, x] of Object.entries(p.tr)) if (!p.checked[c] && p.srcLang !== c) rows.push({ kind: "phrases", id: p.id, ja: p.ja, lang: c, text: x.text, back: x.back || "", checked: p.checked });
+  const fl = (id: string, lang: string) => S.flags.filter((f) => f.target === id && (!f.lang || f.lang === lang));
+  const item = (x: Row) => h("li", { class: "card" },
+    h("div", { class: "row wrap" }, h("span", { class: "tag" }, langName(x.lang)), fl(x.id, x.lang).length ? h("span", { class: "tag warn" }, `わかりにくい ${fl(x.id, x.lang).length}`) : null),
+    h("p", { class: "jbig" }, x.ja), h("p", { lang: x.lang }, x.text), x.back ? h("p", { class: "back" }, h("b", null, "戻した日本語："), x.back) : null,
+    h("button", { class: "btn", "data-check": `${x.id}:${x.lang}`, onclick: async () => {
+      await updateDoc(ref(`${x.kind}/${x.id}`), { checked: { ...x.checked, [x.lang]: true } });
+      await Promise.all(fl(x.id, x.lang).map((f) => deleteDoc(ref(`flags/${f.id}`)))); toast("確認済みにしました");
+    } }, "確認済みにする"));
+  const by = (k: Row["kind"]) => rows.filter((x) => x.kind === k);
   return h("div", { class: "view" }, h("h1", null, "訳の確認"),
-    h("ol", { class: "plain small" }, h("li", null, "ミャンマー語が分かる人に、ミャンマー語を読んでもらってください。"), h("li", null, "意味が合っていたら「確認済みにする」を押します。ちがっていたら、日本人スタッフの画面で直します。")),
-    h("h2", null, `決まり ${rules.length}`), h("ul", { class: "cards" }, rules.map((r) => item("rules", r.id, r.ja, r.my, r.back))),
-    h("h2", null, `言い方 ${phrases.length}`), h("ul", { class: "cards" }, phrases.map((p) => item("phrases", p.id, p.ja, p.my, p.back))));
+    h("ol", { class: "plain small" }, h("li", null, "その言葉が分かる人に、訳を読んでもらってください。"), h("li", null, "意味が合っていたら「確認済みにする」を押します。ちがっていたら、日本人スタッフの画面で直します。"), h("li", null, "安全、衛生、お金、在留に関わる文は、確認済みになるまで、外国人スタッフの画面に注意が出ます。")),
+    h("h2", null, `決まり ${by("rules").length}`), h("ul", { class: "cards" }, by("rules").map(item)),
+    h("h2", null, `言い方 ${by("phrases").length}`), h("ul", { class: "cards" }, by("phrases").map(item)),
+    h("h2", null, "AIの記録（新しい順）"), h("p", { class: "sub" }, "AIが作った訳と、やさしい日本語の記録です。"),
+    S.aiLogs.length ? h("ul", { class: "cards" }, S.aiLogs.map((l) => h("li", { class: "card small" }, h("p", { class: "sub" }, `${fmtDate(l.at)}　${l.kind === "easy" ? "やさしい日本語" : "訳"}（${(l.langs || []).map(langName).join("、")}）`), h("p", null, l.input), h("details", null, h("summary", null, "AIの答え"), h("pre", { class: "log" }, l.output))))) : h("p", { class: "empty" }, "まだありません。"));
 }

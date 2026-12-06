@@ -52,7 +52,9 @@ async function callFn(name, token, data) {
 
     // 外国人スタッフ
     const mm = await newPage(); await join(mm, codes.mm);
-    ok("同意はミャンマー語と日本語", /မစခင်/.test(await mm.textContent("main")) && /はじめる前に/.test(await mm.textContent("main")));
+    ok("はじめはやさしい日本語（ふりがなつき）", (await mm.$$("ruby rt")).length > 0);
+    await mm.click('[data-lang="my"]'); await mm.waitForSelector('[data-lang="my"].on');
+    ok("同意はミャンマー語と日本語", /မစခင်/.test(await mm.textContent("main")) && /はじめる/.test(await mm.textContent("main")));
     await agree(mm); await mm.waitForSelector(".rule.fresh");
     ok("新しい決まりが4つ", (await mm.$$(".rule.fresh")).length === 4); await shot(mm, "g2-mm");
     await mm.click("[data-ok]"); await mm.waitForTimeout(800); ok("わかった", (await mm.$$(".rule.fresh")).length === 3);
@@ -60,7 +62,20 @@ async function callFn(name, token, data) {
     ok("質問を送る", /Q\./.test(await mm.textContent("main")));
     await mm.click('#nav [data-tab="today"]'); await mm.click('[data-mood="1"]'); await mm.waitForFunction(() => /ပြောပြပြီး/.test(document.querySelector("main").textContent), null, { timeout: 10000 });
     ok("気分は1日1回", !(await mm.$("[data-mood]")));
+    await mm.click("#rubybtn"); ok("ふりがなを消せる", await mm.evaluate(() => document.documentElement.classList.contains("noruby")));
+    await mm.click("#rubybtn");
     await mm.fill("#ctext", "ခေါင်းကိုက်တယ်"); await mm.check("#anon"); await mm.click("#csend"); await mm.waitForTimeout(2000);
+
+    // 言葉を切りかえる → 足りない訳をサーバーが足す
+    await mm.click('#nav [data-tab="rules"]'); await mm.click('[data-lang="vi"]');
+    await mm.waitForFunction(() => /bản dịch thử/.test(document.querySelector("main").textContent), null, { timeout: 20000 });
+    ok("ベトナム語に切りかえると、訳が足される", /bản dịch thử/.test(await mm.textContent("main")));
+    await mm.click('[data-lang="my"]'); await mm.waitForSelector('[data-lang="my"].on');
+
+    // 現場リーダー：決まりは足せる。相談と気分は見えない
+    const ld = await newPage(); await join(ld, codes.leader); await agree(ld);
+    ok("現場リーダーは決まりを足せる画面", !!(await ld.$("#addrule")));
+    ok("現場リーダーには相談とチームのタブがない", !(await ld.$('#nav [data-tab="consults"]')) && !(await ld.$('#nav [data-tab="team"]')));
 
     // 担当者
     const ad = await newPage(); await join(ad, codes.admin); await agree(ad); await ad.waitForSelector("#code-mm", { timeout: 15000 });
@@ -69,7 +84,7 @@ async function callFn(name, token, data) {
     await shot(ad, "g3-admin");
     await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector(".consult", { timeout: 10000 });
     ok("相談が届く（名前なし、訳つき）", /名前なし/.test(await ad.textContent("main")) && /テスト訳/.test(await ad.textContent("main")));
-    await ad.click('#nav [data-tab="check"]'); const n0 = (await ad.$$("[data-check]")).length; await ad.click("[data-check]"); await ad.waitForTimeout(800);
+    await ad.click('#nav [data-tab="check"]'); await ad.waitForSelector("[data-check]", { timeout: 10000 }); ok("確認する訳は言葉ごとに並ぶ", (await ad.$$('[data-check$=":vi"]')).length > 0 && (await ad.$$('[data-check$=":my"]')).length > 0); const n0 = (await ad.$$("[data-check]")).length; await ad.click("[data-check]"); await ad.waitForTimeout(800);
     ok("訳を確認済みにする", (await ad.$$("[data-check]")).length === n0 - 1, n0);
 
     // 日本人スタッフが答える → 外国人スタッフに見える

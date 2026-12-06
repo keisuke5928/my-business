@@ -2,7 +2,8 @@
 //   glbTeamCreate : 運営者が、チームを作る。担当者・日本人スタッフ・外国人スタッフのコードを返す
 //   glbJoin       : コードでチームに入る（役割はカスタムクレーム gteam、grole）
 //   glbCodes      : 担当者が、コードを見る、作り直す
-//   glbAi         : 訳す（日本語→ミャンマー語は逆翻訳つき、ミャンマー語→日本語、やさしい日本語）
+//   glbAi         : 訳す（日本語→外国語は逆翻訳つき、外国語→日本語、やさしい日本語）。AIの記録を残す
+//   glbFill       : 本人の言葉の訳がない決まりと言い方を、訳して足す
 //   glbConsult    : 外国人スタッフの相談を訳して、担当者に届ける（名前を伏せることもできる）
 //   glbCheckin    : 外国人スタッフの今日の気分。担当者には人数だけを見せる
 import { onCall, HttpsError, CallableRequest } from "firebase-functions/v2/https";
@@ -12,9 +13,9 @@ import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomBytes } from "node:crypto";
-import { PROMPTS, clean, hasMyanmar, parseJsonText, type AiKind } from "./shared/ai";
+import { prompt, userText, clean, cleanLangs, parseJsonText, type AiKind } from "./shared/ai";
 import { dangerKind } from "./shared/danger";
-import { LIMITS, ROLES, makeCode, moodPatch, nextStreak, type Streak } from "./shared/team";
+import { FILL_MAX, LIMITS, ROLES, STAFF_SIDE, makeCode, moodPatch, nextStreak, type Streak } from "./shared/team";
 import aiCfg from "./config/ai.json";
 
 initializeApp();
@@ -51,7 +52,7 @@ async function count(uid: string, field: "ai" | "consults", limit: number): Prom
 const newCode = () => makeCode((n) => randomBytes(n));
 async function issueCodes(team: string): Promise<Record<Role, string>> {
   const old = await db().doc(`glbCodes/${team}`).get();
-  const codes = { mm: newCode(), ja: newCode(), admin: newCode() } as Record<Role, string>;
+  const codes = Object.fromEntries(ROLES.map((r) => [r, newCode()])) as Record<Role, string>;
   const b = db().batch();
   if (old.exists) for (const r of ROLES) if (old.get(r)) b.delete(db().doc(`glbInvites/${old.get(r)}`));
   for (const r of ROLES) b.set(db().doc(`glbInvites/${codes[r]}`), { team, role: r, at: Date.now() });
@@ -84,47 +85,80 @@ export const glbCodes = onCall(async (req) => {
   const m = await member(req, ["admin"]);
   if ((req.data || {}).renew === true) return issueCodes(m.team);
   const s = await db().doc(`glbCodes/${m.team}`).get();
-  return s.exists ? s.data() : issueCodes(m.team);
+  // 前の形（現場リーダーのコードがない）なら作り直す
+  return s.exists && s.get("leader") ? s.data() : issueCodes(m.team);
 });
 
 // ---------- 訳 ----------
-async function callClaude(kind: AiKind, text: string, uid: string): Promise<unknown> {
-  if (process.env.AI_FAKE === "1") return kind === "my2ja" ? { ja: `（テスト訳）${text}`, risk: "" } : kind === "easy" ? { easy: text, my: "စမ်းသပ်ဘာသာပြန်", back: text } : { my: "စမ်းသပ်ဘာသာပြန်", back: text };
+// AI_FAKE=1（エミュレーター）のときの答え。言葉ごとに、その文字のテスト訳を返す
+const FAKE: Record<string, string> = { my: "စမ်းသပ်ဘာသာပြန်", en: "test translation", vi: "bản dịch thử", id: "terjemahan uji", ne: "परीक्षण अनुवाद" };
+function fakeAnswer(kind: AiKind, text: string, langs: string[]): unknown {
+  if (kind === "x2ja") return { ja: `（テスト訳）${text}`, risk: "" };
+  const tr = Object.fromEntries(langs.map((c) => [c, { text: FAKE[c] || "test", back: text }]));
+  return kind === "easy" ? { easy: text, ruby: [], tr } : { tr };
+}
+async function callClaude(kind: AiKind, text: string, langs: string[], uid: string): Promise<unknown> {
+  if (process.env.AI_FAKE === "1") return fakeAnswer(kind, text, langs);
   const Anthropic = (await import("@anthropic-ai/sdk")).default;
   const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
   let res;
-  try { res = await client.messages.create({ model: GLOBAL_AI_MODEL.value() || aiCfg.model, max_tokens: aiCfg.maxTokens, system: PROMPTS[kind], messages: [{ role: "user", content: `元の文：\n${text}` }] }); }
+  try { res = await client.messages.create({ model: GLOBAL_AI_MODEL.value() || aiCfg.model, max_tokens: aiCfg.maxTokens, system: prompt(kind, langs), messages: [{ role: "user", content: userText(text) }] }); }
   catch (e) { throw new HttpsError("unavailable", "AIにつながりませんでした"); }
   await db().doc(`glbUsage/${uid}_${jstDay()}`).set({ tokIn: FieldValue.increment(res.usage.input_tokens || 0), tokOut: FieldValue.increment(res.usage.output_tokens || 0) }, { merge: true });
   const t = res.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("").trim();
   try { return parseJsonText(t); } catch (e) { throw new HttpsError("internal", "AIの答えを読み取れませんでした"); }
 }
-async function translate(kind: AiKind, text: string, uid: string) {
-  const r = clean(kind, await callClaude(kind, text, uid)) as unknown as Record<string, string>;
-  need(kind === "my2ja" ? r.ja : hasMyanmar(r.my), "failed-precondition", "訳せませんでした");
+async function translate(kind: AiKind, text: string, langs: string[], uid: string): Promise<Record<string, unknown>> {
+  const r = clean(kind, await callClaude(kind, text, langs, uid), langs) as unknown as Record<string, unknown>;
+  need(kind === "x2ja" ? r.ja : Object.keys(r.tr as object).length > 0, "failed-precondition", "訳せませんでした");
   return r;
 }
 export const glbAi = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60 }, async (req) => {
-  const kind = str((req.data || {}).kind, 10) as AiKind, text = str((req.data || {}).text, 1500);
-  need(["ja2my", "my2ja", "easy"].includes(kind) && text, "invalid-argument", "文が空です");
-  // 外国人スタッフが使うのは、ミャンマー語→日本語だけ
-  const m = await member(req, kind === "my2ja" ? ["mm", "ja", "admin"] : ["ja", "admin"]);
+  const kind = str((req.data || {}).kind, 10) as AiKind, text = str((req.data || {}).text, 1500), langs = cleanLangs((req.data || {}).langs);
+  need(["ja2x", "x2ja", "easy"].includes(kind) && text, "invalid-argument", "文が空です");
+  need(kind === "x2ja" || langs.length, "invalid-argument", "訳す言葉がありません");
+  // 外国人スタッフが使うのは、自分の言葉→日本語だけ
+  const m = await member(req, kind === "x2ja" ? [...ROLES] : (STAFF_SIDE as Role[]));
   await count(m.uid, "ai", LIMITS.aiPerDay);
-  return translate(kind, text, m.uid);
+  const out = await translate(kind, text, langs, m.uid);
+  // AIが作った訳とやさしい日本語は、記録を残す（担当者が見られる）。外国人スタッフの文は相談などを含むので残さない
+  if (kind !== "x2ja") await db().collection(`teams/${m.team}/aiLogs`).add({ kind, input: text, output: JSON.stringify(out), langs, by: m.uid, at: Date.now() });
+  return out;
+});
+// 本人の言葉の訳がない決まりと言い方を、訳して足す（新しい言葉の人が入ったとき）
+export const glbFill = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300 }, async (req) => {
+  const m = await member(req, [...ROLES]);
+  const lang = cleanLangs([(req.data || {}).lang])[0];
+  need(lang, "invalid-argument", "言葉の指定が正しくありません");
+  let n = 0;
+  const one = async (ja: string) => { await count(m.uid, "ai", LIMITS.aiPerDay * 2); return (await translate("ja2x", ja, [lang], m.uid)).tr as Record<string, { text: string; back: string }>; };
+  for (const d of (await db().collection(`teams/${m.team}/rules`).limit(200).get()).docs) {
+    if (n >= FILL_MAX) break; const tr = (d.get("tr") || {}) as Record<string, unknown>; if (tr[lang]) continue;
+    try {
+      const a = await one(String(d.get("ja") || "")), why = String(d.get("why") || ""), b = why ? await one(why) : {};
+      if (!a[lang]) continue;
+      await d.ref.update({ [`tr.${lang}`]: { ...a[lang], why: b[lang]?.text || "" } }); n++;
+    } catch (e) { break; }
+  }
+  for (const d of (await db().collection(`teams/${m.team}/phrases`).limit(300).get()).docs) {
+    if (n >= FILL_MAX) break; const tr = (d.get("tr") || {}) as Record<string, unknown>; if (tr[lang] || d.get("srcLang") === lang) continue;
+    try { const a = await one(String(d.get("ja") || "")); if (!a[lang]) continue; await d.ref.update({ [`tr.${lang}`]: a[lang] }); n++; } catch (e) { break; }
+  }
+  return { filled: n };
 });
 
 // ---------- 相談 ----------
 export const glbConsult = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60 }, async (req) => {
   const m = await member(req, ["mm"]);
-  const my = str((req.data || {}).text, 1500), anon = (req.data || {}).anon === true;
-  need(my, "invalid-argument", "文が空です");
+  const text = str((req.data || {}).text, 1500), anon = (req.data || {}).anon === true, lang = str((req.data || {}).lang, 5);
+  need(text, "invalid-argument", "文が空です");
   await count(m.uid, "consults", LIMITS.consultsPerDay);
-  // 訳せなくても、相談は届ける（担当者がミャンマー語のまま見られる）
-  let ja = "", risk = "";
-  try { const r = await translate("my2ja", my, m.uid); ja = r.ja; risk = r.risk; } catch (e) { /* 訳なしで届ける */ }
+  // 訳せなくても、相談は届ける（担当者が元の文のまま見られる）
+  let ja = lang === "ja" ? text : "", risk = "";
+  if (!ja) try { const r = await translate("x2ja", text, [], m.uid); ja = String(r.ja); risk = String(r.risk || ""); } catch (e) { /* 訳なしで届ける */ }
   risk = risk || dangerKind(ja) || "";
   const nick = anon ? "" : String((await db().doc(`teams/${m.team}/members/${m.uid}`).get()).get("nick") || "");
-  await db().collection(`teams/${m.team}/consults`).add({ my, ja, risk, anon, nick, by: anon ? "" : m.uid, at: Date.now(), status: "new" });
+  await db().collection(`teams/${m.team}/consults`).add({ text, lang, ja, risk, anon, nick, by: anon ? "" : m.uid, at: Date.now(), status: "new" });
   return { ok: true };
 });
 

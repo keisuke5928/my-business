@@ -1,116 +1,135 @@
-// 日本人スタッフと担当者の画面：決まり（足す、質問に答える、すれちがい）、会話（言い方、やさしい日本語）、コツ。
+// 日本人スタッフ、現場リーダー、担当者の画面：決まり（足す、質問に答える、すれちがい）、会話（言い方、やさしい日本語）、コツ。
+// 訳す先は、チームの外国人スタッフが選んでいる言葉（teamLangs）。
 import { addDoc, updateDoc, writeBatch, doc } from "firebase/firestore";
 import { db } from "../fb";
-import { ai } from "../ai";
+import { easy, ja2x } from "../ai";
 import { dangerKind } from "../lib/danger";
-import { S, T, col, mmMembers, ref, understoodCount, type Question, type Rule } from "../state";
+import { langName, type Easy, type Tr } from "../lib/ai";
+import { S, col, mmMembers, ref, rerender, teamLangs, understoodCount, type Phrase, type Question, type Rule, type TrMap } from "../state";
 import { fmtDate, h, sheet, toast } from "../ui";
 import { J, busy, showSheet, speakJa } from "../common";
+import { rb, rbPairs } from "../i18n";
 import examples from "../../config/examples.json";
 import guide from "../../config/guide.json";
 
-const backBox = (my: string, back: string) => h("div", { class: "trans" },
-  h("p", { class: "my", lang: "my" }, my), h("p", { class: "back" }, h("b", null, "戻した日本語："), back || "（なし）"));
+// 言葉ごとの訳と、戻した日本語
+const backBox = (tr: Record<string, Tr | { text: string; back?: string }>) => h("div", { class: "trans" },
+  Object.entries(tr).map(([c, x]) => h("div", { class: "tr1" }, h("span", { class: "lname" }, langName(c)), h("p", { lang: c }, x.text), h("p", { class: "back" }, h("b", null, "戻した日本語："), x.back || "（なし）"))));
+const langsLabel = (ls: string[]) => ls.map(langName).join("、");
+const uncheckedLangs = (tr: TrMap, checked: Record<string, boolean>) => Object.keys(tr).filter((c) => !checked[c]);
 
 // ---------- 決まり ----------
 export function jaRules(): HTMLElement {
   const n = mmMembers().length, open = S.questions.filter((q) => !q.answerJa);
   return h("div", { class: "view" },
-    h("section", { class: "hero" }, h("h1", null, "決まり"), h("p", { class: "sub" }, `外国人スタッフ ${n}人。決まり ${S.rules.length}つ。答えを待っている質問 ${open.length}つ。`)),
+    h("section", { class: "hero" }, h("h1", null, "決まり"), h("p", { class: "sub" }, `外国人スタッフ ${n}人（${langsLabel(teamLangs())}）。決まり ${S.rules.length}つ。答えを待っている質問 ${open.length}つ。`)),
     h("button", { class: "btn wide", id: "addrule", onclick: () => ruleSheet() }, "＋ 決まりを足す"),
     open.length ? h("section", null, h("h2", null, "答えを待っている質問"), h("ul", { class: "cards" }, open.map(questionItem))) : null,
     S.rules.length ? h("ul", { class: "cards" }, [...S.rules].reverse().map((r) => ruleItem(r, n)))
       : h("div", { class: "card empty" }, h("p", null, J.noRules), h("p", { class: "sub" }, J.examplesNote), h("button", { class: "btn ghost", id: "examples", onclick: insertExamples }, "例を入れる")));
 }
 function ruleItem(r: Rule, n: number): HTMLElement {
-  const u = understoodCount(r.id), flags = S.flags.filter((f) => f.target === r.id).length;
+  const u = understoodCount(r.id), flags = S.flags.filter((f) => f.target === r.id).length, un = uncheckedLangs(r.tr, r.checked), first = Object.keys(r.tr)[0];
   return h("li", { class: "card rule", "data-rule": r.id },
     h("p", { class: "jbig" }, r.ja), r.why ? h("p", { class: "sub" }, "なぜ：", r.why) : null,
-    h("details", null, h("summary", null, "ミャンマー語の訳"), backBox(r.my, r.back)),
+    h("details", null, h("summary", null, `訳（${langsLabel(Object.keys(r.tr)) || "まだ"}）`), backBox(r.tr)),
     h("div", { class: "row wrap" },
       h("span", { class: `tag ${n && u === n ? "ok" : ""}` }, `わかった ${u}/${n}人`),
-      !r.checked ? h("span", { class: "tag warn" }, "訳は未確認") : h("span", { class: "tag ok" }, "訳は確認済み"),
+      un.length ? h("span", { class: "tag warn" }, `訳は未確認（${langsLabel(un)}）`) : Object.keys(r.tr).length ? h("span", { class: "tag ok" }, "訳は確認済み") : null,
       flags ? h("span", { class: "tag warn" }, `わかりにくい ${flags}`) : null),
     h("div", { class: "row wrap" },
-      h("button", { class: "btn ghost", onclick: () => showSheet(r.my, "my", r.ja) }, "ミャンマー語を見せる"),
+      first ? h("button", { class: "btn ghost", onclick: () => showSheet(r.tr[first].text, first, r.ja, "ja") }, "訳を見せる") : null,
       h("button", { class: "btn ghost", onclick: () => ruleSheet(r) }, "直す"),
       h("button", { class: "btn ghost", "data-trouble": r.id, onclick: () => troubleSheet(r) }, "すれちがいを残す")));
 }
 function questionItem(q: Question): HTMLElement {
   const r = S.rules.find((x) => x.id === q.ruleId);
-  const t = h("textarea", { rows: "2", placeholder: "答え（やさしい日本語で、短く）", "data-answer": q.id });
+  const ta = h("textarea", { rows: "2", placeholder: "答え（やさしい日本語で、短く）", "data-answer": q.id });
   const go = h("button", { class: "btn", onclick: async () => {
-    const ja = t.value.trim(); if (!ja) return; busy(go, true);
-    try { const m = await ai("ja2my", ja); await updateDoc(ref(`questions/${q.id}`), { answerJa: ja, answerMy: m.my, answerBack: m.back, answeredAt: Date.now() }); toast("答えを送りました"); }
-    catch (e) { toast("訳せませんでした。もう一度、押してください"); busy(go, false); }
+    const ja = ta.value.trim(); if (!ja) return; busy(go, true);
+    try {
+      const tr = q.lang && q.lang !== "ja" ? (await ja2x(ja, [q.lang])).tr : {};
+      await updateDoc(ref(`questions/${q.id}`), { answerJa: ja, answerTr: tr, answeredAt: Date.now() }); toast("答えを送りました");
+    } catch (e) { toast("訳せませんでした。もう一度、押してください"); busy(go, false); }
   } }, "訳して答える") as HTMLButtonElement;
   const danger = dangerKind(q.ja || "");
   return h("li", { class: "card q" }, r ? h("p", { class: "sub" }, "決まり：", r.ja) : null,
-    h("p", { class: "jbig" }, q.ja || "（訳せませんでした）"), h("p", { class: "my sub", lang: "my" }, q.my),
-    danger ? h("p", { class: "warnbox" }, "この質問は、担当者が答えてください。AIは答えを作りません。") : null, t, go);
+    h("p", { class: "jbig" }, q.ja || "（訳せませんでした）"), h("p", { class: "sub", lang: q.lang }, q.text, q.lang ? `（${langName(q.lang)}）` : ""),
+    danger ? h("p", { class: "warnbox" }, "この質問は、担当者が答えてください。AIは答えを作りません。") : null, ta, go);
 }
 function ruleSheet(edit?: Rule): void {
   sheet((close) => {
+    const langs = teamLangs();
     const ja = h("textarea", { id: "rja", rows: "3", placeholder: "例：仕事が終わったら、終わったことを先輩に言う。", value: edit?.ja || "" });
     const why = h("textarea", { id: "rwhy", rows: "2", placeholder: "なぜ（例：次の仕事を頼めるか、先輩が決めるため）", value: edit?.why || "" });
     const out = h("div", { id: "rout" });
-    let res: { my: string; back: string; whyMy: string } | null = null;
+    let res: TrMap | null = null;
     const save = h("button", { class: "btn wide", id: "rsave", disabled: true, onclick: async () => {
       if (!res) return; busy(save, true);
-      const d = { ja: ja.value.trim(), why: why.value.trim(), my: res.my, back: res.back, whyMy: res.whyMy, checked: false, at: edit?.at || Date.now(), by: S.uid };
+      const d = { ja: ja.value.trim(), why: why.value.trim(), tr: res, checked: {}, at: edit?.at || Date.now(), by: S.uid };
       try { edit ? await updateDoc(ref(`rules/${edit.id}`), d) : await addDoc(col("rules"), d); toast("保存しました"); close(); }
       catch (e) { toast("保存できませんでした"); busy(save, false); }
     } }, "保存する") as HTMLButtonElement;
     const tr = h("button", { class: "btn", id: "rtrans", onclick: async () => {
       if (!ja.value.trim()) { ja.focus(); return; } busy(tr, true); out.textContent = "訳しています…";
       try {
-        const [a, b] = await Promise.all([ai("ja2my", ja.value.trim()), why.value.trim() ? ai("ja2my", why.value.trim()) : Promise.resolve({ my: "", back: "" })]);
-        res = { my: a.my, back: a.back, whyMy: b.my }; out.textContent = "";
-        out.append(backBox(a.my, a.back), b.my ? backBox(b.my, b.back) : "", h("p", { class: "sub" }, J.backNote), dangerKind(ja.value) ? h("p", { class: "warnbox" }, J.dangerNote) : "");
-        save.disabled = false;
+        const [a, b] = await Promise.all([ja2x(ja.value.trim(), langs), why.value.trim() ? ja2x(why.value.trim(), langs) : Promise.resolve({ tr: {} as Record<string, Tr> })]);
+        res = {}; for (const c of Object.keys(a.tr)) res[c] = { text: a.tr[c].text, back: a.tr[c].back, why: b.tr[c]?.text || "" };
+        out.textContent = "";
+        out.append(backBox(a.tr), Object.keys(b.tr).length ? h("p", { class: "sub" }, "なぜ：") : "", Object.keys(b.tr).length ? backBox(b.tr) : "", h("p", { class: "sub" }, J.backNote), dangerKind(ja.value) ? h("p", { class: "warnbox" }, J.dangerNote) : "");
+        save.disabled = !Object.keys(res).length;
       } catch (e) { out.textContent = "訳せませんでした。もう一度、押してください。"; }
       busy(tr, false);
-    } }, "ミャンマー語に訳す") as HTMLButtonElement;
+    } }, `訳す（${langsLabel(langs)}）`) as HTMLButtonElement;
     return h("div", null, h("h2", null, edit ? "決まりを直す" : "決まりを足す"), h("p", { class: "sub" }, "1つの決まりに、1つのことだけ書きます。"), ja, why, tr, out, save);
   });
 }
 function troubleSheet(r: Rule): void {
   sheet((close) => {
-    const t = h("textarea", { id: "ttext", rows: "3", placeholder: "何が伝わっていなかったか" });
-    return h("div", null, h("h2", null, "すれちがいを残す"), h("p", { class: "sub" }, "決まり：", r.ja), h("p", { class: "sub" }, J.troubleNote), t,
+    const ta = h("textarea", { id: "ttext", rows: "3", placeholder: "何が伝わっていなかったか" });
+    return h("div", null, h("h2", null, "すれちがいを残す"), h("p", { class: "sub" }, "決まり：", r.ja), h("p", { class: "sub" }, J.troubleNote), ta,
       h("button", { class: "btn wide", id: "tsave", onclick: async () => {
-        const what = t.value.trim(); if (!what) return;
+        const what = ta.value.trim(); if (!what) return;
         try { await addDoc(col("troubles"), { ruleId: r.id, what: what.slice(0, 400), by: S.uid, at: Date.now() }); toast("残しました。決まりを直すときに使ってください"); close(); } catch (e) { toast("保存できませんでした"); }
       } }, "残す"));
   });
 }
+// 例はミャンマー語の訳つき。ほかの言葉の訳は、その言葉の人が開いたときにサーバーが足す
 async function insertExamples(): Promise<void> {
   const b = writeBatch(db), now = Date.now();
-  examples.rules.forEach((r, i) => b.set(doc(col("rules")), { ...r, back: "", checked: false, by: S.uid, at: now + i }));
-  examples.phrases.forEach((p, i) => b.set(doc(col("phrases")), { ...p, back: "", checked: false, by: S.uid, at: now + i }));
+  examples.rules.forEach((r, i) => b.set(doc(col("rules")), { ja: r.ja, why: r.why, tr: { my: { text: r.my, why: r.whyMy, back: "" } }, checked: {}, by: S.uid, at: now + i }));
+  examples.phrases.forEach((p, i) => b.set(doc(col("phrases")), { from: p.from, ja: p.ja, tr: { my: { text: p.my, back: "" } }, checked: {}, by: S.uid, at: now + i }));
   try { await b.commit(); toast("例を入れました"); } catch (e) { toast("入れられませんでした"); }
 }
 
 // ---------- 会話 ----------
+const talkDraft: { text: string; result: Easy | null; busy: boolean } = { text: "", result: null, busy: false };
 export function jaTalk(): HTMLElement {
+  const langs = teamLangs();
   const theirs = S.phrases.filter((p) => p.from === "mm"), mine = S.phrases.filter((p) => p.from === "ja");
-  const t = h("textarea", { id: "etext", rows: "3", placeholder: "例：手が空いたら、適当に3階のリネンをまとめといて" });
+  // 書きかけの文と、直した結果は、画面が描き直されても残す（ほかの人が言い方を足したときなど）
+  const ta = h("textarea", { id: "etext", rows: "3", placeholder: "例：手が空いたら、適当に3階のリネンをまとめといて", oninput: () => { talkDraft.text = ta.value; } }) as HTMLTextAreaElement;
+  ta.value = talkDraft.text;
   const out = h("div", { id: "eout" });
+  const showEasy = (r: Easy) => { const first = Object.keys(r.tr)[0]; out.textContent = "";
+    out.append(h("p", { class: "jbig", id: "easy" }, rb(rbPairs(r.easy, r.ruby))), backBox(r.tr),
+      h("div", { class: "row wrap" }, h("button", { class: "btn ghost", onclick: () => speakJa(r.easy) }, "🔊 音"),
+        first ? h("button", { class: "btn ghost", onclick: () => showSheet(r.tr[first].text, first, r.easy, "ja") }, "訳を見せる") : null,
+        h("button", { class: "btn ghost", id: "esave", onclick: async () => { await addDoc(col("phrases"), { from: "ja", ja: r.easy, tr: r.tr, checked: {}, by: S.uid, at: Date.now() }); talkDraft.result = null; talkDraft.text = ""; toast("会話帳に入れました"); } }, "会話帳に入れる"))); };
+  if (talkDraft.busy) out.textContent = "直しています…"; else if (talkDraft.result) showEasy(talkDraft.result);
   const go = h("button", { class: "btn", id: "ego", onclick: async () => {
-    const s = t.value.trim(); if (!s) return; busy(go, true); out.textContent = "直しています…";
-    try {
-      const r = await ai("easy", s); out.textContent = "";
-      out.append(h("p", { class: "jbig", id: "easy" }, r.easy), backBox(r.my, r.back),
-        h("div", { class: "row wrap" }, h("button", { class: "btn ghost", onclick: () => speakJa(r.easy) }, "🔊 音"), h("button", { class: "btn ghost", onclick: () => showSheet(r.my, "my", r.easy) }, "ミャンマー語を見せる"),
-          h("button", { class: "btn ghost", id: "esave", onclick: async () => { await addDoc(col("phrases"), { from: "ja", ja: r.easy, my: r.my, back: r.back, checked: false, by: S.uid, at: Date.now() }); toast("会話帳に入れました"); } }, "会話帳に入れる")));
-    } catch (e) { out.textContent = "直せませんでした。もう一度、押してください。"; }
-    busy(go, false);
+    const s = ta.value.trim(); if (!s || talkDraft.busy) return; talkDraft.busy = true; busy(go, true); out.textContent = "直しています…";
+    try { talkDraft.result = await easy(s, langs); }
+    catch (e) { talkDraft.result = null; toast("直せませんでした。もう一度、押してください。"); }
+    talkDraft.busy = false; rerender();
   } }, "やさしい日本語にする") as HTMLButtonElement;
-  const item = (p: (typeof S.phrases)[number]) => h("li", { class: "card phrase" }, h("p", { class: "jbig" }, p.ja), h("p", { class: "my", lang: "my" }, p.my),
-    h("div", { class: "row wrap" }, h("button", { class: "btn ghost", onclick: () => speakJa(p.ja) }, "🔊"), h("button", { class: "btn ghost", onclick: () => showSheet(p.my, "my", p.ja) }, "見せる"),
-      !p.checked ? h("span", { class: "tag warn" }, "訳は未確認") : null));
+  if (talkDraft.busy) busy(go, true);
+  const item = (p: Phrase) => { const first = p.srcLang || Object.keys(p.tr)[0]; const text = p.src && p.srcLang === first ? p.src : p.tr[first]?.text || "";
+    return h("li", { class: "card phrase" }, h("p", { class: "jbig" }, p.ja), text ? h("p", { lang: first }, text) : null,
+      h("div", { class: "row wrap" }, h("button", { class: "btn ghost", onclick: () => speakJa(p.ja) }, "🔊"), text ? h("button", { class: "btn ghost", onclick: () => showSheet(text, first, p.ja, "ja") }, "見せる") : null,
+        uncheckedLangs(p.tr, p.checked).filter((c) => c !== p.srcLang).length ? h("span", { class: "tag warn" }, "訳は未確認") : null)); };
   return h("div", { class: "view" },
-    h("section", { class: "card" }, h("h2", null, "やさしい日本語にする"), h("p", { class: "sub" }, "いつもの言い方を書くと、伝わりやすい言い方と、ミャンマー語を出します。"), t, go, out),
+    h("section", { class: "card" }, h("h2", null, "やさしい日本語にする"), h("p", { class: "sub" }, `いつもの言い方を書くと、伝わりやすい言い方と、訳（${langsLabel(langs)}）を出します。`), ta, go, out),
     h("h2", null, "自分が言うこと"), mine.length ? h("ul", { class: "cards" }, mine.map(item)) : h("p", { class: "empty" }, "まだありません。"),
     h("h2", null, "外国人スタッフが言うこと"), theirs.length ? h("ul", { class: "cards" }, theirs.map(item)) : h("p", { class: "empty" }, "まだありません。"));
 }
@@ -118,7 +137,6 @@ export function jaTalk(): HTMLElement {
 // ---------- コツ ----------
 export function jaGuide(): HTMLElement {
   return h("div", { class: "view" }, h("h1", null, "伝え方のコツ"),
-    h("ol", { class: "tips" }, guide.tips.map((t) => h("li", { class: "card" }, h("h3", null, t.t), h("p", null, t.d)))),
-    h("p", { class: "sub" }, `${fmtDate(Date.now())}　ミャンマーの習慣については、ミャンマー語が分かる人に確かめてから足します。`));
+    h("ol", { class: "tips" }, guide.tips.map((x) => h("li", { class: "card" }, h("h3", null, x.t), h("p", null, x.d)))),
+    h("p", { class: "sub" }, `${fmtDate(Date.now())}　国ごとの習慣については、その言葉が分かる人に確かめてから足します。個人差があり、国籍で決めつけないようにします。`));
 }
-export { T };

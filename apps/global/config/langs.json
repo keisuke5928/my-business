@@ -1,0 +1,35 @@
+{
+  "_説明": "外国人スタッフが選べる言葉。足すときは、ここに1行足して lang/<code>.json を作る（中国語 zh、タガログ語 tl、シンハラ語 si など）。name は日本人スタッフの画面とAIへの指示に使う。",
+  "langs": [
+    {
+      "code": "ja",
+      "label": "にほんご",
+      "name": "やさしい日本語"
+    },
+    {
+      "code": "en",
+      "label": "English",
+      "name": "英語"
+    },
+    {
+      "code": "vi",
+      "label": "Tiếng Việt",
+      "name": "ベトナム語"
+    },
+    {
+      "code": "id",
+      "label": "Indonesia",
+      "name": "インドネシア語"
+    },
+    {
+      "code": "my",
+      "label": "မြန်မာ",
+      "name": "ミャンマー語"
+    },
+    {
+      "code": "ne",
+      "label": "नेपाली",
+      "name": "ネパール語"
+    }
+  ]
+}

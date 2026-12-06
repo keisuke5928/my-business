@@ -1,20 +1,22 @@
 // 宿のはじめて帳 外国人スタッフ版。コードでチームに入る → 同意 → 役割ごとの画面。
 //   外国人スタッフ（mm）：決まり、会話、今日
-//   日本人スタッフ（ja）：決まり、会話、コツ
+//   日本人スタッフ（ja）、現場リーダー（leader）：決まり、会話、コツ
 //   担当者（admin）     ：様子、決まり、会話、相談、訳の確認
+// 外国人スタッフの画面の言葉は、本人が選ぶ（i18n.ts）。
 import "./style.css";
 import { onAuthStateChanged, signInAnonymously } from "firebase/auth";
 import { auth, call } from "./fb";
 import { S, setRerender, stopTeam, watchTeam, type Role } from "./state";
 import { $, h, toast } from "./ui";
-import { TABS, M } from "./common";
+import { TABS_JA } from "./common";
+import { curLang, setLang, t, type Key } from "./i18n";
 import { consentScreen, joinScreen } from "./screens/start";
 import { mmRules, mmTalk, mmToday } from "./screens/mm";
 import { jaGuide, jaRules, jaTalk } from "./screens/ja";
 import { adminCheck, adminConsults, adminTeam } from "./screens/admin";
 
 const main = $("#main")!, nav = $("#nav")!;
-const TABSET: Record<Role, string[]> = { mm: ["rules", "talk", "today"], ja: ["rules", "talk", "guide"], admin: ["team", "rules", "talk", "consults", "check"] };
+const TABSET: Record<Role, string[]> = { mm: ["rules", "talk", "today"], ja: ["rules", "talk", "guide"], leader: ["rules", "talk", "guide"], admin: ["team", "rules", "talk", "consults", "check"] };
 const ICON: Record<string, string> = { rules: "📋", talk: "💬", today: "☀", guide: "💡", team: "👥", consults: "✉", check: "✓" };
 let lastKey = "", watchedUid = "", composing = false, pending = false;
 addEventListener("compositionstart", () => { composing = true; }, true);
@@ -24,7 +26,7 @@ async function readClaims(force = false): Promise<void> {
   const u = auth.currentUser; if (!u) return;
   const c = (await u.getIdTokenResult(force)).claims as Record<string, unknown>;
   S.operator = c.role === "operator";
-  const team = typeof c.gteam === "string" ? c.gteam : "", role = (["mm", "ja", "admin"].includes(String(c.grole)) ? c.grole : null) as Role | null;
+  const team = typeof c.gteam === "string" ? c.gteam : "", role = (["mm", "ja", "leader", "admin"].includes(String(c.grole)) ? c.grole : null) as Role | null;
   if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
   if (!team) S.loaded = true;
   render();
@@ -55,7 +57,9 @@ function body(): HTMLElement {
 }
 function render(): void {
   if (composing) { pending = true; return; }
-  document.documentElement.lang = S.role === "mm" ? "my" : "ja";
+  // 本人の設定（別の端末で選んだ言葉）を、この端末にも合わせる
+  if (S.role === "mm" && S.me?.lang && S.me.lang !== curLang()) setLang(S.me.lang, S.me.ruby ?? true);
+  document.documentElement.lang = S.role === "mm" ? curLang() : "ja";
   const a = document.activeElement as HTMLInputElement | null, fid = a && main.contains(a) && a.id ? a.id : "", val = fid ? a!.value : "";
   main.textContent = ""; main.appendChild(body());
   if (fid) { const el = document.getElementById(fid) as HTMLInputElement | null; if (el) { if (!el.value && val) el.value = val; el.focus(); } }
@@ -66,9 +70,11 @@ function render(): void {
   if (ready) {
     const tabs = TABSET[S.role!]; nav.style.setProperty("--n", String(tabs.length));
     const badge = (t: string) => t === "rules" && S.role === "mm" ? S.rules.filter((x) => !S.understood[S.uid]?.[x.id]).length : t === "consults" ? S.consults.filter((c) => c.status === "new").length : t === "rules" ? S.questions.filter((q) => !q.answerJa).length : 0;
-    tabs.forEach((t) => { const b = badge(t), lab = TABS[t];
-      nav.appendChild(h("button", { "data-tab": t, class: S.tab === t ? "on" : "", "aria-current": S.tab === t ? "page" : null, onclick: () => { S.tab = t; render(); } },
-        h("span", { class: "ic" }, ICON[t]), S.role === "mm" && lab.my ? h("span", { class: "my", lang: "my" }, lab.my) : null, h("span", { class: "ja" }, lab.ja), b ? h("i", { class: "badge" }, String(b)) : null)); });
+    const MMTAB: Record<string, Key> = { rules: "tabRules", talk: "tabTalk", today: "tabToday" };
+    tabs.forEach((k) => { const b = badge(k), mmLab = S.role === "mm" ? t(MMTAB[k]) : null;
+      nav.appendChild(h("button", { "data-tab": k, class: S.tab === k ? "on" : "", "aria-current": S.tab === k ? "page" : null, onclick: () => { S.tab = k; render(); } },
+        h("span", { class: "ic" }, ICON[k]), mmLab && curLang() !== "ja" ? h("span", { class: "l1", lang: curLang() }, mmLab.l) : null,
+        h("span", { class: "ja" }, mmLab ? mmLab.ja.replace(/\{[^}]*\}/g, "") : TABS_JA[k]), b ? h("i", { class: "badge" }, String(b)) : null)); });
   }
   if (__DEMO__) void import("../demo/bar").then((m) => m.demoBar());
 }
@@ -78,4 +84,3 @@ onAuthStateChanged(auth, (u) => {
   S.uid = u.uid; void readClaims();
 });
 render();
-void M;

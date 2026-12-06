@@ -33,6 +33,21 @@ p{margin:0}
 button,input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--main);outline-offset:2px}
 .my,[lang="my"]{font-family:var(--my);line-height:2;overflow-wrap:anywhere}
+[lang="ne"]{font-family:"Noto Sans Devanagari",var(--body);overflow-wrap:anywhere}
+.l1{display:block}
+.big.l1,.l1.big{font-size:1.12rem;font-weight:500}
+ruby rt{font-size:.55em;color:var(--muted)}
+.noruby rt{display:none}
+.langbar{display:flex;gap:6px;align-items:flex-start}
+.langbar .chips{display:flex;flex-wrap:wrap;gap:6px;flex:1;padding:2px 0}
+.langbar .chips::-webkit-scrollbar{display:none}
+.langbar button{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;min-height:40px;cursor:pointer;font-size:.88rem;white-space:nowrap;line-height:1.5}
+.langbar button.on{background:var(--main);color:var(--surface);border-color:var(--main);font-weight:700}
+.langbar .rubybtn{padding:2px 10px;font-size:.8rem}
+.tr1{display:flex;flex-direction:column;gap:2px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.tr1:last-child{border-bottom:0}
+.lname{font-size:.75rem;color:var(--muted)}
+pre.log{white-space:pre-wrap;word-break:break-all;font-size:.75rem;background:var(--bg);padding:8px;border-radius:6px;max-height:200px;overflow:auto}
 .ja{font-family:var(--body)}
 .bi{display:flex;flex-direction:column;gap:0}
 .bi .ja{font-size:.82em;color:var(--muted);line-height:1.5}
@@ -130,6 +145,6 @@ code{font-size:1.05rem;font-weight:700;letter-spacing:.08em;background:var(--bg)
 .sheet-card{background:var(--surface);width:100%;max-width:480px;max-height:90vh;overflow:auto;border-radius:14px 14px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
 .sheet-card>div{display:flex;flex-direction:column;gap:10px}
 .demobar{margin-top:8px;display:flex;flex-direction:column;gap:6px;font-size:.76rem;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:6px 10px;background:var(--surface)}
-.demobar .roles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.demobar .roles{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .demobar .roles button{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 2px;font-size:.74rem;cursor:pointer;min-height:36px}
 .demobar .roles button.on{background:var(--main);color:var(--surface);border-color:var(--main)}

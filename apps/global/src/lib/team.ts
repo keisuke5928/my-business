@@ -14,5 +14,9 @@ export function moodPatch(cur: Record<string, number> | null, day: string, s: St
 // チームに入るコード（見まちがえやすい 0/O、1/I/L は使わない）
 const CH = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export function makeCode(rand: (n: number) => Uint8Array): string { const b = rand(8); let s = ""; for (let i = 0; i < 8; i++) s += CH[b[i] % CH.length]; return `${s.slice(0, 4)}-${s.slice(4)}`; }
-export const ROLES = ["mm", "ja", "admin"] as const;
+export const ROLES = ["mm", "ja", "leader", "admin"] as const;
+// 日本人の側（決まりを足す、質問に答える、すれちがいを残す）
+export const STAFF_SIDE = ["ja", "leader", "admin"];
+// 本人の言葉の訳を、1回で足す数の上限
+export const FILL_MAX = 30;
 export const LIMITS = { aiPerDay: 80, consultsPerDay: 10 };
