@@ -14,12 +14,13 @@ import { setGlobalOptions } from "firebase-functions/v2";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, type QuerySnapshot } from "firebase-admin/firestore";
 import { randomBytes } from "node:crypto";
 import { prompt, userText, clean, cleanLangs, cleanLevel, parseJsonText, sampleInstr, lessonPlain, lessonPrompt, cleanLessonTr, sampleLessonTr, LANGS, type AiKind, type LessonSrc } from "./shared/ai";
 import lessonsCfg from "./config/lessons.json";
 import { dangerKind } from "./shared/danger";
 import { cleanCat, crisisKind } from "./shared/crisis";
+import { buildRetired, cleanReason, isYmd, maskText } from "./shared/retire";
 import { FILL_MAX, LIMITS, ROLES, STAFF_SIDE, cleanAnswers, condFlags, condPatch, makeCode, monthOf, moodPatch, nextStreak, prevMonth, type Streak } from "./shared/team";
 import aiCfg from "./config/ai.json";
 
@@ -191,6 +192,32 @@ export const glbConsult = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds:
   const nick = anon ? "" : String((await db().doc(`teams/${m.team}/members/${m.uid}`).get()).get("nick") || "");
   await db().collection(`teams/${m.team}/consults`).add({ text, lang, ja, risk, cat, crisis, anon, nick, by: anon ? "" : m.uid, at: Date.now(), status: "new" });
   return { ok: true, crisis };
+});
+
+// ---------- 退職（CLAUDE.md 外国人スタッフ版の9）。名前を外して残し、在留期限や同意は消す。もとに戻せない ----------
+export const glbRetire = onCall({ timeoutSeconds: 120 }, async (req) => {
+  const m = await member(req, ["admin"]);
+  const d = req.data || {}, uid = str(d.uid, 128), reason = cleanReason(d.reason), leftAt = str(d.leftAt, 10);
+  need(uid && uid !== m.uid && reason && isYmd(leftAt), "invalid-argument", "退職日と理由を入れてください");
+  const base = `teams/${m.team}`, mRef = db().doc(`${base}/members/${uid}`), ms = await mRef.get();
+  need(ms.exists && ms.get("role") === "mm", "not-found", "外国人スタッフが見つかりません");
+  const q = (c: string, f: string) => db().collection(`${base}/${c}`).where(f, "==", uid).get();
+  const rows = (s: QuerySnapshot) => s.docs.map((x) => x.data() as Record<string, unknown>);
+  const [mems, ojt, lr, ivs, cons, conds, reps, reads, done] = await Promise.all([db().collection(`${base}/members`).get(), q("ojt", "uid"), q("lessonResults", "uid"), q("interviews", "uid"), q("consults", "by"), q("conditions", "uid"), q("reports", "by"), q("instrReads", "uid"), db().collection(`${base}/retired`).get()]);
+  const names = mems.docs.map((x) => String(x.get("nick") || ""));
+  const rec = buildRetired({ n: done.size + 1, member: ms.data() as Record<string, unknown>, leftAt, reason, names, ojt: rows(ojt), lessons: rows(lr), interviews: rows(ivs), consults: rows(cons), conds: rows(conds), reports: rows(reps), now: Date.now() });
+  const w = db().bulkWriter();
+  void w.create(db().collection(`${base}/retired`).doc(), rec as unknown as Record<string, unknown>);
+  for (const s of [ojt, lr, ivs, conds, reps, reads]) for (const x of s.docs) void w.delete(x.ref);
+  // 相談は残す。名前とのつながりを外し、名前と数字を消す
+  for (const x of cons.docs) void w.update(x.ref, { by: "", nick: "", anon: true, retired: true, text: maskText(String(x.get("text") || ""), names), ja: maskText(String(x.get("ja") || ""), names) });
+  for (const p of ["private", "visas", "streaks", "understood"]) void w.delete(db().doc(`${base}/${p}/${uid}`));
+  void w.delete(mRef);
+  void w.create(db().collection(`${base}/accessLogs`).doc(), { what: "retire", target: rec.label, by: m.uid, at: Date.now() });
+  await w.close();
+  // チームに入れなくする（ほかのアプリの印は残す）
+  try { const u = await getAuth().getUser(uid), c = { ...(u.customClaims || {}) } as Record<string, unknown>; delete c.gteam; delete c.grole; await getAuth().setCustomUserClaims(uid, c); await getAuth().revokeRefreshTokens(uid); } catch (e) { /* 匿名の人が消えていても進める */ }
+  return { label: rec.label };
 });
 
 // ---------- 気分 ----------

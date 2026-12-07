@@ -1,6 +1,7 @@
 // チームのデータ（teams/<チーム>/...）。チームは、1つの職場の外国人スタッフ、日本人スタッフ、現場リーダー、担当者。
 // だれが何を読めるかは firebase/firestore.rules の teams の所。
 // 役割の名前：mm＝外国人スタッフ（はじめミャンマー語だけだった名残。今はどの言葉の人も mm）、ja＝日本人スタッフ、leader＝現場リーダー、admin＝支配人・人事・教育担当。
+import type { RetiredRec } from "./lib/retire";
 import { collection, doc, onSnapshot, query, where, type Unsubscribe } from "firebase/firestore";
 import type { LessonText, QuizItem } from "./lib/ai";
 import type { Interview } from "./lib/program";
@@ -35,6 +36,7 @@ export interface Priv { condName?: boolean; visaExp?: string; visaShare?: boolea
 // 地域生活ガイド（P1-7）：担当者が入れる、まわりの公共の場所やだれでも使える店。kind は PLACE_KINDS の1つ
 export const PLACE_KINDS = ["hospital", "city", "shop", "station", "bank", "other"] as const;
 export interface Place { id: string; kind: string; name: string; tel: string; hours: string; note: string; url: string; by: string; at: number; }
+export type Retired = RetiredRec & { id: string };
 export interface Visa { id: string; exp: string; at: number; }
 // だれが、いつ、何を見たか（相談、コンディション、面談の記録）
 // チームの設定（P0-4）。support：宿が登録した登録支援機関。payslip：担当者が給与明細ガイドのどの版を確かめたか
@@ -53,7 +55,7 @@ export const S = {
   aiLogs: [] as AiLog[], streak: null as Streak | null, instrs: [] as Instruction[], instrReads: [] as InstrRead[],
   lessonRes: [] as LessonResult[], ojt: [] as Ojt[], lessonTr: {} as Record<string, LessonText>,
   conds: [] as Condition[], condStats: [] as CondStat[], priv: null as Priv | null, interviews: [] as Interview[], accessLogs: [] as AccessLog[],
-  support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[], places: [] as Place[], career: null as Career | null,
+  support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[], places: [] as Place[], career: null as Career | null, retired: [] as Retired[],
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -118,6 +120,7 @@ export function watchTeam(): void {
     on("conditionStats", (v: CondStat[]) => { S.condStats = v.sort((a, b) => a.id.localeCompare(b.id)); });
     on("interviews", (v: Interview[]) => { S.interviews = v; });
     on("visas", (v: Visa[]) => { S.visas = v; });
+    on("retired", (v: Retired[]) => { S.retired = v; });
     subs.push(onSnapshot(col("accessLogs"), (s) => { S.accessLogs = rows<AccessLog>(s as never).reverse().slice(0, 20); rer(); }, () => {}));
   }
   // 報連相：本人は自分の分。日本の側は、この2日の分

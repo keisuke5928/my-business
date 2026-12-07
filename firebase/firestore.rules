@@ -200,6 +200,10 @@ service cloud.firestore {
           && (!('visaExp' in request.resource.data) || (request.resource.data.visaExp is string && (request.resource.data.visaExp == '' || request.resource.data.visaExp.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$'))))
           && request.resource.data.at is int;
       }
+      // 退職者（名前を外した記録）：書くのはサーバー（glbRetire）。読むのは担当者だけ
+      match /retired/{id} {
+        allow read: if gRole(t, ['admin']);
+      }
       // 地域生活ガイド（P1-7）：担当者がのせる。チームの人が読む。https の地図だけ
       match /places/{id} {
         allow read: if gIn(t);
@@ -242,7 +246,7 @@ service cloud.firestore {
       match /accessLogs/{id} {
         allow read: if gRole(t, ['admin']);
         allow create: if gRole(t, ['admin']) && mine() && onlyKeys(['what', 'target', 'by', 'at'])
-          && request.resource.data.what in ['consults', 'interview'] && request.resource.data.target is string && request.resource.data.target.size() <= 40;
+          && request.resource.data.what in ['consults', 'interview', 'retired'] && request.resource.data.target is string && request.resource.data.target.size() <= 40;
       }
       // チームの設定（P0-4）：support＝宿が登録した登録支援機関、payslip＝担当者が確かめた給与明細ガイドの版。チームの人が読む。書くのは担当者
       match /settings/{id} {

@@ -5,7 +5,7 @@ import { S, mmMembers, ref, rerender, understoodCount } from "../state";
 import { fmtDate, h, toast } from "../ui";
 import { J } from "../common";
 import { langName } from "../lib/ai";
-import { adminAccess, adminCond, adminStaff, adminTodo, logView } from "./cond";
+import { adminAccess, adminCond, adminStaff, adminTodo, logView, adminRetired } from "./cond";
 import { adminLifeSettings } from "./life";
 import { staffReports } from "./report";
 
@@ -27,7 +27,7 @@ export function adminTeam(): HTMLElement {
   const newConsults = S.consults.filter((c) => c.status === "new").length;
   return h("div", { class: "view" },
     h("section", { class: "hero" }, h("h1", null, "今日"), h("p", { class: "sub" }, `外国人スタッフ ${n}人、日本人スタッフ ${ja}人、現場リーダー ${leaders}人`)),
-    staffReports(), adminTodo(), adminCond(), adminStaff(),
+    staffReports(), adminTodo(), adminCond(), adminStaff(), adminRetired(),
     alert ? h("p", { class: "warnbox", id: "moodalert" }, J.moodAlert.replace("{n}", String(alert))) : null,
     h("div", { class: "kpis" },
       h("div", { class: "kpi" }, h("b", null, `${rate}%`), h("span", null, "決まりの「わかった」")),

@@ -4,7 +4,8 @@
 //   現場リーダー：今日やること（指示、クイズ、OJT）。コンディションと面談は見ない
 import { addDoc, setDoc, updateDoc } from "firebase/firestore";
 import { call } from "../fb";
-import { S, col, mmMembers, ref, rerender, readOf, type Member } from "../state";
+import { S, col, mmMembers, ref, rerender, readOf, type Member, type Retired } from "../state";
+import { REASONS, REASON_JA } from "../lib/retire";
 import { fmtDate, h, sheet, toast } from "../ui";
 import { busy, toastBi } from "../common";
 import { bi, btnBi, plain, t, textBi, tl, type Bi } from "../i18n";
@@ -168,16 +169,68 @@ export function staffSheet(m: Member, log = true): void {
         if (!isDate(date.value)) { toast("日付を入れてください"); return; }
         try { await addDoc(col("interviews"), { uid: m.id, step: Number(step.value), date: date.value, done: false, note: "", by: S.uid, at: Date.now() }); toast("予定に入れました"); reopen(); } catch (e) { toast("保存できませんでした"); } } }, "面談の予定に入れる"),
       h("p", { class: "sub" }, `面談の記録は、本人も読めます。現場リーダーと日本人スタッフは読めません。${NOT_EVAL}`),
+      h("button", { class: "btn ghost wide", id: "retire", onclick: () => { close(); retireSheet(m); } }, "退職にする"),
       h("button", { class: "btn ghost wide", onclick: close }, "閉じる"));
   });
 }
 
+// ---------- 担当者：退職（CLAUDE.md 外国人スタッフ版の9）。名前を外して残す ----------
+function retireSheet(m: Member): void {
+  sheet((close) => {
+    const date = h("input", { type: "date", id: "leftat", value: today() }) as HTMLInputElement;
+    const rs = h("select", { id: "leftreason" }, h("option", { value: "" }, "理由を選ぶ"), REASONS.map((r) => h("option", { value: r }, REASON_JA[r]))) as HTMLSelectElement;
+    const go = h("button", { class: "btn wide", id: "retirego", onclick: async () => {
+      if (!isDate(date.value) || !rs.value) { toast("退職日と理由を選んでください"); return; }
+      if (!confirm(`${who(m)}を退職にしますか？もとに戻せません。`)) return;
+      busy(go as HTMLButtonElement, true);
+      try { const r = await call<unknown, { label: string }>("glbRetire", { team: S.team, uid: m.id, leftAt: date.value, reason: rs.value }); toast(`退職にしました（${r.label}）`); close(); rerender(); }
+      catch (e) { toast("できませんでした"); busy(go as HTMLButtonElement, false); }
+    } }, "退職にする");
+    return h("div", { id: "retiresheet" }, h("h2", null, `${who(m)}を退職にする`),
+      h("ol", { class: "plain small" },
+        h("li", null, "本人は、このチームに入れなくなります。在職者の一覧、今日やること、人数から外れます。"),
+        h("li", null, "名前を外して残すもの：入社何か月目に何があったか（教材、面談の記録、相談の種類、コンディションの動き）と、退職の時期と理由。面談の記録と相談の文は、名前と数字（電話や部屋番号など）を外します。"),
+        h("li", null, "消すもの：在留期限、目的ごとの同意、本人ひとりの答えと名前のつながり、報連相。"),
+        h("li", null, "決まり、会話帳、すれちがいの記録は、そのまま残ります。"),
+        h("li", null, "もとに戻せません。")),
+      h("label", { class: "field" }, h("span", null, "退職日"), date),
+      h("label", { class: "field" }, h("span", null, "退職の理由（いちばん近いもの）"), rs),
+      h("p", { class: "sub" }, "理由は、次の受け入れをよくするために使います。評価には使いません。"),
+      go, h("button", { class: "btn ghost wide", onclick: close }, "やめる"));
+  });
+}
+const CATJ: Record<string, string> = { work: "仕事", people: "職場の人", life: "生活", money: "お金、税金", visa: "ビザ、在留", body: "体、こころ", other: "そのほか" };
+const HRJ = ["終わった", "手伝って", "わからない", "遅れる", "問題があった", "物が足りない"];
+const lessonTitle = (id: string) => lessons.lessons.find((l) => l.id === id)?.title || id;
+const mo = (m: number | null) => (m === null ? "入社日なし" : `${m + 1}か月目`);
+export function adminRetired(): HTMLElement {
+  const list = [...S.retired].sort((a, b) => b.at - a.at);
+  return h("section", { class: "card", id: "retired" }, h("h2", null, `退職者（${list.length}人）`),
+    h("p", { class: "sub" }, "名前を外して残しています。辞めた時期や、つまずいたところを、次の受け入れに役立ててください。評価には使いません。"),
+    list.length ? h("ul", { class: "cards" }, list.map((r) => h("li", null, h("button", { class: "card small rcard", "data-retired": r.id, onclick: () => retiredSheet(r) },
+      h("b", null, r.label), h("span", { class: "sub" }, `${r.startMonth || "入社日なし"} 〜 ${r.leftMonth}${r.months !== null ? `（${r.months}か月）` : ""}`), h("span", { class: "sub" }, REASON_JA[r.reason] || "")))))
+      : h("p", { class: "empty" }, "まだいません。"));
+}
+function retiredSheet(r: Retired): void {
+  logView("retired", r.id);
+  const ol = (items: string[]) => (items.length ? h("ol", { class: "plain small" }, items.map((x) => h("li", null, x))) : h("p", { class: "empty" }, "ありません。"));
+  sheet((close) => h("div", { id: "retiredsheet" }, h("h2", null, r.label),
+    h("p", null, `在籍 ${r.startMonth || "?"} 〜 ${r.leftMonth}${r.months !== null ? `（${r.months}か月）` : ""}。理由：${REASON_JA[r.reason] || ""}`),
+    h("h3", null, "一人でできた教材"), ol(r.ojt.map((o) => `${mo(o.m)}：${lessonTitle(o.lesson)}`)),
+    h("h3", null, "今月の調子（1よくない、2ふつう、3よい）"), ol(r.conds.map((c) => `${mo(c.m)}：${c.a.join("・")}${c.talk ? "（話したい）" : ""}`)),
+    h("h3", null, "相談の種類（名前を出して送った相談だけ）"), ol(r.consults.map((c) => `${mo(c.m)}：${CATJ[c.cat] || "種類なし"}${c.crisis ? "（急ぎ）" : ""}`)),
+    h("h3", null, "面談の記録（名前と数字は外してあります）"), ol(r.interviews.map((v) => `${mo(v.m)}：${v.note || (v.done ? "記録なし" : "予定のまま")}`)),
+    h("h3", null, "報連相の数"), h("p", { class: "small" }, r.reports.map((n, i) => `${HRJ[i]} ${n}`).join("、")),
+    h("p", { class: "sub" }, "機械で名前と数字を外しています。残っている言葉があれば、担当者が気をつけて扱ってください。"),
+    h("button", { class: "btn ghost wide", onclick: close }, "閉じる")));
+}
+
 // ---------- 担当者：見た記録 ----------
-const WHAT: Record<string, string> = { condition: "名前つきのコンディション", interview: "スタッフの面談の記録", consults: "相談" };
+const WHAT: Record<string, string> = { condition: "名前つきのコンディション", interview: "スタッフの面談の記録", consults: "相談", retired: "退職者の記録" };
 export function adminAccess(): HTMLElement {
   return h("section", { class: "card", id: "access" }, h("h2", null, "見た記録（新しい順）"),
-    h("p", { class: "sub" }, "相談、名前つきのコンディション、面談の記録を、だれがいつ開いたかの記録です。消せません。"),
-    S.accessLogs.length ? h("ol", { class: "plain small" }, S.accessLogs.map((l) => h("li", null, `${fmtDate(l.at)} ${new Date(l.at).toTimeString().slice(0, 5)}　${S.members.find((x) => x.id === l.by)?.nick || "担当者"}が「${WHAT[l.what] || l.what}」${l.what === "interview" ? `（${who(member(l.target))}）` : l.what === "condition" ? `（${l.target}）` : ""}を開きました`)))
+    h("p", { class: "sub" }, "相談、名前つきのコンディション、面談の記録、退職者の記録を、だれがいつ開いたか（退職にしたことも）の記録です。消せません。"),
+    S.accessLogs.length ? h("ol", { class: "plain small" }, S.accessLogs.map((l) => h("li", null, `${fmtDate(l.at)} ${new Date(l.at).toTimeString().slice(0, 5)}　${S.members.find((x) => x.id === l.by)?.nick || "担当者"}が${l.what === "retire" ? `外国人スタッフを退職にしました（${l.target}）` : `「${WHAT[l.what] || l.what}」${l.what === "interview" ? `（${who(member(l.target))}）` : l.what === "condition" ? `（${l.target}）` : l.what === "retired" ? `（${S.retired.find((r) => r.id === l.target)?.label || ""}）` : ""}を開きました`}`)))
       : h("p", { class: "empty" }, "まだありません。"));
 }
 

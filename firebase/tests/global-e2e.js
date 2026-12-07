@@ -214,6 +214,19 @@ async function callFn(name, token, data) {
     await ad.waitForFunction((c) => document.querySelector("#code-mm") && document.querySelector("#code-mm").textContent !== c, codes.mm, { timeout: 10000 });
     ok("作り直す前のコードでは入れない", (await callFn("glbJoin", op, { code: codes.mm })).status !== 200);
     ok("横にはみ出さない", !(await mm.evaluate(() => document.documentElement.scrollWidth > innerWidth)) && !(await ad.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+
+    // 退職（名前を外して残す）
+    ok("チームの外の人は退職にできない", (await callFn("glbRetire", op, { team: "t1", uid: "x", leftAt: "2026-12-07", reason: "home" })).status !== 200);
+    await ad.click('#nav [data-tab="team"]'); await ad.click("[data-staff]"); await ad.waitForSelector("#staffsheet"); await ad.click("#retire"); await ad.waitForSelector("#retiresheet");
+    await ad.selectOption("#leftreason", "home"); await shot(ad, "g17-admin-retire"); await ad.click("#retirego");
+    await ad.waitForSelector("#retired [data-retired]", { timeout: 20000 }); await ad.waitForFunction(() => !document.querySelector("[data-staff]"), null, { timeout: 10000 }).catch(() => {});
+    ok("退職にすると、在職者から外れ、退職者の一覧に名前なしで出る", !(await ad.$("[data-staff]")) && /退職者1/.test(await ad.textContent("#retired")) && /国に帰った/.test(await ad.textContent("#retired")));
+    await ad.click("#retired [data-retired]"); await ad.waitForSelector("#retiredsheet");
+    ok("退職者の記録に、入社何か月目と面談の記録が残る", /か月目/.test(await ad.textContent("#retiredsheet")) && /一人でできた教材/.test(await ad.textContent("#retiredsheet"))); await shot(ad, "g17-admin-retired"); await ad.click("#retiredsheet .btn");
+    await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector(".consult");
+    ok("相談は残り、名前とのつながりが外れる", (await ad.$$(".consult")).length >= 2 && !/名前の入力なし/.test(await ad.textContent("main")));
+    await mm.reload(); await mm.waitForTimeout(3000);
+    ok("退職した人は、チームの中を見られない", !(await mm.$('#nav [data-tab="life"]')));
   } catch (e) { results.push(["NG", "途中で止まった", e.message.split("\n")[0]]); }
   ok("画面のエラーなし", errors.length === 0, errors.slice(0, 2).join(" | "));
   await browser.close();

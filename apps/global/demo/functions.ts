@@ -6,6 +6,7 @@ import { prompt, userText, clean, cleanLangs, cleanLevel, langName, sampleInstr,
 import lessonsCfg from "../config/lessons.json";
 import { dangerKind } from "../src/lib/danger";
 import { cleanCat, crisisKind } from "../src/lib/crisis";
+import { buildRetired, cleanReason, isYmd, maskText } from "../src/lib/retire";
 import { FILL_MAX, STAFF_SIDE, cleanAnswers, condFlags, condPatch, makeCode, monthOf, moodPatch, nextStreak, prevMonth, type Streak } from "../src/lib/team";
 import examples from "../config/examples.json";
 
@@ -107,6 +108,24 @@ const handlers: Record<string, (d: Data) => Promise<unknown>> = {
     const s = nextStreak((store.get(path) as unknown as Streak) || null, day, Number(d.level)); if (!s) throw err("failed-precondition", "今日は、もう答えました");
     store.set(path, s as unknown as Data); store.set(`teams/${m.team}/moods/${day}`, moodPatch((store.get(`teams/${m.team}/moods/${day}`) as Record<string, number>) || null, day, s));
     return { ok: true };
+  },
+  async glbRetire(d) {
+    const m = me(); if (m.role !== "admin") throw err("permission-denied", "使えません");
+    const uid = String(d.uid || ""), reason = cleanReason(d.reason), leftAt = String(d.leftAt || "");
+    if (!uid || uid === m.uid || !reason || !isYmd(leftAt)) throw err("invalid-argument", "退職日と理由を入れてください");
+    const base = `teams/${m.team}`, mem = store.get(`${base}/members/${uid}`) as Data | undefined;
+    if (!mem || mem.role !== "mm") throw err("not-found", "外国人スタッフが見つかりません");
+    const L = (c: string) => store.list(`${base}/${c}`), by = (c: string, f: string) => L(c).filter((x) => x.data[f] === uid);
+    const names = L("members").map((x) => String(x.data.nick || ""));
+    const [ojt, lr, ivs, cons, conds, reps, reads] = [by("ojt", "uid"), by("lessonResults", "uid"), by("interviews", "uid"), by("consults", "by"), by("conditions", "uid"), by("reports", "by"), by("instrReads", "uid")];
+    const rec = buildRetired({ n: L("retired").length + 1, member: mem, leftAt, reason, names, ojt: ojt.map((x) => x.data), lessons: lr.map((x) => x.data), interviews: ivs.map((x) => x.data), consults: cons.map((x) => x.data), conds: conds.map((x) => x.data), reports: reps.map((x) => x.data), now: Date.now() });
+    store.set(`${base}/retired/${store.newId()}`, rec as unknown as Data);
+    for (const s of [ojt, lr, ivs, conds, reps, reads]) for (const x of s) store.delete(x.path);
+    for (const x of cons) store.set(x.path, { by: "", nick: "", anon: true, retired: true, text: maskText(String(x.data.text || ""), names), ja: maskText(String(x.data.ja || ""), names) }, true);
+    for (const p of ["private", "visas", "streaks", "understood"]) store.delete(`${base}/${p}/${uid}`);
+    store.delete(`${base}/members/${uid}`); store.set(`_claims/${uid}`, {});
+    store.set(`${base}/accessLogs/${store.newId()}`, { what: "retire", target: rec.label, by: m.uid, at: Date.now() });
+    return { label: rec.label };
   },
   async glbCondition(d) {
     const m = me(); if (m.role !== "mm") throw err("permission-denied", "使えません");

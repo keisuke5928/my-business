@@ -8,6 +8,7 @@ import consultCfg from "../config/consult.json";
 import cards from "../config/cards.json";
 import { PLACE_KINDS } from "../src/state";
 import { NO_JOB } from "../src/lib/program";
+import { buildRetired, cleanReason, maskText } from "../src/lib/retire";
 import { CATS, cleanCat, crisisKind } from "../src/lib/crisis";
 import L_ja from "../config/lang/ja.json";
 import L_en from "../config/lang/en.json";
@@ -145,6 +146,20 @@ describe("月1回のコンディションと、入社90日・1年目（P0-3）",
   it("確認のあとに足した文言は、言葉ごとに「未確認の鍵」に入っている", () => {
     for (const f of Object.values(FILES) as unknown as { unchecked?: string[]; strings: object }[]) { expect(f.unchecked).toContain("condQs"); for (const k of f.unchecked!) expect(Object.keys(f.strings)).toContain(k); }
   });
+});
+describe("退職者（名前を外して残す）", () => {
+  it("名前、メール、電話や部屋番号を外す", () => {
+    expect(maskText("リンさんと302号室の件。電話 090-1234-5678、a@b.jp", ["リン", "", "A"])).toBe("（名前）さんと＊＊＊号室の件。電話 ＊＊＊、（メール）");
+  });
+  it("日付は入社何か月目にして残す。名前やuidは残さない", () => {
+    const r = buildRetired({ n: 2, member: { nick: "リン", startDate: "2026-01-10", lang: "my", role: "mm" }, leftAt: "2026-07-20", reason: "home", names: ["リン"],
+      ojt: [{ uid: "u1", lesson: "l01", level: 3, at: Date.parse("2026-02-20T00:00:00Z") }, { uid: "u1", lesson: "l02", level: 2, at: 0 }], lessons: [], interviews: [{ uid: "u1", step: 30, date: "2026-02-12", done: true, note: "リンは元気。" }],
+      consults: [{ by: "u1", at: Date.parse("2026-05-01T00:00:00Z"), cat: "visa", crisis: "", risk: "" }], conds: [{ uid: "u1", month: "2026-03", a: [3, 2, 1, 3], talk: true }], reports: [{ kind: 1 }, { kind: 1 }], now: 1 });
+    expect(r.label).toBe("退職者2"); expect(r.months).toBe(6); expect(r.startMonth).toBe("2026-01"); expect(r.ojt).toEqual([{ lesson: "l01", m: 1 }]);
+    expect(r.interviews[0].note).toBe("（名前）は元気。"); expect(r.consults[0]).toEqual({ m: 3, cat: "visa", crisis: "", risk: "" }); expect(r.conds[0].m).toBe(1); expect(r.reports[1]).toBe(2);
+    expect(JSON.stringify(r)).not.toMatch(/u1|リン/); expect(cleanReason("fired")).toBe("");
+  });
+  it("同意の文に、名前を外して使うことと、辞めたあとも残ることを書く", () => { for (const c of ["ja", "en", "vi", "id", "my", "ne"]) expect(((langFiles[c].strings as Record<string, unknown[]>).consent).length).toBe(6); });
 });
 describe("キャリア（P1-8）", () => {
   it("転職や求人の話は止める", () => { expect(NO_JOB.test("次は転職も")).toBe(true); expect(NO_JOB.test("求人を紹介")).toBe(true); expect(NO_JOB.test("1年ごろ、新しい人に教える役")).toBe(false); });
