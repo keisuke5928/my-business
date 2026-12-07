@@ -9,17 +9,20 @@
 //   glbCheckin    : 外国人スタッフの今日の気分（答えるかは自由）。担当者には人数だけを見せる
 //   glbCondition  : 月1回のコンディション（4問）。本人の答えは本人だけ。担当者には人数だけ
 //   glbCondNamed  : 担当者が、名前つきのコンディションを見る（本人が同意した人と、話したい人だけ）。見た記録を残す
+//   glbImport     : 担当者が送った今のマニュアル（PDF）から、決まりと言い方の候補を作る。PDFは読んだらすぐ消す
 import { onCall, HttpsError, CallableRequest } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { getStorage } from "firebase-admin/storage";
 import { getFirestore, FieldValue, type QuerySnapshot } from "firebase-admin/firestore";
 import { randomBytes } from "node:crypto";
 import { prompt, userText, clean, cleanLangs, cleanLevel, parseJsonText, sampleInstr, lessonPlain, lessonPrompt, cleanLessonTr, sampleLessonTr, LANGS, type AiKind, type LessonSrc } from "./shared/ai";
 import lessonsCfg from "./config/lessons.json";
 import { dangerKind } from "./shared/danger";
 import { cleanCat, crisisKind } from "./shared/crisis";
+import { IMPORT, cleanImport, manualPrompt, sampleImport } from "./shared/manual";
 import { buildRetired, cleanReason, isYmd, maskText } from "./shared/retire";
 import { FILL_MAX, LIMITS, ROLES, STAFF_SIDE, cleanAnswers, condFlags, condPatch, makeCode, monthOf, moodPatch, nextStreak, prevMonth, type Streak } from "./shared/team";
 import aiCfg from "./config/ai.json";
@@ -44,7 +47,7 @@ async function member(req: CallableRequest, roles: Role[]): Promise<{ uid: strin
   need((await db().doc(`teams/${team}/members/${uid}`).get()).exists, "permission-denied", "チームに入っていません");
   return { uid, team, role };
 }
-async function count(uid: string, field: "ai" | "consults", limit: number): Promise<void> {
+async function count(uid: string, field: "ai" | "consults" | "imports", limit: number): Promise<void> {
   const ref = db().doc(`glbUsage/${uid}_${jstDay()}`);
   const ok = await db().runTransaction(async (tx) => {
     const s = await tx.get(ref), cur = (s.exists ? s.get(field) : 0) || 0;
@@ -108,7 +111,8 @@ async function callClaude(kind: AiKind, text: string, langs: string[], uid: stri
   if (process.env.AI_FAKE === "1") return fakeAnswer(kind, text, langs);
   return askClaude(prompt(kind, langs, level), userText(text), kind === "instr" ? aiCfg.maxTokensInstr : aiCfg.maxTokens, uid);
 }
-async function askClaude(system: string, user: string, maxTokens: number, uid: string): Promise<unknown> {
+type UserContent = string | ({ type: "text"; text: string } | { type: "document"; source: { type: "base64"; media_type: "application/pdf"; data: string } })[];
+async function askClaude(system: string, user: UserContent, maxTokens: number, uid: string): Promise<unknown> {
   const Anthropic = (await import("@anthropic-ai/sdk")).default;
   const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
   let res;
@@ -155,6 +159,30 @@ export const glbLessonTr = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds
   await db().collection(`teams/${m.team}/aiLogs`).add({ kind: "lesson", input: `${id}（${l.ver}）`, output: JSON.stringify(tr), langs: [lang], by: m.uid, at: Date.now() });
   return doc;
 });
+// ---------- 今のマニュアル（PDF）から、決まりと言い方の候補を作る ----------
+// 担当者が Cloud Storage の glbImports/{チーム}/{本人}/ に置いたPDFを読み、すぐ消す。候補は imports/ に置き、担当者が選んで保存する
+export const glbImport = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300, memory: "1GiB" }, async (req) => {
+  const m = await member(req, ["admin"]);
+  const path = str((req.data || {}).path, 300), name = str((req.data || {}).name, 120) || "マニュアル.pdf";
+  need(path.startsWith(`glbImports/${m.team}/${m.uid}/`) && /^[\w/-]+\.pdf$/.test(path), "invalid-argument", "ファイルの指定が正しくありません");
+  const file = getStorage().bucket().file(path);
+  let buf: Buffer;
+  try {
+    const [meta] = await file.getMetadata();
+    need(Number(meta.size || 0) <= IMPORT.maxMB * 1024 * 1024 && meta.contentType === "application/pdf", "invalid-argument", `PDFで、${IMPORT.maxMB}MBまでです`);
+    await count(m.uid, "imports", IMPORT.perDay);
+    [buf] = await file.download();
+  } finally { await file.delete().catch(() => undefined); }
+  const raw = process.env.AI_FAKE === "1" ? sampleImport(name)
+    : await askClaude(manualPrompt(), [{ type: "document", source: { type: "base64", media_type: "application/pdf", data: buf.toString("base64") } }, { type: "text", text: `ファイルの名前：${name}` }], IMPORT.maxTokens, m.uid)
+      .catch((e) => { throw e instanceof HttpsError && e.code === "unavailable" ? new HttpsError("unavailable", "読みとれませんでした。ページが多いときは、50ページくらいずつに分けてください") : e; });
+  const res = cleanImport(raw);
+  need(res.items.length || res.notes.length, "failed-precondition", "決まりにできる内容が見つかりませんでした");
+  const ref = await db().collection(`teams/${m.team}/imports`).add({ name, ...res, by: m.uid, at: Date.now() });
+  await db().collection(`teams/${m.team}/aiLogs`).add({ kind: "manual", input: name, output: JSON.stringify(res), langs: [], by: m.uid, at: Date.now() });
+  return { id: ref.id, name, ...res };
+});
+
 // 本人の言葉の訳がない決まりと言い方を、訳して足す（新しい言葉の人が入ったとき）
 export const glbFill = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300 }, async (req) => {
   const m = await member(req, [...ROLES]);

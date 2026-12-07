@@ -83,5 +83,5 @@ export function adminCheck(): HTMLElement {
     h("h2", null, `決まり ${by("rules").length}`), h("ul", { class: "cards" }, by("rules").map(item)),
     h("h2", null, `言い方 ${by("phrases").length}`), h("ul", { class: "cards" }, by("phrases").map(item)),
     h("h2", null, "AIの記録（新しい順）"), h("p", { class: "sub" }, "AIが作った訳と、やさしい日本語の記録です。"),
-    S.aiLogs.length ? h("ul", { class: "cards" }, S.aiLogs.map((l) => h("li", { class: "card small" }, h("p", { class: "sub" }, `${fmtDate(l.at)}　${l.kind === "easy" ? "やさしい日本語" : "訳"}（${(l.langs || []).map(langName).join("、")}）`), h("p", null, l.input), h("details", null, h("summary", null, "AIの答え"), h("pre", { class: "log" }, l.output))))) : h("p", { class: "empty" }, "まだありません。"));
+    S.aiLogs.length ? h("ul", { class: "cards" }, S.aiLogs.map((l) => h("li", { class: "card small" }, h("p", { class: "sub" }, `${fmtDate(l.at)}　${l.kind === "easy" ? "やさしい日本語" : l.kind === "manual" ? "マニュアルの読み取り" : "訳"}（${(l.langs || []).map(langName).join("、")}）`), h("p", null, l.input), h("details", null, h("summary", null, "AIの答え"), h("pre", { class: "log" }, l.output))))) : h("p", { class: "empty" }, "まだありません。"));
 }

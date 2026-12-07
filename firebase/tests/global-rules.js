@@ -174,6 +174,19 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("気分は現場リーダーも読めない", D(await get(`${t}/moods/2026-12-06`, "lead")));
   ok("AIの記録は担当者だけが読める。だれも書けない", A(await get(`${t}/aiLogs/l1`, "admin")) && D(await get(`${t}/aiLogs/l1`, "lead")) && D(await get(`${t}/aiLogs/l1`, "ja")) && D(await put(`${t}/aiLogs/l2`, "admin", { kind: "x" })));
   ok("コードはだれも読めない（サーバーだけ）", D(await get("glbInvites/ABCD-EFGH", "admin")) && D(await get("glbCodes/t1", "admin")));
+  // 今のマニュアル（PDF）から作った候補と、そこから作った決まり
+  await put(`${t}/imports/i1`, "owner", { name: "客室.pdf", title: "客室", items: [], notes: [], by: "ad1", at: now });
+  ok("マニュアルの候補は担当者だけが読める", A(await get(`${t}/imports/i1`, "admin")) && D(await get(`${t}/imports/i1`, "lead")) && D(await get(`${t}/imports/i1`, "ja")) && D(await get(`${t}/imports/i1`, "mm")) && D(await get(`${t}/imports/i1`, "other")));
+  ok("マニュアルの候補は、だれも書けない（サーバーだけ）。担当者は消せる", D(await put(`${t}/imports/i2`, "admin", { name: "x" })) && D(await del(`${t}/imports/i1`, "lead")) && A(await del(`${t}/imports/i1`, "admin")));
+  ok("マニュアルから作った決まり（ファイルの名前とページ）を足せる", A(await put(`${t}/rules/m1`, "admin", { ...rule, tr: {}, by: "ad1", src: "客室マニュアル", page: 3 })));
+  ok("ページは数だけ。名前は120字まで", D(await put(`${t}/rules/m2`, "admin", { ...rule, by: "ad1", src: "x", page: "3" })) && D(await put(`${t}/rules/m3`, "admin", { ...rule, by: "ad1", src: "x".repeat(121) })));
+  ok("マニュアルから作った言い方（ページつき）を足せる", A(await put(`${t}/phrases/m1`, "admin", { from: "ja", ja: "いらっしゃいませ", tr: {}, checked: {}, by: "ad1", at: now, page: 1 })) && D(await put(`${t}/phrases/m2`, "admin", { from: "ja", ja: "a", tr: {}, checked: {}, by: "ad1", at: now, page: 0 })));
+  // PDFの置き場所（Cloud Storage）：担当者が自分の場所にだけ、PDFだけを置ける。だれも読めない
+  const ST = `${H}:9199/v0/b/${P}.appspot.com/o`;
+  const up = async (who, path, type = "application/pdf") => (await fetch(`${ST}?name=${encodeURIComponent(path)}`, { method: "POST", headers: { "Content-Type": type, Authorization: `Bearer ${T[who]}` }, body: Buffer.from("%PDF-1.4 test") })).status;
+  ok("担当者は、自分の場所にPDFを置ける", (await up("admin", "glbImports/t1/ad1/a.pdf")) === 200);
+  ok("PDFでないもの、ほかの人の場所、ほかのチーム、担当者でない人は置けない", D(await up("admin", "glbImports/t1/ad1/b.pdf", "image/png")) && D(await up("admin", "glbImports/t1/ja1/c.pdf")) && D(await up("admin", "glbImports/t2/ad1/d.pdf")) && D(await up("lead", "glbImports/t1/ld1/e.pdf")) && D(await up("ja", "glbImports/t1/ja1/f.pdf")));
+  ok("置いたPDFは、本人も読めない", D((await fetch(`${ST}/${encodeURIComponent("glbImports/t1/ad1/a.pdf")}?alt=media`, { headers: { Authorization: `Bearer ${T.admin}` } })).status));
 
   for (const [s, n, x] of results) console.log(`${s}  ${n}${x ? "  (" + x + ")" : ""}`);
   const ng = results.filter((r) => r[0] !== "OK").length;

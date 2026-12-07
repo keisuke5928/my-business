@@ -1,8 +1,15 @@
 rules_version = '2';
-// 宿のはじめて帳 写真の置き場所の決まり（新人向けアプリ）
+// 宿のはじめて帳 ファイルの置き場所の決まり（新人向けアプリの写真、外国人スタッフ版のマニュアル）
 // 写真は本人だけが読める。送れるのは、サーバーが出した枠（users/{uid}/slots/{id}）があるときだけ（1日の枚数を守るため）。
 service firebase.storage {
   match /b/{bucket}/o {
+    // 外国人スタッフ版：担当者が送る、今のマニュアル（PDF）。サーバーが読んだらすぐ消す。だれも読めない
+    match /glbImports/{team}/{uid}/{file} {
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.gteam == team && request.auth.token.grole == 'admin'
+        && request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType == 'application/pdf';
+    }
     match /users/{uid}/photos/{id} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create: if request.auth != null && request.auth.uid == uid

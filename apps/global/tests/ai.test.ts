@@ -216,3 +216,31 @@ describe("給与明細ガイドと住民税（P0-4）", () => {
     for (const w of windows.items) { if (w.url) expect(w.url).toMatch(/^https:\/\/[a-z0-9.-]+\.go\.jp\//); expect(Object.keys(ja.strings)).toContain(w.key); expect(w.name).not.toMatch(/人材|派遣|紹介/); }
   });
 });
+
+// ---------- マニュアル（PDF）の読み取り ----------
+import { cleanImport, manualPrompt, sampleImport, IMPORT } from "../src/lib/manual";
+describe("マニュアルの読み取り", () => {
+  it("見本の答えから、危ない話題と暗証番号は文を消してページだけ残す", () => {
+    const r = cleanImport(sampleImport("客室マニュアル.pdf"));
+    expect(r.title).toBe("客室マニュアル");
+    expect(r.items.map((x) => x.ja).some((t) => /卵|暗証/.test(t))).toBe(false);
+    expect(r.items.length).toBe(4);
+    expect(r.notes).toEqual([{ topic: "allergy", page: 7 }, { topic: "secret", page: 8 }, { topic: "disaster", page: 9 }]);
+  });
+  it("形のおかしい答え、同じ文、短すぎる文、お客様の名前と部屋番号を外す", () => {
+    const r = cleanImport({ items: [{ kind: "x", ja: "床をふく。", page: "3" }, { ja: "床をふく。" }, { ja: "a" }, { ja: "山田様は302号室です。" }, null], notes: [{ topic: "nope", page: 1 }] });
+    expect(r.items).toEqual([{ kind: "rule", ja: "床をふく。", why: "", page: null }]);
+    expect(r.notes).toEqual([{ topic: "secret", page: null }]);
+    expect(cleanImport(null)).toEqual({ title: "", items: [], notes: [] });
+  });
+  it("数の上限と、言い方には理由をつけない", () => {
+    const many = Array.from({ length: 120 }, (_, i) => ({ kind: i ? "rule" : "phrase", ja: `決まり${i}をする。`, why: "わけ", page: 1 }));
+    const r = cleanImport({ items: many });
+    expect(r.items.length).toBe(IMPORT.maxItems);
+    expect(r.items[0]).toEqual({ kind: "phrase", ja: "決まり0をする。", why: "", page: 1 });
+  });
+  it("指示文は、足さないことと、危ない話題を書き出さないことを言う", () => {
+    const p = manualPrompt();
+    expect(p).toMatch(/書いていないことを足さない/); expect(p).toMatch(/allergy/); expect(p).toMatch(/暗証番号/);
+  });
+});

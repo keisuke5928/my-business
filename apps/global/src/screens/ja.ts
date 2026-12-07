@@ -2,6 +2,7 @@
 // 訳す先は、チームの外国人スタッフが選んでいる言葉（teamLangs）。
 import { addDoc, updateDoc, writeBatch, doc } from "firebase/firestore";
 import { staffReports } from "./report";
+import { manualButton } from "./manual";
 import { db } from "../fb";
 import { easy, ja2x } from "../ai";
 import { dangerKind } from "../lib/danger";
@@ -26,6 +27,7 @@ export function jaRules(): HTMLElement {
     h("section", { class: "hero" }, h("h1", null, "決まり"), h("p", { class: "sub" }, `外国人スタッフ ${n}人（${langsLabel(teamLangs())}）。決まり ${S.rules.length}つ。答えを待っている質問 ${open.length}つ。`)),
     staffReports(),
     h("button", { class: "btn wide", id: "addrule", onclick: () => ruleSheet() }, "＋ 決まりを足す"),
+    manualButton(),
     open.length ? h("section", null, h("h2", null, "答えを待っている質問"), h("ul", { class: "cards" }, open.map(questionItem))) : null,
     S.rules.length ? h("ul", { class: "cards" }, [...S.rules].reverse().map((r) => ruleItem(r, n)))
       : h("div", { class: "card empty" }, h("p", null, J.noRules), h("p", { class: "sub" }, J.examplesNote), h("button", { class: "btn ghost", id: "examples", onclick: insertExamples }, "例を入れる")));
@@ -38,7 +40,8 @@ function ruleItem(r: Rule, n: number): HTMLElement {
     h("div", { class: "row wrap" },
       h("span", { class: `tag ${n && u === n ? "ok" : ""}` }, `わかった ${u}/${n}人`),
       un.length ? h("span", { class: "tag warn" }, `訳は未確認（${langsLabel(un)}）`) : Object.keys(r.tr).length ? h("span", { class: "tag ok" }, "訳は確認済み") : null,
-      flags ? h("span", { class: "tag warn" }, `わかりにくい ${flags}`) : null),
+      flags ? h("span", { class: "tag warn" }, `わかりにくい ${flags}`) : null,
+      r.src ? h("span", { class: "tag", title: r.src }, `マニュアル${r.page ? ` p.${r.page}` : ""}`) : null),
     h("div", { class: "row wrap" },
       first ? h("button", { class: "btn ghost", onclick: () => showSheet(r.tr[first].text, first, r.ja, "ja") }, "訳を見せる") : null,
       h("button", { class: "btn ghost", onclick: () => ruleSheet(r) }, "直す"),

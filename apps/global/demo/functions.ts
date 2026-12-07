@@ -6,6 +6,7 @@ import { prompt, userText, clean, cleanLangs, cleanLevel, langName, sampleInstr,
 import lessonsCfg from "../config/lessons.json";
 import { dangerKind } from "../src/lib/danger";
 import { cleanCat, crisisKind } from "../src/lib/crisis";
+import { cleanImport, sampleImport } from "../src/lib/manual";
 import { buildRetired, cleanReason, isYmd, maskText } from "../src/lib/retire";
 import { FILL_MAX, STAFF_SIDE, cleanAnswers, condFlags, condPatch, makeCode, monthOf, moodPatch, nextStreak, prevMonth, type Streak } from "../src/lib/team";
 import examples from "../config/examples.json";
@@ -108,6 +109,14 @@ const handlers: Record<string, (d: Data) => Promise<unknown>> = {
     const s = nextStreak((store.get(path) as unknown as Streak) || null, day, Number(d.level)); if (!s) throw err("failed-precondition", "今日は、もう答えました");
     store.set(path, s as unknown as Data); store.set(`teams/${m.team}/moods/${day}`, moodPatch((store.get(`teams/${m.team}/moods/${day}`) as Record<string, number>) || null, day, s));
     return { ok: true };
+  },
+  // 見本版：PDFの中は読まず、見本の候補を返す（本番はサーバーがAIで読む）
+  async glbImport(d) {
+    const m = me(); if (m.role !== "admin" || d.team !== m.team) throw err("permission-denied", "使えません");
+    const name = String(d.name || "マニュアル.pdf").slice(0, 120), res = cleanImport(sampleImport(name)), id = store.newId();
+    store.set(`teams/${m.team}/imports/${id}`, { name, ...res, by: m.uid, at: Date.now() } as unknown as Data);
+    log(m, "manual", name, [], res as unknown as Data);
+    return { id, name, ...res };
   },
   async glbRetire(d) {
     const m = me(); if (m.role !== "admin") throw err("permission-denied", "使えません");

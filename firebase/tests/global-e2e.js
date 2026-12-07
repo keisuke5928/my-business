@@ -230,6 +230,35 @@ async function callFn(name, token, data) {
     ok("作り直す前のコードでは入れない", (await callFn("glbJoin", op, { code: codes.mm })).status !== 200);
     ok("横にはみ出さない", !(await mm.evaluate(() => document.documentElement.scrollWidth > innerWidth)) && !(await ad.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
 
+    // 今のマニュアル（PDF）から、決まりと言い方を作る（担当者だけ）
+    ok("担当者でない人は、マニュアルを読みとれない", (await callFn("glbImport", op, { team: "t1", path: "glbImports/t1/x/a.pdf" })).status !== 200);
+    await ja.click('#nav [data-tab="rules"]'); await ja.waitForSelector("#addrule"); ok("日本人スタッフには、マニュアルのボタンが出ない", !(await ja.$("#manual")));
+    await ad.click('#nav [data-tab="rules"]'); await ad.waitForSelector("#manual", { timeout: 10000 });
+    const rules0 = (await ad.$$("[data-rule]")).length;
+    await ad.click("#manual"); await ad.waitForSelector("#mfile");
+    const pdf = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
+    await ad.setInputFiles("#mfile", { name: "客室マニュアル.pdf", mimeType: "application/pdf", buffer: pdf }); await ad.click("#mread");
+    await ad.waitForSelector("#mreview", { timeout: 30000 });
+    ok("候補が出る（決まり3こ、言い方1こ）", (await ad.$$("[data-item]")).length === 4 && /決まり 3こ、言い方 1こ/.test(await ad.textContent("#mreview")));
+    const notes = await ad.textContent("#mnotes");
+    ok("アレルギー、暗証番号、災害は、文を出さずにページだけ出す", /p\.7：アレルギー/.test(notes) && /p\.8：個人のことや番号/.test(notes) && /p\.9：災害/.test(notes) && !/卵|1234/.test(await ad.textContent("#mreview")));
+    const left = await (await fetch(`${H}:9199/v0/b/${P}.appspot.com/o?prefix=${encodeURIComponent("glbImports/")}`, { headers: { Authorization: "Bearer owner" } })).json();
+    ok("読みとったPDFは、すぐ消える", !(left.items || []).filter((x) => !x.name.startsWith("glbImports/t1/")).length, JSON.stringify(left).slice(0, 80));
+    await shot(ad, "g18-admin-manual");
+    await ad.uncheck('[data-ion="2"]'); await ad.fill('[data-ija="0"]', "出勤したら、鏡で身だしなみを確かめる。");
+    ok("選んだ数が、保存のボタンに出る", /3こ/.test(await ad.textContent("#msave")));
+    await ad.click("#msave"); await ad.waitForSelector("#mreview", { state: "detached", timeout: 60000 });
+    await ad.waitForFunction((n) => document.querySelectorAll("[data-rule]").length === n + 2, rules0, { timeout: 15000 });
+    const mtxt = await ad.textContent("main");
+    ok("選んだ決まりだけが、マニュアルのページつきで保存される", /鏡で身だしなみ/.test(mtxt) && /マニュアル p\.2/.test(mtxt) && !/シーツは、角を/.test(mtxt));
+    await ad.waitForFunction(() => [...document.querySelectorAll("[data-rule]")].filter((e) => /マニュアル/.test(e.textContent)).every((e) => /訳は未確認/.test(e.textContent)), null, { timeout: 30000 });
+    ok("保存した決まりは、チームの言葉に訳され、訳は未確認と出る", true);
+    await ad.click("#manual"); await ad.waitForSelector("#mfile"); await ad.waitForTimeout(800);
+    ok("保存した候補は、残らない", !(await ad.$("[data-imp]"))); await ad.click(".sheet-bg", { position: { x: 5, y: 5 } });
+    await mm.click('#nav [data-tab="talk"]'); await mm.waitForTimeout(500);
+    await mm.click('#nav [data-tab="rules"]'); await mm.waitForFunction(() => /鏡で身だしなみ/.test(document.querySelector("main").textContent), null, { timeout: 15000 });
+    ok("外国人スタッフに、マニュアルから作った決まりが届く", true);
+
     // 退職（名前を外して残す）
     ok("チームの外の人は退職にできない", (await callFn("glbRetire", op, { team: "t1", uid: "x", leftAt: "2026-12-07", reason: "home" })).status !== 200);
     await ad.click('#nav [data-tab="team"]'); await ad.click("[data-staff]"); await ad.waitForSelector("#staffsheet"); await ad.click("#retire"); await ad.waitForSelector("#retiresheet");

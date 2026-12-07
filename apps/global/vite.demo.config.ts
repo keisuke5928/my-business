@@ -6,6 +6,6 @@ const n = (f: string) => resolve(__dirname, "../note/demo", f), g = (f: string) 
 export default defineConfig({
   base: "./",
   define: { __FB__: JSON.stringify({ config: {}, emulator: null }), __DEMO__: "true" },
-  resolve: { alias: { "firebase/app": n("app.ts"), "firebase/auth": g("auth.ts"), "firebase/firestore": n("firestore.ts"), "firebase/functions": g("functions.ts") } },
+  resolve: { alias: { "firebase/app": n("app.ts"), "firebase/auth": g("auth.ts"), "firebase/firestore": n("firestore.ts"), "firebase/functions": g("functions.ts"), "firebase/storage": n("storage.ts") } },
   build: { outDir: "dist-demo", emptyOutDir: true, target: "es2022" },
 });

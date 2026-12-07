@@ -138,6 +138,7 @@ service cloud.firestore {
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function noChecks() { return request.resource.data.checked is map && request.resource.data.checked.size() == 0; }
     function trOk() { return request.resource.data.tr is map && request.resource.data.tr.size() <= 12; }
+    function srcOk() { let d = request.resource.data; return (!('src' in d) || (d.src is string && d.src.size() <= 120)) && (!('page' in d) || (d.page is int && d.page > 0 && d.page < 10000)); }
     match /teams/{t} {
       allow read: if gIn(t);
       match /members/{uid} {
@@ -153,17 +154,22 @@ service cloud.firestore {
       // 決まり：日本の側（日本人スタッフ、現場リーダー、担当者）が足す。直すと、確認済みは外れる
       match /rules/{id} {
         allow read: if gIn(t);
-        allow create: if gSide(t) && mine() && onlyKeys(['ja', 'why', 'tr', 'checked', 'by', 'at']) && noChecks() && trOk()
-          && request.resource.data.ja is string && request.resource.data.ja.size() <= 400;
+        // src、page：今のマニュアル（PDF）から作ったときの、ファイルの名前とページ
+        allow create: if gSide(t) && mine() && onlyKeys(['ja', 'why', 'tr', 'checked', 'by', 'at', 'src', 'page']) && noChecks() && trOk()
+          && request.resource.data.ja is string && request.resource.data.ja.size() <= 400 && srcOk();
         allow update: if (gSide(t) && mine() && changed().hasOnly(['ja', 'why', 'tr', 'checked', 'by', 'at']) && noChecks() && trOk())
           || (gRole(t, ['admin']) && changed().hasOnly(['checked']) && request.resource.data.checked is map);
         allow delete: if gRole(t, ['admin']);
       }
+      // マニュアル（PDF）から作った候補：サーバーが作り、担当者だけが読んで、保存したら消す
+      match /imports/{id} {
+        allow read, delete: if gRole(t, ['admin']);
+      }
       // 言い方：だれでも足せる。外国人スタッフは「自分が言いたいこと」だけ
       match /phrases/{id} {
         allow read: if gIn(t);
-        allow create: if gIn(t) && mine() && onlyKeys(['from', 'ja', 'tr', 'src', 'srcLang', 'checked', 'by', 'at']) && noChecks() && trOk()
-          && (gSide(t) || request.resource.data.from == 'mm');
+        allow create: if gIn(t) && mine() && onlyKeys(['from', 'ja', 'tr', 'src', 'srcLang', 'checked', 'by', 'at', 'page']) && noChecks() && trOk()
+          && (gSide(t) || request.resource.data.from == 'mm') && (!('page' in request.resource.data) || (request.resource.data.page is int && request.resource.data.page > 0 && request.resource.data.page < 10000));
         allow update: if gRole(t, ['admin']) && changed().hasOnly(['checked']) && request.resource.data.checked is map;
         allow delete: if gRole(t, ['admin']) || (gIn(t) && resource.data.by == request.auth.uid);
       }
