@@ -3,7 +3,8 @@ import { clean, cleanLangs, cleanLevel, cleanLessonTr, hasMyanmar, lessonPlain, 
 import lessons from "../config/lessons.json";
 import { dangerKind } from "../src/lib/danger";
 import { nextStreak, moodPatch, makeCode, ROLES, cleanAnswers, condFlags, condPatch, monthOf, prevMonth, needsFollow } from "../src/lib/team";
-import { STEPS, addDays, dayNo, dueInterviews, isDate, nextInterview, stepIndex, taxNoticeOn, taxStartYear, type Interview } from "../src/lib/program";
+import reminders from "../config/reminders.json";
+import { STEPS, addDays, dayNo, daysUntil, inYearly, dueInterviews, isDate, nextInterview, stepIndex, taxNoticeOn, taxStartYear, type Interview } from "../src/lib/program";
 import payslip from "../config/payslip.json";
 import windows from "../config/windows.json";
 import program from "../config/program.json";
@@ -131,6 +132,15 @@ describe("月1回のコンディションと、入社90日・1年目（P0-3）",
   });
   it("確認のあとに足した文言は、言葉ごとに「未確認の鍵」に入っている", () => {
     for (const f of Object.values(FILES) as unknown as { unchecked?: string[]; strings: object }[]) { expect(f.unchecked).toContain("condQs"); for (const k of f.unchecked!) expect(Object.keys(f.strings)).toContain(k); }
+  });
+});
+describe("リマインダー（P1-9）", () => {
+  it("あと何日、毎年の期間", () => {
+    expect(daysUntil("2027-03-01", "2027-02-27")).toBe(2); expect(daysUntil("2026-12-07", "2026-12-07")).toBe(0); expect(daysUntil("2026-12-01", "2026-12-07")).toBe(-6);
+    expect(inYearly("2027-04-01", "03-15", "05-31")).toBe(true); expect(inYearly("2027-03-14", "03-15", "05-31")).toBe(false); expect(inYearly("2027-06-01", "03-15", "05-31")).toBe(false);
+  });
+  it("設定の数字", () => {
+    expect(reminders.visaSoonDays).toBeGreaterThan(90); expect(reminders.visaHotDays).toBeLessThan(reminders.visaSoonDays); expect(reminders.teiki.url).toMatch(/^https:\/\/www\.moj\.go\.jp\//);
   });
 });
 describe("給与明細ガイドと住民税（P0-4）", () => {

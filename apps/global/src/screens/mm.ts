@@ -9,7 +9,7 @@ import { bi, btnBi, curLang, t, textBi, tl, trOf } from "../i18n";
 import { staffLangBar } from "./start";
 import { mmInstrBanner, mmInstrs } from "./instr";
 import { mmCondCard, mmStageCard } from "./cond";
-import { taxCard } from "./life";
+import { taxCard, visaAlert } from "./life";
 import { mmReports } from "./report";
 
 const open = new Set<string>();
@@ -109,7 +109,7 @@ export function mmToday(): HTMLElement {
     catch (e) { toast("送れませんでした"); }
     busy(send as HTMLButtonElement, false);
   } });
-  return h("div", { class: "view" }, staffLangBar(), mmInstrs(), mmReports(), mmCondCard(), mmStageCard(), taxCard(), mood,
+  return h("div", { class: "view" }, staffLangBar(), mmInstrs(), visaAlert(), mmReports(), mmCondCard(), mmStageCard(), taxCard(), mood,
     h("section", { class: "card" }, h("h2", null, bi(t("consultTitle"))), bi(t("consultNote"), "sub"), ta, h("label", { class: "check" }, anon, bi(t("anon"))), send),
     h("p", { class: "urgent" }, bi(t("urgent"))));
 }

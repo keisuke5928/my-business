@@ -165,6 +165,15 @@ async function callFn(name, token, data) {
     await mm.waitForSelector("[data-term]", { timeout: 10000 });
     ok("担当者が確かめると、言葉の説明が出る（ミャンマー語、未確認の印つき）", (await mm.$$("[data-term]")).length === 14 && /基本給/.test(await mm.textContent("#payslip")) && !!(await mm.$("#payslip .tag.warn")));
     ok("宿が登録した登録支援機関が出る", /見本登録支援機関/.test(await mm.textContent("#supportorg"))); await shot(mm, "g11-mm-life");
+    // 在留期限のリマインダー（P1-9）
+    await mm.fill("#visaexp", jst(-50)); await mm.click("#visasave"); await mm.waitForSelector("#visaalert", { timeout: 10000 });
+    ok("在留期限が近いと、本人に知らせが出る（あと50日）", /50/.test(await mm.textContent("#visaalert")));
+    await ad.click('#nav [data-tab="team"]'); await ad.waitForSelector("#todo"); await ad.waitForTimeout(800);
+    ok("知らせる前は、担当者には出ない", !/在留期限/.test(await ad.textContent("#todo")));
+    await mm.check("#visashare"); await ad.waitForFunction(() => /在留期限/.test(document.querySelector("#todo")?.textContent || ""), null, { timeout: 10000 });
+    ok("「担当者にも知らせる」で担当者の今日やることに出る", /あと50日/.test(await ad.textContent("#todo"))); await shot(mm, "g13-mm-visa"); await shot(ad, "g13-admin-visa");
+    await mm.uncheck("#visashare"); await ad.waitForFunction(() => !/在留期限/.test(document.querySelector("#todo")?.textContent || ""), null, { timeout: 10000 });
+    ok("やめると担当者から見えなくなる", true);
     await shot(ad, "g3-admin");
     await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector(".consult", { timeout: 10000 });
     ok("相談が届く（名前なし、訳つき）", /名前なし/.test(await ad.textContent("main")) && /テスト訳/.test(await ad.textContent("main")));

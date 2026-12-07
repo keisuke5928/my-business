@@ -9,8 +9,9 @@ import { fmtDate, h, sheet, toast } from "../ui";
 import { busy, toastBi } from "../common";
 import { bi, btnBi, plain, t, textBi, tl, type Bi } from "../i18n";
 import { jstDay, monthOf } from "../lib/team";
-import { STEPS, addDays, dayNo, dueInterviews, isDate, nextInterview, stepIndex, taxNoticeOn, taxStartYear, type Interview } from "../lib/program";
+import { STEPS, addDays, dayNo, daysUntil, inYearly, dueInterviews, isDate, nextInterview, stepIndex, taxNoticeOn, taxStartYear, type Interview } from "../lib/program";
 import program from "../../config/program.json";
+import rem from "../../config/reminders.json";
 import { staffReports } from "./report";
 import lessons from "../../config/lessons.json";
 
@@ -32,7 +33,7 @@ export function mmCondCard(): HTMLElement {
   const done = S.conds.find((c) => c.month === monthOf(Date.now())), faces = tl("moods");
   const name = h("input", { type: "checkbox", id: "condname", checked: !!S.priv?.condName, onchange: async (e: Event) => {
     const on = (e.target as HTMLInputElement).checked;
-    try { await setDoc(ref(`private/${S.uid}`), { condName: on, at: Date.now() }); toastBi(t("sent")); } catch (er) { toast("保存できませんでした"); }
+    try { await setDoc(ref(`private/${S.uid}`), { condName: on, at: Date.now() }, { merge: true }); toastBi(t("sent")); } catch (er) { toast("保存できませんでした"); }
   } });
   const send = btnBi(t("send"), { class: "btn wide", id: "condsend", onclick: async () => {
     if (draft.a.includes(0)) { toastBi(t("condNeedAll")); return; }
@@ -60,6 +61,7 @@ export function mmStageCard(): HTMLElement | null {
     sd ? h("h2", null, bi(k < 0 ? t("stageBefore") : subst(t("stageTitle"), dayNo(sd, d)))) : h("h2", null, bi(t("ivTitle"))),
     k >= 0 ? h("p", null, bi(tl("stageMsgs")[k])) : null,
     next ? h("p", { class: "next" }, bi(t("ivNext")), " ", h("b", null, next.date)) : null,
+    next && daysUntil(next.date, d) <= rem.ivSoonDays ? h("p", { class: "warnbox", id: "ivsoon" }, bi(daysUntil(next.date, d) <= 0 ? t("ivToday") : subst(t("ivSoon"), daysUntil(next.date, d)))) : null,
     notes.length ? h("details", null, h("summary", null, textBi(t("ivNote"))),
       h("ol", { class: "plain" }, notes.map((v) => h("li", null, h("span", { class: "sub" }, v.date), " ", h("span", { lang: "ja" }, v.note))))) : null);
 }
@@ -81,6 +83,10 @@ export function adminTodo(): HTMLElement {
   for (const v of S.interviews.filter((v) => !v.done && v.step < 0 && v.date >= d && v.date <= addDays(d, 7))) items.push(li(`${who(member(v.uid))}：面談の予定 ${v.date}`, () => { const m = member(v.uid); if (m) staffSheet(m); }));
   // 住民税が給料から引かれ始める見込みの人（4月〜7月）。金額は出さない
   for (const m of mmMembers().filter((m) => taxNoticeOn(m.startDate, d))) items.push(li(`${who(m)}：${taxStartYear(m.startDate!)}年6月ごろから住民税が引かれ始める見込みです。手取りが減ることを、前もって伝えてください（金額は役所の通知で確かめる）。`, () => staffSheet(m)));
+  // 在留期限（本人が「担当者にも知らせる」にした人だけ）。番号は持たない
+  for (const v of S.visas) { const m = mmMembers().find((x) => x.id === v.id), n = daysUntil(v.exp, d); if (!m || n > rem.visaSoonDays) continue;
+    items.push(li(n < 0 ? `${who(m)}：在留期限（${v.exp}）が過ぎています。すぐ本人と話し、登録支援機関か出入国在留管理局に確かめてください。` : `${who(m)}：在留期限 ${v.exp}（あと${n}日）。更新の準備を、本人と登録支援機関と確かめてください（申請はふつう3か月前ごろから）。`, () => staffSheet(m), n <= rem.visaHotDays ? "hot" : "")); }
+  if (mmMembers().length && inYearly(d, rem.teiki.from, rem.teiki.to)) items.push(li(rem.teiki.text, () => window.open(rem.teiki.url, "_blank", "noopener")));
   if (nq) items.push(li(`答えを待つ質問が ${nq}件 あります。`, goTab("rules")));
   const nos = mmMembers().filter((m) => !isDate(m.startDate)).length;
   if (nos) items.push(li(`入社日が入っていない外国人スタッフが ${nos}人 います。入れると、面談の時期が出ます。`, () => document.getElementById("staff")?.scrollIntoView()));
@@ -153,6 +159,7 @@ export function staffSheet(m: Member, log = true): void {
         try { await updateDoc(ref(`members/${m.id}`), { startDate: start.value }); toast("保存しました"); reopen(); } catch (e) { toast("保存できませんでした"); } } }, "入社日を保存"),
       k >= 0 ? h("div", null, h("h3", null, `今の時期：${STEPS[k].title}（${dayNo(sd, d)}日目）`), h("ol", { class: "plain" }, STEPS[k].staff.map((x) => h("li", null, x))),
         STEPS[k + 1] ? h("p", { class: "sub" }, `次は「${STEPS[k + 1].title}」（${addDays(sd, STEPS[k + 1].day)}）`) : null) : null,
+      h("p", { class: "sub", id: "sheetvisa" }, (() => { const v = S.visas.find((x) => x.id === m.id); return v ? `在留期限：${v.exp}（本人が知らせています。本人がやめると見えなくなります）` : "在留期限：本人が知らせていません（本人が「担当者にも知らせる」にしたときだけ見えます）。"; })()),
       h("h3", null, "面談"), ivs.length ? h("ul", { class: "cards" }, ivs.map(rec)) : h("p", { class: "empty" }, "まだありません。"),
       h("div", { class: "row wrap" }, step, date),
       h("button", { class: "btn", id: "ivadd", onclick: async () => {

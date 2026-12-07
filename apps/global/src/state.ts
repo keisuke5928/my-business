@@ -30,7 +30,9 @@ export interface Streak { last: string; level: number; lowRun: number; }
 export interface Condition { id: string; uid: string; month: string; a: number[]; talk: boolean; low: boolean; worse: boolean; at: number; }
 export interface CondStat { id: string; month: string; answered: number; low: number; worse: number; talk: number; follow: number; q1?: number[]; q2?: number[]; q3?: number[]; q4?: number[]; }
 // 本人の、目的ごとの同意（いつでも取り消せる）。condName：コンディションを名前つきで担当者に見せてよい
-export interface Priv { condName?: boolean; at?: number; }
+// visaExp：在留期限（日だけ。カードの番号は持たない）。visaShare：担当者にも知らせる（visas/{uid} に写す）
+export interface Priv { condName?: boolean; visaExp?: string; visaShare?: boolean; at?: number; }
+export interface Visa { id: string; exp: string; at: number; }
 // だれが、いつ、何を見たか（相談、コンディション、面談の記録）
 // チームの設定（P0-4）。support：宿が登録した登録支援機関。payslip：担当者が給与明細ガイドのどの版を確かめたか
 export interface Support { name?: string; tel?: string; url?: string; note?: string; by?: string; at?: number; }
@@ -46,7 +48,7 @@ export const S = {
   aiLogs: [] as AiLog[], streak: null as Streak | null, instrs: [] as Instruction[], instrReads: [] as InstrRead[],
   lessonRes: [] as LessonResult[], ojt: [] as Ojt[], lessonTr: {} as Record<string, LessonText>,
   conds: [] as Condition[], condStats: [] as CondStat[], priv: null as Priv | null, interviews: [] as Interview[], accessLogs: [] as AccessLog[],
-  support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[],
+  support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[],
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -110,6 +112,7 @@ export function watchTeam(): void {
   if (S.role === "admin") {
     on("conditionStats", (v: CondStat[]) => { S.condStats = v.sort((a, b) => a.id.localeCompare(b.id)); });
     on("interviews", (v: Interview[]) => { S.interviews = v; });
+    on("visas", (v: Visa[]) => { S.visas = v; });
     subs.push(onSnapshot(col("accessLogs"), (s) => { S.accessLogs = rows<AccessLog>(s as never).reverse().slice(0, 20); rer(); }, () => {}));
   }
   // 報連相：本人は自分の分。日本の側は、この2日の分

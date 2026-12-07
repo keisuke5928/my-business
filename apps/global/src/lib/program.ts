@@ -28,6 +28,12 @@ export function dueInterviews(start: string, today: string, ivs: Interview[]): D
 export const nextInterview = (ivs: Interview[], today: string): Interview | undefined =>
   ivs.filter((v) => !v.done && v.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
 
+// ---------- リマインダー（P1-9） ----------
+// その日まで、あと何日か（その日は0。過ぎたらマイナス）
+export const daysUntil = (date: string, today: string): number => dayNo(today, date);
+// 毎年の期間（"MM-DD"〜"MM-DD"）に入っているか
+export const inYearly = (today: string, from: string, to: string): boolean => { const md = today.slice(5); return md >= from && md <= to; };
+
 // ---------- 住民税（P0-4）。金額は計算しない。始まる時期の見込みだけ ----------
 // 住民税は前の年（1〜12月）の給料で決まり、次の年の6月ごろから給料から引かれ始めることが多い。
 export const taxStartYear = (start: string): number => Number(start.slice(0, 4)) + 1;

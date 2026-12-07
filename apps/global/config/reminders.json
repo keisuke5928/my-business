@@ -1,0 +1,14 @@
+{
+  "_note": "P1-9 リマインダーの数字と案内。アプリの中だけで知らせる（メールやスマホの通知は、送る仕組みの費用を決めてから）。",
+  "updated": "2026-12-07",
+  "visaSoonDays": 120,
+  "visaHotDays": 60,
+  "visaUrl": "https://www.moj.go.jp/isa/applications/procedures/16-3.html",
+  "ivSoonDays": 3,
+  "teiki": {
+    "from": "03-15",
+    "to": "05-31",
+    "text": "特定技能の定期届出の時期です（年1回、4月1日〜5月31日に、前の年度の分を出す）。特定技能の人がいるときは、出したか、登録支援機関に任せているかを確かめてください。ルールは変わることがあるので、出入国在留管理庁のページで確かめてください。",
+    "url": "https://www.moj.go.jp/isa/applications/ssw/nyuukokukanri10_00002.html"
+  }
+}

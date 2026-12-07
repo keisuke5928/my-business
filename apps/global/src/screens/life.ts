@@ -2,13 +2,14 @@
 //   給与明細ガイド：AIは使わない。人が確かめた言葉の説明だけ。金額は計算しない。明細の写真や金額は保存しない。
 //   住民税：始まる時期の見込みだけ（入社日から）。金額は出さない。
 //   くわしい相談：宿が登録した登録支援機関と、公的な窓口。相談の中身は外に送らない。
-import { setDoc } from "firebase/firestore";
-import { S, ref } from "../state";
+import { deleteDoc, setDoc } from "firebase/firestore";
+import { S, ref, rerender } from "../state";
 import { h, toast } from "../ui";
-import { busy, notChecked } from "../common";
+import { busy, notChecked, toastBi } from "../common";
 import { bi, curLang, t, textBi, rb, type Bi } from "../i18n";
 import { jstDay } from "../lib/team";
-import { isDate, taxNoticeOn, taxStartYear } from "../lib/program";
+import { daysUntil, isDate, taxNoticeOn, taxStartYear } from "../lib/program";
+import rem from "../../config/reminders.json";
 import { staffLangBar } from "./start";
 import pay from "../../config/payslip.json";
 import windows from "../../config/windows.json";
@@ -29,6 +30,34 @@ export function taxCard(always = false): HTMLElement | null {
   return h("section", { class: "card", id: "tax" }, h("h2", null, bi(t("taxTitle"))), h("p", { class: "warnbox" }, bi(x)), h("p", null, bi(t("taxWhy"))));
 }
 
+// ---------- 在留期限（P1-9）。日だけを本人の private に持つ。担当者に知らせるときだけ visas/{uid} に写す ----------
+const fill = (x: Bi, n: number, y: string): Bi => ({ l: x.l.replace("%n", String(n)).replace("%y", y), ja: x.ja.replace("%n", String(n)).replace("%y", y) });
+// 今日の画面に出す知らせ（期限の visaSoonDays 日前から）
+export function visaAlert(): HTMLElement | null {
+  const exp = S.priv?.visaExp; if (!isDate(exp)) return null;
+  const n = daysUntil(exp, today()); if (n > rem.visaSoonDays) return null;
+  return h("section", { class: "card hot", id: "visaalert" }, h("h2", null, bi(t("visaTitle"))),
+    h("p", { class: "warnbox" }, bi(n < 0 ? t("visaOver") : fill(t("visaLeft"), n, exp))), n >= 0 ? h("p", null, bi(t("visaApply"))) : null,
+    h("button", { class: "btn ghost", onclick: () => { S.tab = "life"; rerender(); } }, textBi(t("helpTitle"))));
+}
+async function saveVisa(exp: string, share: boolean): Promise<void> {
+  await setDoc(ref(`private/${S.uid}`), { visaExp: exp, visaShare: share, at: Date.now() }, { merge: true });
+  if (share && exp) await setDoc(ref(`visas/${S.uid}`), { exp, at: Date.now() }); else await deleteDoc(ref(`visas/${S.uid}`));
+}
+function visaForm(): HTMLElement {
+  const p = S.priv || {};
+  const date = h("input", { type: "date", id: "visaexp", value: p.visaExp || "" });
+  const share = h("input", { type: "checkbox", id: "visashare", checked: !!p.visaShare }) as HTMLInputElement;
+  const go = async (exp: string) => { try { await saveVisa(exp, share.checked); toastBi(t("sent")); } catch (e) { toast("保存できませんでした"); } };
+  share.onchange = () => { void go(isDate(p.visaExp) ? p.visaExp! : ""); };
+  return h("section", { class: "card", id: "visa" }, h("h2", null, bi(t("visaTitle"))), h("p", { class: "sub" }, textBi(t("visaNote"))),
+    h("div", { class: "row wrap" }, date,
+      h("button", { class: "btn", id: "visasave", onclick: () => { if (!isDate(date.value)) { toast("日付を入れてください"); return; } void go(date.value); } }, textBi(t("visaSave"))),
+      p.visaExp ? h("button", { class: "btn ghost", id: "visadel", onclick: () => { void go(""); } }, textBi(t("visaDel"))) : null),
+    h("label", { class: "check" }, share, bi(t("visaShare"))), h("p", { class: "sub" }, textBi(t("visaShareNote"))),
+    h("a", { class: "link", href: rem.visaUrl, target: "_blank", rel: "noopener noreferrer" }, textBi(t("openPage"))));
+}
+
 function windowList(): HTMLElement {
   const s = S.support, url = safeUrl(s?.url);
   return h("section", { class: "card", id: "help" }, h("h2", null, bi(t("helpTitle"))), h("p", { class: "sub" }, textBi(t("helpNote"))),
@@ -45,7 +74,7 @@ function windowList(): HTMLElement {
 
 export function mmLife(): HTMLElement {
   const lang = curLang(), trOk = lang === "ja" || (pay.checkedLangs as Record<string, boolean>)[lang];
-  return h("div", { class: "view" }, staffLangBar(), taxCard(true),
+  return h("div", { class: "view" }, staffLangBar(), visaAlert(), taxCard(true),
     h("section", { class: "card", id: "payslip" }, h("h2", null, bi(t("payTitle"))),
       payReady() ? [h("p", { class: "sub" }, textBi(t("payNote"))),
         h("ul", { class: "terms" }, TERMS.map((x) => h("li", { "data-term": x.id }, h("p", { class: "jbig", lang: "ja" }, x.ja),
@@ -53,7 +82,7 @@ export function mmLife(): HTMLElement {
         !trOk ? notChecked() : null,
         h("p", { class: "sub" }, `${textBi(t("updated"))} ${pay.updated}`)]
         : h("p", { class: "empty", id: "paywait" }, bi(t("payWait")))),
-    windowList());
+    visaForm(), windowList());
 }
 
 // ---------- 担当者：生活のタブの設定（相談のタブの下に出す） ----------
