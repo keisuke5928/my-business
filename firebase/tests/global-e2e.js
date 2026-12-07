@@ -148,6 +148,13 @@ async function callFn(name, token, data) {
     await ld.click('#nav [data-tab="today"]'); await ld.waitForSelector("#ltodo", { timeout: 10000 });
     ok("現場リーダー：今日やること（OJT）。コンディションとスタッフの記録は出ない", /1 \/ 10/.test(await ld.textContent("main")) && !(await ld.$("#condadmin")) && !(await ld.$("#staff")) && !/生活になれてきた/.test(await ld.textContent("main")));
     await shot(ld, "g10-leader-today");
+    // 報連相（P1-5）
+    await mm.click('#nav [data-tab="today"]'); await mm.waitForSelector("#hrs [data-hr]"); ok("報連相のボタンが6つ", (await mm.$$("#hrs [data-hr]")).length === 6);
+    await mm.click('#hrs [data-hr="1"]'); await mm.waitForSelector("#myhrs", { timeout: 10000 });
+    await ja.click('#nav [data-tab="rules"]'); await ja.waitForSelector("#reports [data-seen]", { timeout: 10000 });
+    ok("日本人スタッフに報告が届く（名前つき、日本語）", /手伝ってください/.test(await ja.textContent("#reports"))); await shot(ja, "g12-ja-report");
+    await ja.click("#reports [data-seen]"); await mm.waitForFunction(() => / မြင်ပြီး|見ました/.test(document.querySelector("#myhrs")?.textContent || ""), null, { timeout: 10000 });
+    ok("「見た」を押すと本人に「見ました」と出る", !(await ja.$("#reports")));
     // 給与明細ガイド、住民税、窓口（P0-4）
     await mm.click('#nav [data-tab="life"]'); await mm.waitForSelector("#payslip", { timeout: 10000 });
     ok("給与明細ガイドは、担当者が確かめるまで「担当者に聞いて」", !!(await mm.$("#paywait")) && !(await mm.$("[data-term]")));

@@ -130,7 +130,19 @@
     "winCity": "You can ask your city or town office about resident tax and address registration.",
     "winEmergency": "Emergency: 119 for fire and ambulance, 110 for police.",
     "winCheck": "Numbers can change. Please check the official page.",
-    "openPage": "Open page"
+    "openPage": "Open page",
+    "hrsTitle": "Tell right away",
+    "hrsNote": "When you press, it goes to the Japanese staff. If you are injured or feel sick, do not use a button. Tell someone nearby right away.",
+    "hrs": [
+      "I am finished",
+      "Please help me",
+      "I do not understand. Please teach me again",
+      "I will be late",
+      "There was a problem (I made a mistake)",
+      "Something is missing"
+    ],
+    "hrsSent": "Sent",
+    "hrsSeen": "Seen"
   },
   "unchecked": [
     "condDone",
@@ -145,6 +157,11 @@
     "consent",
     "helpNote",
     "helpTitle",
+    "hrs",
+    "hrsNote",
+    "hrsSeen",
+    "hrsSent",
+    "hrsTitle",
     "ivNext",
     "ivNote",
     "ivTitle",

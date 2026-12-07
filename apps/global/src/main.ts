@@ -19,6 +19,7 @@ import { openInstrs, staffInstr } from "./screens/instr";
 import { learnScreen } from "./screens/learn";
 import { condOpen, leaderToday, staffDue } from "./screens/cond";
 import { mmLife } from "./screens/life";
+import { openReports } from "./screens/report";
 
 const main = $("#main")!, nav = $("#nav")!;
 const TABSET: Record<Role, string[]> = { mm: ["rules", "learn", "talk", "life", "today"], ja: ["rules", "instr", "learn", "talk"], leader: ["today", "rules", "instr", "learn", "talk"], admin: ["team", "rules", "instr", "learn", "talk", "consults", "check"] };
@@ -32,7 +33,7 @@ async function readClaims(force = false): Promise<void> {
   const c = (await u.getIdTokenResult(force)).claims as Record<string, unknown>;
   S.operator = c.role === "operator";
   const team = typeof c.gteam === "string" ? c.gteam : "", role = (["mm", "ja", "leader", "admin"].includes(String(c.grole)) ? c.grole : null) as Role | null;
-  if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
+  if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.reports = []; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
   if (!team) S.loaded = true;
   render();
 }
@@ -78,7 +79,7 @@ function render(): void {
   nav.hidden = !ready; nav.textContent = "";
   if (ready) {
     const tabs = TABSET[S.role!]; nav.style.setProperty("--n", String(tabs.length));
-    const badge = (t: string) => t === "today" && S.role === "mm" ? openInstrs().length + (condOpen() ? 1 : 0) : t === "team" ? staffDue().reduce((a, x) => a + x.due.length, 0) : t === "rules" && S.role === "mm" ? S.rules.filter((x) => !S.understood[S.uid]?.[x.id]).length : t === "consults" ? S.consults.filter((c) => c.status === "new").length : t === "rules" ? S.questions.filter((q) => !q.answerJa).length : 0;
+    const badge = (t: string) => t === "today" && S.role === "mm" ? openInstrs().length + (condOpen() ? 1 : 0) : t === "team" ? staffDue().reduce((a, x) => a + x.due.length, 0) + openReports().length : t === "today" && S.role === "leader" ? openReports().length : t === "rules" && S.role === "ja" ? S.questions.filter((q) => !q.answerJa).length + openReports().length : t === "rules" && S.role === "mm" ? S.rules.filter((x) => !S.understood[S.uid]?.[x.id]).length : t === "consults" ? S.consults.filter((c) => c.status === "new").length : t === "rules" ? S.questions.filter((q) => !q.answerJa).length : 0;
     const MMTAB: Record<string, Key> = { life: "tabLife", learn: "tabLearn", rules: "tabRules", talk: "tabTalk", today: "tabToday" };
     tabs.forEach((k) => { const b = badge(k), mmLab = S.role === "mm" ? t(MMTAB[k]) : null;
       nav.appendChild(h("button", { "data-tab": k, class: S.tab === k ? "on" : "", "aria-current": S.tab === k ? "page" : null, onclick: () => { S.tab = k; render(); } },

@@ -35,6 +35,8 @@ export interface Priv { condName?: boolean; at?: number; }
 // チームの設定（P0-4）。support：宿が登録した登録支援機関。payslip：担当者が給与明細ガイドのどの版を確かめたか
 export interface Support { name?: string; tel?: string; url?: string; note?: string; by?: string; at?: number; }
 export interface PayOk { ver?: number; by?: string; at?: number; }
+// 報連相（P1-5）：外国人スタッフが、決まった6つのボタンで日本の側に伝える。kind は 0〜5（lang の hrs の順）
+export interface Report { id: string; kind: number; by: string; at: number; seenAt?: number; seenBy?: string; }
 export interface AccessLog { id: string; what: string; target: string; by: string; at: number; n?: number; }
 
 export const S = {
@@ -44,7 +46,7 @@ export const S = {
   aiLogs: [] as AiLog[], streak: null as Streak | null, instrs: [] as Instruction[], instrReads: [] as InstrRead[],
   lessonRes: [] as LessonResult[], ojt: [] as Ojt[], lessonTr: {} as Record<string, LessonText>,
   conds: [] as Condition[], condStats: [] as CondStat[], priv: null as Priv | null, interviews: [] as Interview[], accessLogs: [] as AccessLog[],
-  support: null as Support | null, payOk: null as PayOk | null,
+  support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[],
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -110,6 +112,8 @@ export function watchTeam(): void {
     on("interviews", (v: Interview[]) => { S.interviews = v; });
     subs.push(onSnapshot(col("accessLogs"), (s) => { S.accessLogs = rows<AccessLog>(s as never).reverse().slice(0, 20); rer(); }, () => {}));
   }
+  // 報連相：本人は自分の分。日本の側は、この2日の分
+  qOn<Report>([S.role === "mm" ? query(col("reports"), where("by", "==", S.uid)) : query(col("reports"), where("at", ">=", Date.now() - 2 * 86400000))], (v) => { S.reports = v; });
   // 設定（チームの人が読む。書くのは担当者）
   subs.push(onSnapshot(col("settings"), (s) => { const m: Record<string, unknown> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data(); }); S.support = (m.support as Support) || null; S.payOk = (m.payslip as PayOk) || null; rer(); }, () => {}));
   if (isStaffSide(S.role)) { on("troubles", (v: Trouble[]) => { S.troubles = v; }); on("flags", (v: Flag[]) => { S.flags = v; }); }

@@ -11,6 +11,7 @@ import { bi, btnBi, plain, t, textBi, tl, type Bi } from "../i18n";
 import { jstDay, monthOf } from "../lib/team";
 import { STEPS, addDays, dayNo, dueInterviews, isDate, nextInterview, stepIndex, taxNoticeOn, taxStartYear, type Interview } from "../lib/program";
 import program from "../../config/program.json";
+import { staffReports } from "./report";
 import lessons from "../../config/lessons.json";
 
 export const NOT_EVAL = program.notEval;
@@ -178,7 +179,7 @@ export function leaderToday(): HTMLElement {
   const L = lessons.lessons.length;
   const ojt = mmMembers().map((m) => ({ m, n: S.ojt.filter((o) => o.uid === m.id && o.level === 3).length })).sort((a, b) => a.n - b.n);
   const short = (s: string) => { const p = plain(s).replace(/\s+/g, " "); return p.length > 30 ? p.slice(0, 30) + "…" : p; };
-  return h("div", { class: "view" }, h("h1", null, "今日やること"),
+  return h("div", { class: "view" }, h("h1", null, "今日やること"), staffReports(),
     h("section", { class: "card", id: "ltodo" }, h("h2", null, "指示"),
       unread.length || wrong.length ? h("ol", { class: "plain todo" },
         unread.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("instr") }, `「${short(x.i.easy || x.i.ja)}」まだ読んでいない人が ${x.n}人。直接、声をかけてください。`))),

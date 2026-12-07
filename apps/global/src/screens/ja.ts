@@ -1,6 +1,7 @@
 // 日本人スタッフ、現場リーダー、担当者の画面：決まり（足す、質問に答える、すれちがい）、会話（言い方、やさしい日本語）、コツ。
 // 訳す先は、チームの外国人スタッフが選んでいる言葉（teamLangs）。
 import { addDoc, updateDoc, writeBatch, doc } from "firebase/firestore";
+import { staffReports } from "./report";
 import { db } from "../fb";
 import { easy, ja2x } from "../ai";
 import { dangerKind } from "../lib/danger";
@@ -23,6 +24,7 @@ export function jaRules(): HTMLElement {
   const n = mmMembers().length, open = S.questions.filter((q) => !q.answerJa);
   return h("div", { class: "view" },
     h("section", { class: "hero" }, h("h1", null, "決まり"), h("p", { class: "sub" }, `外国人スタッフ ${n}人（${langsLabel(teamLangs())}）。決まり ${S.rules.length}つ。答えを待っている質問 ${open.length}つ。`)),
+    staffReports(),
     h("button", { class: "btn wide", id: "addrule", onclick: () => ruleSheet() }, "＋ 決まりを足す"),
     open.length ? h("section", null, h("h2", null, "答えを待っている質問"), h("ul", { class: "cards" }, open.map(questionItem))) : null,
     S.rules.length ? h("ul", { class: "cards" }, [...S.rules].reverse().map((r) => ruleItem(r, n)))

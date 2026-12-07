@@ -130,7 +130,19 @@
     "winCity": "Anda bisa bertanya ke kantor kota tempat tinggal tentang pajak penduduk dan pendaftaran alamat.",
     "winEmergency": "Darurat: 119 untuk kebakaran dan ambulans, 110 untuk polisi.",
     "winCheck": "Nomor bisa berubah. Silakan cek halaman resmi.",
-    "openPage": "Buka halaman"
+    "openPage": "Buka halaman",
+    "hrsTitle": "Sampaikan segera",
+    "hrsNote": "Jika ditekan, pesan sampai ke staf Jepang. Jika terluka atau merasa sakit, jangan pakai tombol. Segera beri tahu orang terdekat.",
+    "hrs": [
+      "Saya sudah selesai",
+      "Tolong bantu saya",
+      "Saya tidak mengerti. Tolong ajari lagi",
+      "Saya akan terlambat",
+      "Ada masalah (saya membuat kesalahan)",
+      "Ada barang yang kurang"
+    ],
+    "hrsSent": "Terkirim",
+    "hrsSeen": "Sudah dilihat"
   },
   "unchecked": [
     "condDone",
@@ -145,6 +157,11 @@
     "consent",
     "helpNote",
     "helpTitle",
+    "hrs",
+    "hrsNote",
+    "hrsSeen",
+    "hrsSent",
+    "hrsTitle",
     "ivNext",
     "ivNote",
     "ivTitle",

@@ -130,7 +130,19 @@
     "winCity": "Có thể hỏi văn phòng thành phố nơi bạn sống về thuế cư trú và đăng ký địa chỉ.",
     "winEmergency": "Khẩn cấp: 119 cho cháy và cấp cứu, 110 cho cảnh sát.",
     "winCheck": "Số điện thoại có thể thay đổi. Hãy kiểm tra trang chính thức.",
-    "openPage": "Mở trang"
+    "openPage": "Mở trang",
+    "hrsTitle": "Báo ngay",
+    "hrsNote": "Khi bấm, thông báo sẽ đến nhân viên người Nhật. Nếu bị thương hoặc thấy không khỏe, đừng dùng nút, hãy nói ngay với người ở gần.",
+    "hrs": [
+      "Tôi đã xong",
+      "Hãy giúp tôi",
+      "Tôi không hiểu. Hãy chỉ lại cho tôi",
+      "Tôi sẽ đến muộn",
+      "Đã có vấn đề (tôi đã làm sai)",
+      "Thiếu đồ"
+    ],
+    "hrsSent": "Đã gửi",
+    "hrsSeen": "Đã xem"
   },
   "unchecked": [
     "condDone",
@@ -145,6 +157,11 @@
     "consent",
     "helpNote",
     "helpTitle",
+    "hrs",
+    "hrsNote",
+    "hrsSeen",
+    "hrsSent",
+    "hrsTitle",
     "ivNext",
     "ivNote",
     "ivTitle",

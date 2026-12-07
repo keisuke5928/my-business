@@ -144,6 +144,11 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("設定はチームの人が読める。ほかのチームは読めない", A(await get(`${t}/settings/support`, "mm")) && A(await list(t, "settings", "mm")) && D(await get(`${t}/settings/support`, "other")));
   ok("設定は担当者だけが書ける", D(await put(`${t}/settings/support`, "lead", { ...sup, by: "ld1" })) && D(await put(`${t}/settings/payslip`, "mm", { ver: 1, by: "mm1", at: now })));
   ok("ページは https だけ。決まっていない設定や項目は書けない", D(await put(`${t}/settings/support`, "admin", { ...sup, url: "javascript:alert(1)" })) && D(await put(`${t}/settings/other`, "admin", { ver: 1, by: "ad1", at: now })) && D(await put(`${t}/settings/payslip`, "admin", { ver: 1, by: "ad1", at: now, amount: 1 })));
+  // 報連相（P1-5）
+  ok("外国人スタッフは報連相を送れる", A(await put(`${t}/reports/h1`, "mm", { kind: 0, by: "mm1", at: now })));
+  ok("報連相は決まったボタンだけ。文は入れられない。ほかの人の名前では送れない", D(await put(`${t}/reports/h2`, "mm", { kind: 9, by: "mm1", at: now })) && D(await put(`${t}/reports/h2`, "mm", { kind: 1, by: "mm1", at: now, text: "302号室" })) && D(await put(`${t}/reports/h2`, "mm", { kind: 1, by: "mm2", at: now })) && D(await put(`${t}/reports/h2`, "ja", { kind: 1, by: "ja1", at: now })));
+  ok("報連相：本人と日本の側は読める。ほかの外国人スタッフは読めない", A(await get(`${t}/reports/h1`, "mm")) && A(await get(`${t}/reports/h1`, "ja")) && A(await get(`${t}/reports/h1`, "lead")) && D(await get(`${t}/reports/h1`, "mm2")) && A(await list(t, "reports", "mm", ["by", "mm1"])));
+  ok("日本の側は「見た」だけ付けられる", A(await patch(`${t}/reports/h1`, "ja", { seenAt: now, seenBy: "ja1" })) && D(await patch(`${t}/reports/h1`, "ja", { kind: 2 })) && D(await patch(`${t}/reports/h1`, "mm", { seenAt: now, seenBy: "mm1" })));
   // 名前、コード
   ok("自分の呼び名と同意は書ける", A(await patch(`${t}/members/mm1`, "mm", { nick: "ミン", consentAt: now })));
   ok("自分の言葉とふりがなの設定は書ける", A(await patch(`${t}/members/mm1`, "mm", { nick: "ミン", lang: "vi", ruby: false })));

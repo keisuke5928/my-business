@@ -7,6 +7,7 @@ import { J } from "../common";
 import { langName } from "../lib/ai";
 import { adminAccess, adminCond, adminStaff, adminTodo, logView } from "./cond";
 import { adminLifeSettings } from "./life";
+import { staffReports } from "./report";
 
 const RISK: Record<string, string> = { allergy: "アレルギー", body: "けが・体調", money: "お金", guest: "お客様とのトラブル", harass: "ハラスメント", disaster: "災害", quit: "辞めたい気持ち" };
 let codes: Record<string, string> | null = null, loadingCodes = false;
@@ -24,7 +25,7 @@ export function adminTeam(): HTMLElement {
   const newConsults = S.consults.filter((c) => c.status === "new").length;
   return h("div", { class: "view" },
     h("section", { class: "hero" }, h("h1", null, "今日"), h("p", { class: "sub" }, `外国人スタッフ ${n}人、日本人スタッフ ${ja}人、現場リーダー ${leaders}人`)),
-    adminTodo(), adminCond(), adminStaff(),
+    staffReports(), adminTodo(), adminCond(), adminStaff(),
     alert ? h("p", { class: "warnbox", id: "moodalert" }, J.moodAlert.replace("{n}", String(alert))) : null,
     h("div", { class: "kpis" },
       h("div", { class: "kpi" }, h("b", null, `${rate}%`), h("span", null, "決まりの「わかった」")),

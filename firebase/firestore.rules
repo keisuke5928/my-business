@@ -232,6 +232,13 @@ service cloud.firestore {
             && request.resource.data.note is string && request.resource.data.note.size() <= 100)
           || (id == 'payslip' && onlyKeys(['ver', 'by', 'at']) && request.resource.data.ver is int));
       }
+      // 報連相（P1-5）：外国人スタッフが決まったボタンで送る（自由な文はない）。読むのは本人と日本の側。日本の側は「見た」だけ付けられる
+      match /reports/{id} {
+        allow read: if gIn(t) && (resource.data.by == request.auth.uid || gSide(t));
+        allow create: if gRole(t, ['mm']) && mine() && onlyKeys(['kind', 'by', 'at']) && request.resource.data.kind is int && request.resource.data.kind >= 0 && request.resource.data.kind <= 5 && request.resource.data.at is int;
+        allow update: if gSide(t) && changed().hasOnly(['seenAt', 'seenBy']) && request.resource.data.seenBy == request.auth.uid;
+        allow delete: if gRole(t, ['admin']);
+      }
       // すれちがいの記録：日本の側だけ
       match /troubles/{id} {
         allow read: if gSide(t);
