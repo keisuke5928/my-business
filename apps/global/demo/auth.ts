@@ -13,6 +13,11 @@ export const getAuth = (..._a: unknown[]) => auth;
 export const connectAuthEmulator = (..._a: unknown[]) => {};
 export function onAuthStateChanged(_a: unknown, cb: (u: User | null) => void): () => void { subs.add(cb); queueMicrotask(() => cb(auth.currentUser)); return () => subs.delete(cb); }
 export async function signInAnonymously(_a: unknown) { return demoSwitch("demo-ja"); }
+// 運営者のログイン（メールのリンク）は見本版にない
+export const isSignInWithEmailLink = (..._a: unknown[]) => false;
+export async function sendSignInLinkToEmail(..._a: unknown[]): Promise<void> { throw new Error("demo"); }
+export async function signInWithEmailLink(..._a: unknown[]): Promise<never> { throw new Error("demo"); }
+export async function signOut(..._a: unknown[]): Promise<void> { /* なし */ }
 export function demoSwitch(uid: string) {
   try { localStorage.setItem(KEY, uid); } catch (e) { /* なし */ }
   auth.currentUser = mk(uid); subs.forEach((f) => f(auth.currentUser)); return { user: auth.currentUser };

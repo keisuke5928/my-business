@@ -38,9 +38,24 @@ async function callFn(name, token, data) {
     // 運営者がチームを作る
     const op = await operatorToken();
     ok("運営者でない人はチームを作れない", (await callFn("glbTeamCreate", null, { name: "x" })).status !== 200);
-    const made = await callFn("glbTeamCreate", op, { name: "見本旅館 客室" });
-    ok("運営者がチームを作れる", made.status === 200, made.status);
-    const codes = made.body.result.codes;
+    // 運営者の入口（#op）：メールのリンクでログインして、画面でチームを作る
+    const emailLogin = async (p, email) => {
+      await p.goto(APP + "#op"); await p.waitForSelector("#opmail", { timeout: 20000 }); await p.fill("#opmail", email); await p.click("#opsend");
+      await p.waitForSelector("#opmsg:not([hidden])", { timeout: 10000 });
+      const oob = (await (await fetch(`${AU}/emulator/v1/projects/${P}/oobCodes`)).json()).oobCodes.filter((x) => x.email === email && x.requestType === "EMAIL_SIGNIN").pop();
+      await p.goto(`${APP}?apiKey=demo-key&oobCode=${oob.oobCode}&mode=signIn&lang=ja`);
+    };
+    const opx = await newPage(); await emailLogin(opx, "someone@example.com"); await opx.waitForSelector("#opdenied", { timeout: 20000 });
+    ok("運営者でないメールアドレスでは、チームを作る画面が出ない", !(await opx.$("#tname")));
+    const opp = await newPage(); await emailLogin(opp, "operator@example.com"); await opp.waitForSelector("#tname", { timeout: 20000 });
+    ok("運営者のリンクで開くと、#op に戻り、スタッフのタブは出ない", (await opp.evaluate(() => location.hash)) === "#op" && !(await opp.$("#nav button")));
+    await shot(opp, "g0-op-login");
+    await opp.fill("#tname", "見本旅館 客室"); await opp.click("#tmake"); await opp.waitForSelector("#tcodes code", { timeout: 20000 });
+    const cs = await opp.$$eval("#tcodes code", (els) => els.map((e) => e.textContent));
+    const codes = { admin: cs[0], leader: cs[1], ja: cs[2], mm: cs[3] };
+    ok("運営者が画面でチームを作り、4つのコードを受け取る", cs.length === 4 && cs.every((c) => /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c)), cs.join(","));
+    await shot(opp, "g0-op-made");
+    await opp.click("#oplogout"); await opp.waitForSelector("#opmail", { timeout: 20000 }); ok("運営者がログアウトできる", true);
     ok("まちがったコードでは入れない", (await callFn("glbJoin", op, { code: "ZZZZ-ZZZZ" })).status !== 200);
 
     // 日本人スタッフ

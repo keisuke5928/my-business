@@ -6,7 +6,7 @@
 // 外国人スタッフの画面の言葉は、本人が選ぶ（i18n.ts）。
 import "./style.css";
 import { onAuthStateChanged, signInAnonymously } from "firebase/auth";
-import { auth, call } from "./fb";
+import { auth } from "./fb";
 import { S, setRerender, stopTeam, watchTeam, type Role } from "./state";
 import { $, h, toast } from "./ui";
 import { TABS_JA } from "./common";
@@ -20,11 +20,12 @@ import { learnScreen } from "./screens/learn";
 import { condOpen, leaderToday, staffDue } from "./screens/cond";
 import { mmLife, visaAlert } from "./screens/life";
 import { openReports } from "./screens/report";
+import { finishEmailLink, isEmailLink, operatorView, wantsOperator } from "./screens/operator";
 
 const main = $("#main")!, nav = $("#nav")!;
 const TABSET: Record<Role, string[]> = { mm: ["rules", "learn", "talk", "life", "today"], ja: ["rules", "instr", "learn", "talk"], leader: ["today", "rules", "instr", "learn", "talk"], admin: ["team", "rules", "instr", "learn", "talk", "consults", "check"] };
 const ICON: Record<string, string> = { learn: "📘", life: "🏠", instr: "📣", rules: "📋", talk: "💬", today: "☀", guide: "💡", team: "☀", consults: "✉", check: "✓" };
-let lastKey = "", watchedUid = "", composing = false, pending = false;
+let lastKey = "", watchedUid = "", composing = false, pending = false, linking = false;
 addEventListener("compositionstart", () => { composing = true; }, true);
 addEventListener("compositionend", () => { composing = false; if (pending) { pending = false; render(); } }, true);
 
@@ -39,20 +40,10 @@ async function readClaims(force = false): Promise<void> {
 }
 export const reloadClaims = () => readClaims(true);
 
-function operatorScreen(): HTMLElement {
-  const name = h("input", { id: "tname", maxlength: "40", placeholder: "チームの名前（例：〇〇旅館 客室係）" });
-  const out = h("div");
-  return h("div", { class: "view narrow" }, h("h1", null, "チームを作る（運営者）"), name,
-    h("button", { class: "btn wide", onclick: async () => {
-      if (name.value.trim().length < 2) return;
-      try { const r = await call<unknown, { team: string; codes: Record<string, string> }>("glbTeamCreate", { name: name.value.trim() }); out.textContent = "";
-        out.append(h("ol", { class: "plain" }, h("li", null, "担当者のコード：", h("code", null, r.codes.admin)), h("li", null, "日本人スタッフ：", h("code", null, r.codes.ja)), h("li", null, "外国人スタッフ：", h("code", null, r.codes.mm)))); }
-      catch (e) { toast("作れませんでした"); }
-    } }, "作る"), out);
-}
 function body(): HTMLElement {
-  if (!S.uid || !S.loaded) return h("div", { class: "view" }, h("p", { class: "empty center" }, "…"));
-  if (!S.team || !S.role) return S.operator && !__DEMO__ ? h("div", null, operatorScreen(), joinScreen(reloadClaims)) : joinScreen(reloadClaims);
+  if (linking || !S.uid || !S.loaded) return h("div", { class: "view" }, h("p", { class: "empty center" }, "…"));
+  if (wantsOperator()) return operatorView();
+  if (!S.team || !S.role) return joinScreen(reloadClaims);
   if (!S.me?.consentAt) return consentScreen();
   const r = S.role, t = S.tab;
   if (t === "learn") return learnScreen();
@@ -73,9 +64,9 @@ function render(): void {
   const a = document.activeElement as HTMLInputElement | null, fid = a && main.contains(a) && a.id ? a.id : "", val = fid ? a!.value : "";
   main.textContent = ""; main.appendChild(body());
   if (fid) { const el = document.getElementById(fid) as HTMLInputElement | null; if (el) { if (!el.value && val) el.value = val; el.focus(); } }
-  const key = [S.uid, S.team, S.role, S.me?.consentAt ? 1 : 0, S.tab].join("/");
+  const key = [S.uid, S.team, S.role, S.me?.consentAt ? 1 : 0, S.tab, wantsOperator() ? "op" : ""].join("/");
   if (key !== lastKey) { lastKey = key; main.querySelector(".view")?.classList.add("enter"); window.scrollTo(0, 0); }
-  const ready = !!(S.role && S.me?.consentAt);
+  const ready = !!(S.role && S.me?.consentAt) && !wantsOperator();
   nav.hidden = !ready; nav.textContent = "";
   if (ready) {
     const tabs = TABSET[S.role!]; nav.style.setProperty("--n", String(tabs.length));
@@ -89,7 +80,11 @@ function render(): void {
   if (__DEMO__) void import("../demo/bar").then((m) => m.demoBar());
 }
 setRerender(render);
+// 運営者のメールのリンクで開いたときは、名前のないログインをせずに、リンクでログインする
+if (isEmailLink()) { linking = true; void finishEmailLink().finally(() => { linking = false; void readClaims(true); }); }
+addEventListener("hashchange", () => render());
 onAuthStateChanged(auth, (u) => {
+  if (!u && linking) return;
   if (!u) { void signInAnonymously(auth).catch(() => toast("つながりません。電波を確かめてください。")); return; }
   S.uid = u.uid; void readClaims();
 });
