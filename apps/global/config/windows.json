@@ -35,6 +35,14 @@
       "url": ""
     },
     {
+      "id": "yorisoi",
+      "key": "winYorisoi",
+      "name": "よりそいホットライン",
+      "en": "Yorisoi Hotline (24 hours, free)",
+      "tel": "0120-279-338",
+      "url": "https://www.mhlw.go.jp/mamorouyokokoro/soudan/tel/index.html"
+    },
+    {
       "id": "emergency",
       "key": "winEmergency",
       "name": "119（火事・救急）、110（警察）",

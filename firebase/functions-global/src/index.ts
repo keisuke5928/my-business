@@ -19,6 +19,7 @@ import { randomBytes } from "node:crypto";
 import { prompt, userText, clean, cleanLangs, cleanLevel, parseJsonText, sampleInstr, lessonPlain, lessonPrompt, cleanLessonTr, sampleLessonTr, LANGS, type AiKind, type LessonSrc } from "./shared/ai";
 import lessonsCfg from "./config/lessons.json";
 import { dangerKind } from "./shared/danger";
+import { cleanCat, crisisKind } from "./shared/crisis";
 import { FILL_MAX, LIMITS, ROLES, STAFF_SIDE, cleanAnswers, condFlags, condPatch, makeCode, monthOf, moodPatch, nextStreak, prevMonth, type Streak } from "./shared/team";
 import aiCfg from "./config/ai.json";
 
@@ -185,9 +186,11 @@ export const glbConsult = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds:
   let ja = lang === "ja" ? text : "", risk = "";
   if (!ja) try { const r = await translate("x2ja", text, [], m.uid); ja = String(r.ja); risk = String(r.risk || ""); } catch (e) { /* 訳なしで届ける */ }
   risk = risk || dangerKind(ja) || "";
+  // 種類（本人が選ぶ）と、危ない言葉（本人の言葉と訳の両方で見る）。窓口の案内は本人の画面に出すだけで、中身は外に送らない
+  const cat = cleanCat((req.data || {}).cat), crisis = crisisKind(text, ja) || "";
   const nick = anon ? "" : String((await db().doc(`teams/${m.team}/members/${m.uid}`).get()).get("nick") || "");
-  await db().collection(`teams/${m.team}/consults`).add({ text, lang, ja, risk, anon, nick, by: anon ? "" : m.uid, at: Date.now(), status: "new" });
-  return { ok: true };
+  await db().collection(`teams/${m.team}/consults`).add({ text, lang, ja, risk, cat, crisis, anon, nick, by: anon ? "" : m.uid, at: Date.now(), status: "new" });
+  return { ok: true, crisis };
 });
 
 // ---------- 気分 ----------

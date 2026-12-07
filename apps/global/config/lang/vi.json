@@ -153,9 +153,28 @@
     "visaApply": "Thông thường có thể nộp đơn gia hạn từ khoảng 3 tháng trước ngày hết hạn. Hãy sớm trao đổi với người phụ trách ở khách sạn hoặc tổ chức hỗ trợ đã đăng ký.",
     "visaOver": "Ngày đó đã qua. Hãy trao đổi ngay với người phụ trách ở khách sạn hoặc tổ chức hỗ trợ đã đăng ký. Nếu đã gia hạn rồi, hãy nhập ngày mới.",
     "ivSoon": "Còn %n ngày đến buổi gặp",
-    "ivToday": "Hôm nay có buổi gặp"
+    "ivToday": "Hôm nay có buổi gặp",
+    "ccats": [
+      "Công việc",
+      "Người ở nơi làm việc",
+      "Cuộc sống (nhà ở, ăn uống)",
+      "Tiền, thuế",
+      "Visa, lưu trú",
+      "Sức khỏe, tinh thần",
+      "Khác"
+    ],
+    "catTitle": "Chuyện gì vậy? (Không chọn cũng được)",
+    "catWins": "Bạn cũng có thể hỏi về chuyện này ở đây. Bạn tự gọi điện. Ứng dụng không gửi nội dung trao đổi của bạn cho họ.",
+    "crisisTitle": "Sự an toàn của bạn là quan trọng nhất",
+    "crisisNote": "Nếu bây giờ đang nguy hiểm, hãy gọi 110 (cảnh sát). Một số nơi dưới đây có hỗ trợ ngoại ngữ. Đừng chịu đựng một mình.",
+    "crisisSelf": "Có nơi để bạn nói về những cảm xúc nặng nề. 24 giờ, miễn phí.",
+    "crisisClose": "Đóng",
+    "winYorisoi": "Lắng nghe cảm xúc nặng nề và khó khăn của bạn 24 giờ, miễn phí. Có thể chọn ngoại ngữ theo hướng dẫn qua điện thoại."
   },
   "unchecked": [
+    "catTitle",
+    "catWins",
+    "ccats",
     "condDone",
     "condLow",
     "condName",
@@ -166,6 +185,10 @@
     "condThanks",
     "condTitle",
     "consent",
+    "crisisClose",
+    "crisisNote",
+    "crisisSelf",
+    "crisisTitle",
     "helpNote",
     "helpTitle",
     "hrs",
@@ -206,6 +229,7 @@
     "winEmergency",
     "winFresc",
     "winImm",
-    "winLabor"
+    "winLabor",
+    "winYorisoi"
   ]
 }

@@ -5,6 +5,7 @@ import { getAuth } from "./auth";
 import { prompt, userText, clean, cleanLangs, cleanLevel, langName, sampleInstr, lessonPlain, lessonPrompt, cleanLessonTr, sampleLessonTr, LANGS, type AiKind, type LessonSrc } from "../src/lib/ai";
 import lessonsCfg from "../config/lessons.json";
 import { dangerKind } from "../src/lib/danger";
+import { cleanCat, crisisKind } from "../src/lib/crisis";
 import { FILL_MAX, STAFF_SIDE, cleanAnswers, condFlags, condPatch, makeCode, monthOf, moodPatch, nextStreak, prevMonth, type Streak } from "../src/lib/team";
 import examples from "../config/examples.json";
 
@@ -96,8 +97,9 @@ const handlers: Record<string, (d: Data) => Promise<unknown>> = {
     const r = lang === "ja" ? { ja: text, risk: "" } : await translate("x2ja", text, []);
     const risk = String(r.risk || "") || dangerKind(String(r.ja || "")) || "";
     const nick = d.anon ? "" : String(store.get(`teams/${m.team}/members/${m.uid}`)?.nick || "");
-    store.set(`teams/${m.team}/consults/${store.newId()}`, { text, lang, ja: r.ja || "", risk, anon: !!d.anon, nick, by: d.anon ? "" : m.uid, at: Date.now(), status: "new" });
-    return { ok: true };
+    const crisis = crisisKind(text, String(r.ja || "")) || "";
+    store.set(`teams/${m.team}/consults/${store.newId()}`, { text, lang, ja: r.ja || "", risk, cat: cleanCat(d.cat), crisis, anon: !!d.anon, nick, by: d.anon ? "" : m.uid, at: Date.now(), status: "new" });
+    return { ok: true, crisis };
   },
   async glbCheckin(d) {
     const m = me(); if (m.role !== "mm") throw err("permission-denied", "使えません");

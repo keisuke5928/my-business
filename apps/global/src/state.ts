@@ -13,7 +13,7 @@ export interface Member { id: string; role: Role; nick: string; joinedAt: number
 export interface Rule { id: string; ja: string; why: string; tr: TrMap; checked: Record<string, boolean>; at: number; }
 export interface Phrase { id: string; ja: string; tr: TrMap; from: "ja" | "mm"; src?: string; srcLang?: string; checked: Record<string, boolean>; at: number; }
 export interface Question { id: string; ruleId: string; text: string; lang: string; ja: string; by: string; at: number; answerJa?: string; answerTr?: TrMap; answeredAt?: number; }
-export interface Consult { id: string; text: string; lang: string; ja: string; risk: string; anon: boolean; nick: string; at: number; status: "new" | "done"; }
+export interface Consult { id: string; text: string; lang: string; ja: string; risk: string; anon: boolean; nick: string; at: number; status: "new" | "done"; cat?: string; crisis?: string; }
 export interface Mood { id: string; n1: number; n2: number; n3: number; alert: number; }
 export interface Trouble { id: string; ruleId: string; what: string; at: number; }
 export interface Flag { id: string; kind: "rule" | "phrase"; target: string; lang?: string; at: number; }

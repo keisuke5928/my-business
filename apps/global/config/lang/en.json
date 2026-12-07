@@ -153,9 +153,28 @@
     "visaApply": "You can usually apply for renewal from about 3 months before the end date. Talk early with the person in charge at the inn or your registered support organization.",
     "visaOver": "The date has passed. Talk to the person in charge at the inn or your registered support organization right away. If you already renewed, enter the new date.",
     "ivSoon": "%n days until your meeting",
-    "ivToday": "You have a meeting today"
+    "ivToday": "You have a meeting today",
+    "ccats": [
+      "Work",
+      "People at work",
+      "Daily life (housing, food)",
+      "Money, tax",
+      "Visa, residence",
+      "Body, mind",
+      "Other"
+    ],
+    "catTitle": "What is it about? (You do not have to choose)",
+    "catWins": "You can also ask about this here. You call them yourself. The app does not send your message to them.",
+    "crisisTitle": "Your safety comes first",
+    "crisisNote": "If you are in danger now, call 110 (police). Some places below can help in foreign languages. Please do not keep it to yourself.",
+    "crisisSelf": "There is a place where you can talk about painful feelings. 24 hours, free.",
+    "crisisClose": "Close",
+    "winYorisoi": "They listen to painful feelings and troubles, 24 hours, free. You can choose foreign languages in the phone guidance."
   },
   "unchecked": [
+    "catTitle",
+    "catWins",
+    "ccats",
     "condDone",
     "condLow",
     "condName",
@@ -166,6 +185,10 @@
     "condThanks",
     "condTitle",
     "consent",
+    "crisisClose",
+    "crisisNote",
+    "crisisSelf",
+    "crisisTitle",
     "helpNote",
     "helpTitle",
     "hrs",
@@ -206,6 +229,7 @@
     "winEmergency",
     "winFresc",
     "winImm",
-    "winLabor"
+    "winLabor",
+    "winYorisoi"
   ]
 }

@@ -153,9 +153,28 @@
     "visaApply": "Biasanya Anda bisa mengajukan perpanjangan sekitar 3 bulan sebelum tanggal berakhir. Segera bicarakan dengan penanggung jawab di penginapan atau lembaga pendukung terdaftar.",
     "visaOver": "Tanggalnya sudah lewat. Segera bicarakan dengan penanggung jawab di penginapan atau lembaga pendukung terdaftar. Jika sudah diperpanjang, masukkan tanggal baru.",
     "ivSoon": "%n hari lagi sampai pertemuan",
-    "ivToday": "Hari ini ada pertemuan"
+    "ivToday": "Hari ini ada pertemuan",
+    "ccats": [
+      "Pekerjaan",
+      "Orang di tempat kerja",
+      "Kehidupan (tempat tinggal, makanan)",
+      "Uang, pajak",
+      "Visa, izin tinggal",
+      "Tubuh, perasaan",
+      "Lainnya"
+    ],
+    "catTitle": "Tentang apa? (Tidak perlu memilih)",
+    "catWins": "Anda juga bisa bertanya tentang hal ini di sini. Anda menelepon sendiri. Aplikasi tidak mengirim isi konsultasi Anda ke mereka.",
+    "crisisTitle": "Keselamatan Anda yang paling penting",
+    "crisisNote": "Jika Anda dalam bahaya sekarang, telepon 110 (polisi). Beberapa tempat di bawah bisa membantu dalam bahasa asing. Jangan memendamnya sendiri.",
+    "crisisSelf": "Ada tempat untuk menceritakan perasaan yang berat. 24 jam, gratis.",
+    "crisisClose": "Tutup",
+    "winYorisoi": "Mendengarkan perasaan berat dan kesulitan Anda 24 jam, gratis. Anda bisa memilih bahasa asing di panduan telepon."
   },
   "unchecked": [
+    "catTitle",
+    "catWins",
+    "ccats",
     "condDone",
     "condLow",
     "condName",
@@ -166,6 +185,10 @@
     "condThanks",
     "condTitle",
     "consent",
+    "crisisClose",
+    "crisisNote",
+    "crisisSelf",
+    "crisisTitle",
     "helpNote",
     "helpTitle",
     "hrs",
@@ -206,6 +229,7 @@
     "winEmergency",
     "winFresc",
     "winImm",
-    "winLabor"
+    "winLabor",
+    "winYorisoi"
   ]
 }

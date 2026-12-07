@@ -9,7 +9,9 @@ import { bi, btnBi, curLang, t, textBi, tl, trOf } from "../i18n";
 import { staffLangBar } from "./start";
 import { mmInstrBanner, mmInstrs } from "./instr";
 import { mmCondCard, mmStageCard } from "./cond";
-import { taxCard, visaAlert } from "./life";
+import { taxCard, visaAlert, windowCards } from "./life";
+import { CATS, crisisKind, type CrisisKind } from "../lib/crisis";
+import consultCfg from "../../config/consult.json";
 import { mmReports } from "./report";
 
 const open = new Set<string>();
@@ -92,6 +94,15 @@ export function mmTalk(): HTMLElement {
 }
 
 // ---------- 今日（指示、今月の調子、時期と面談、今日の気分（任意）、相談） ----------
+// ---------- 相談の種類と、危ない言葉のときの窓口（P1-10） ----------
+let draft = "", ccat = "", crisis: CrisisKind | null = null;
+function crisisCard(k: CrisisKind, close: () => void): HTMLElement {
+  return h("section", { class: "card hot", id: "crisis", "data-kind": k }, h("h2", null, bi(t("crisisTitle"))),
+    h("p", { class: "warnbox" }, bi(t("crisisNote"))), k === "self" ? h("p", null, bi(t("crisisSelf"))) : null,
+    ...windowCards((consultCfg.crisis as Record<string, string[]>)[k] || ["emergency"]),
+    btnBi(t("crisisClose"), { class: "btn ghost", id: "crisisclose", onclick: close }));
+}
+
 export function mmToday(): HTMLElement {
   const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   const doneToday = S.streak?.last === day;
@@ -101,15 +112,26 @@ export function mmToday(): HTMLElement {
         try { await call("glbCheckin", { team: S.team, level: 3 - i }); toastBi(t("moodThanks")); } catch (e) { toast("送れませんでした"); }
       } }, h("span", { class: "face" }, ["😊", "😐", "😞"][i]), bi(m)))),
     h("p", { class: "sub" }, textBi(t("moodPrivacy"))));
-  const ta = h("textarea", { id: "ctext", rows: "5", lang: curLang(), placeholder: textBi(t("askPlaceholder")) });
-  const anon = h("input", { type: "checkbox", id: "anon" });
+  const ta = h("textarea", { id: "ctext", rows: "5", lang: curLang(), placeholder: textBi(t("askPlaceholder")) }) as HTMLTextAreaElement;
+  ta.value = draft;
+  const anon = h("input", { type: "checkbox", id: "anon" }) as HTMLInputElement;
+  // 危ない言葉（暴力、閉じ込め、パスポート、死にたい気持ち）は、送る前でも窓口を出す。AIは使わない
+  const box = h("div", { id: "crisisbox" });
+  const paint = () => box.replaceChildren(...(crisis ? [crisisCard(crisis, () => { crisis = null; paint(); })] : []));
+  paint();
+  ta.oninput = () => { draft = ta.value; const k = crisisKind(draft); if (k && k !== crisis) { crisis = k; paint(); } };
   const send = btnBi(t("send"), { class: "btn wide", id: "csend", onclick: async () => {
     const text = ta.value.trim(); if (!text) return; busy(send as HTMLButtonElement, true); toastBi(t("translating"));
-    try { await call("glbConsult", { team: S.team, text, lang: curLang(), anon: anon.checked }); ta.value = ""; toastBi(t("sent")); }
-    catch (e) { toast("送れませんでした"); }
+    const k = crisisKind(text);
+    try { const r = await call<unknown, { crisis?: string }>("glbConsult", { team: S.team, text, lang: curLang(), anon: anon.checked, cat: ccat }); draft = ""; ccat = ""; crisis = k || (r?.crisis as CrisisKind) || crisis; toastBi(t("sent")); rerender(); }
+    catch (e) { if (k) { crisis = k; paint(); } toast("送れませんでした"); }
     busy(send as HTMLButtonElement, false);
   } });
+  const cats = h("div", { class: "cats", id: "ccats" }, tl("ccats").map((x, i) => btnBi(x, { class: `btn ghost small${ccat === CATS[i] ? " on" : ""}`, "data-ccat": CATS[i], "aria-pressed": ccat === CATS[i] ? "true" : "false", onclick: () => { ccat = ccat === CATS[i] ? "" : CATS[i]; draft = ta.value; rerender(); } })));
+  const ids = ccat ? (consultCfg.cats as Record<string, string[]>)[ccat] || [] : [];
+  const catWins = ccat && (ids.length || S.support?.name) ? h("div", { id: "catwins" }, h("p", { class: "sub" }, textBi(t("catWins"))), ...windowCards(ids)) : null;
   return h("div", { class: "view" }, staffLangBar(), mmInstrs(), visaAlert(), mmReports(), mmCondCard(), mmStageCard(), taxCard(), mood,
-    h("section", { class: "card" }, h("h2", null, bi(t("consultTitle"))), bi(t("consultNote"), "sub"), ta, h("label", { class: "check" }, anon, bi(t("anon"))), send),
+    h("section", { class: "card", id: "consult" }, h("h2", null, bi(t("consultTitle"))), bi(t("consultNote"), "sub"),
+      h("p", { class: "small" }, bi(t("catTitle"))), cats, catWins, ta, box, h("label", { class: "check" }, anon, bi(t("anon"))), send),
     h("p", { class: "urgent" }, bi(t("urgent"))));
 }

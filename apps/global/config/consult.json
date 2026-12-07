@@ -1,0 +1,18 @@
+{
+  "_note": "P1-10 相談の種類ごと、危ない言葉の種類ごとに出す窓口（windows.json の id）。宿が登録した登録支援機関は、いつも一番上に出す。人材会社はのせない。",
+  "cats": {
+    "work": [],
+    "people": ["labor"],
+    "life": ["city"],
+    "money": ["city", "labor"],
+    "visa": ["fresc", "imm"],
+    "body": ["yorisoi", "emergency"],
+    "other": ["fresc"]
+  },
+  "crisis": {
+    "self": ["yorisoi", "emergency"],
+    "violence": ["emergency", "labor", "fresc"],
+    "confine": ["emergency", "fresc", "labor"],
+    "papers": ["imm", "fresc", "labor"]
+  }
+}

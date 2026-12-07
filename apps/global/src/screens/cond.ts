@@ -76,6 +76,8 @@ export function adminTodo(): HTMLElement {
   const d = today(), items: HTMLElement[] = [];
   const li = (text: string, onclick: (() => void) | null, cls = "") => h("li", { class: cls }, onclick ? h("button", { class: "link", onclick }, text) : text);
   const nc = S.consults.filter((c) => c.status === "new").length, nq = S.questions.filter((q) => !q.answerJa).length;
+  const ncr = S.consults.filter((c) => c.status === "new" && c.crisis).length;
+  if (ncr) items.push(li(`安全に関わる言葉がある相談が ${ncr}件 あります。今日中に、本人の安全を確かめてください（名前なしのときは、だれかは分かりません）。`, goTab("consults"), "hot"));
   if (nc) items.push(li(`新しい相談が ${nc}件 あります。`, goTab("consults"), "hot"));
   const cur = S.condStats.find((s) => s.month === monthOf(Date.now()));
   if (cur?.follow) items.push(li(`今月のコンディションで、支えが要りそうな人が ${cur.follow}人 います。だれかは分かりません。下の声かけ例を使ってください。`, () => document.getElementById("condadmin")?.scrollIntoView(), "hot"));

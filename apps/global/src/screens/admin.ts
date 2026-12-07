@@ -9,6 +9,8 @@ import { adminAccess, adminCond, adminStaff, adminTodo, logView } from "./cond";
 import { adminLifeSettings } from "./life";
 import { staffReports } from "./report";
 
+const CATJA: Record<string, string> = { work: "仕事", people: "職場の人", life: "生活", money: "お金、税金", visa: "ビザ、在留", body: "体、こころ", other: "そのほか" };
+const CRISIS: Record<string, string> = { self: "死にたい気持ち", violence: "暴力", confine: "閉じ込め", papers: "パスポートや在留カード" };
 const RISK: Record<string, string> = { allergy: "アレルギー", body: "けが・体調", money: "お金", guest: "お客様とのトラブル", harass: "ハラスメント", disaster: "災害", quit: "辞めたい気持ち" };
 let codes: Record<string, string> | null = null, loadingCodes = false;
 async function loadCodes(renew = false): Promise<void> {
@@ -53,9 +55,9 @@ export function adminConsults(): HTMLElement {
   if (consultsLogged !== S.uid) { consultsLogged = S.uid; logView("consults", ""); }
   return h("div", { class: "view" }, h("h1", null, "相談"), h("p", { class: "sub" }, "外国人スタッフの相談を、日本語に訳したものです。印は、AIが内容から付けた目安です。"),
     S.consults.length ? h("ul", { class: "cards" }, S.consults.map((c) => h("li", { class: `card consult ${c.status}` },
-      h("div", { class: "row wrap" }, h("span", { class: "sub" }, `${fmtDate(c.at)}　${c.anon ? "名前なし" : c.nick || "名前の入力なし"}`), c.risk ? h("span", { class: "tag danger" }, RISK[c.risk] || c.risk) : null, c.status === "done" ? h("span", { class: "tag ok" }, "対応済み") : null),
+      h("div", { class: "row wrap" }, h("span", { class: "sub" }, `${fmtDate(c.at)}　${c.anon ? "名前なし" : c.nick || "名前の入力なし"}`), c.crisis ? h("span", { class: "tag danger" }, `急ぎ：${CRISIS[c.crisis] || c.crisis}`) : null, c.cat ? h("span", { class: "tag" }, CATJA[c.cat] || c.cat) : null, c.risk ? h("span", { class: "tag danger" }, RISK[c.risk] || c.risk) : null, c.status === "done" ? h("span", { class: "tag ok" }, "対応済み") : null),
       h("p", { class: "jbig" }, c.ja || "（訳せませんでした）"), h("details", null, h("summary", null, `元の文（${langName(c.lang || "my")}）`), h("p", { lang: c.lang || "my" }, c.text || (c as unknown as { my?: string }).my || "")),
-      c.risk ? h("p", { class: "warnbox" }, "早めに、直接話を聞いてください。必要なら、職場の決まった窓口につないでください。") : null,
+      c.crisis ? h("p", { class: "warnbox" }, "本人の安全を、今日中に確かめてください。今危ないときは110です。本人の画面には、公的な窓口を出しています。相談の中身を外の人に伝えるときは、本人の同意を取ってください。") : c.risk ? h("p", { class: "warnbox" }, "早めに、直接話を聞いてください。必要なら、職場の決まった窓口につないでください。") : null,
       h("button", { class: "btn ghost", onclick: () => updateDoc(ref(`consults/${c.id}`), { status: c.status === "done" ? "new" : "done" }) }, c.status === "done" ? "対応済みを外す" : "対応済みにする"))))
       : h("p", { class: "empty" }, "まだ相談はありません。"),
     adminLifeSettings());

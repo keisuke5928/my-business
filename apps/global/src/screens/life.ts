@@ -58,17 +58,23 @@ function visaForm(): HTMLElement {
     h("a", { class: "link", href: rem.visaUrl, target: "_blank", rel: "noopener noreferrer" }, textBi(t("openPage"))));
 }
 
-function windowList(): HTMLElement {
+type Win = (typeof windows.items)[number];
+// 宿が登録した登録支援機関と、公的な窓口。ids を渡すと、その窓口だけ（P1-10 の相談の種類、危ない言葉）
+export function windowCards(ids?: string[], full = false): (HTMLElement | null)[] {
   const s = S.support, url = safeUrl(s?.url);
-  return h("section", { class: "card", id: "help" }, h("h2", null, bi(t("helpTitle"))), h("p", { class: "sub" }, textBi(t("helpNote"))),
-    s?.name ? h("div", { class: "card small win", id: "supportorg" }, h("span", { class: "sub" }, textBi(t("supportOrg"))), h("b", null, s.name),
+  const list = ids ? ids.map((id) => windows.items.find((w) => w.id === id)).filter((w): w is Win => !!w) : windows.items;
+  return [s?.name ? h("div", { class: "card small win supportorg", id: full ? "supportorg" : null }, h("span", { class: "sub" }, textBi(t("supportOrg"))), h("b", null, s.name),
       s.tel ? h("a", { class: "btn ghost", href: telHref(s.tel) }, `📞 ${s.tel}`) : null, url ? h("a", { class: "link", href: url, target: "_blank", rel: "noopener noreferrer" }, textBi(t("openPage"))) : null,
       s.note ? h("p", { class: "sub" }, s.note) : null) : null,
-    h("ul", { class: "cards" }, windows.items.map((w) => h("li", { class: "card small win", "data-win": w.id },
+    list.length ? h("ul", { class: "cards" }, list.map((w) => h("li", { class: "card small win", "data-win": w.id },
       h("b", null, w.name), curLang() !== "ja" ? h("span", { class: "sub", lang: "en" }, w.en) : null,
       h("p", null, bi(t(w.key as never))),
       w.tel ? h("a", { class: "btn ghost", href: telHref(w.tel) }, `📞 ${w.tel}`) : null,
-      w.url ? h("a", { class: "link", href: w.url, target: "_blank", rel: "noopener noreferrer" }, textBi(t("openPage"))) : null))),
+      w.url ? h("a", { class: "link", href: w.url, target: "_blank", rel: "noopener noreferrer" }, textBi(t("openPage"))) : null))) : null];
+}
+function windowList(): HTMLElement {
+  return h("section", { class: "card", id: "help" }, h("h2", null, bi(t("helpTitle"))), h("p", { class: "sub" }, textBi(t("helpNote"))),
+    ...windowCards(undefined, true),
     h("p", { class: "sub" }, `${textBi(t("winCheck"))}　${textBi(t("updated"))} ${windows.updated}`));
 }
 

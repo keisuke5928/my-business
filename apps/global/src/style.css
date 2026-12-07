@@ -197,6 +197,12 @@ ul.ngs li::before{content:"× ";color:var(--warn);font-weight:700}
 .moods.small .mood .face{font-size:1.3rem}
 .mood.on{border:2px solid var(--main);background:var(--main-soft)}
 .todo li{padding:4px 0}
+.cats{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.cats .btn{min-height:40px;padding:6px 10px;font-size:.9rem}
+.cats .btn.on{background:var(--main);color:var(--surface);border-color:var(--main)}
+.cats .btn.on *{color:inherit}
+#catwins{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+#crisis{margin-top:8px}
 .hrs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hrs .hr{min-height:64px;text-align:left}
 .card.hot{border-color:var(--warn)}

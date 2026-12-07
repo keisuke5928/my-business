@@ -4,6 +4,15 @@ import lessons from "../config/lessons.json";
 import { dangerKind } from "../src/lib/danger";
 import { nextStreak, moodPatch, makeCode, ROLES, cleanAnswers, condFlags, condPatch, monthOf, prevMonth, needsFollow } from "../src/lib/team";
 import reminders from "../config/reminders.json";
+import consultCfg from "../config/consult.json";
+import { CATS, cleanCat, crisisKind } from "../src/lib/crisis";
+import L_ja from "../config/lang/ja.json";
+import L_en from "../config/lang/en.json";
+import L_vi from "../config/lang/vi.json";
+import L_id from "../config/lang/id.json";
+import L_my from "../config/lang/my.json";
+import L_ne from "../config/lang/ne.json";
+const langFiles: Record<string, { strings: unknown }> = { ja: L_ja, en: L_en, vi: L_vi, id: L_id, my: L_my, ne: L_ne };
 import { STEPS, addDays, dayNo, daysUntil, inYearly, dueInterviews, isDate, nextInterview, stepIndex, taxNoticeOn, taxStartYear, type Interview } from "../src/lib/program";
 import payslip from "../config/payslip.json";
 import windows from "../config/windows.json";
@@ -132,6 +141,26 @@ describe("月1回のコンディションと、入社90日・1年目（P0-3）",
   });
   it("確認のあとに足した文言は、言葉ごとに「未確認の鍵」に入っている", () => {
     for (const f of Object.values(FILES) as unknown as { unchecked?: string[]; strings: object }[]) { expect(f.unchecked).toContain("condQs"); for (const k of f.unchecked!) expect(Object.keys(f.strings)).toContain(k); }
+  });
+});
+describe("相談の種類と危ない言葉（P1-10）", () => {
+  it("6つの言葉と日本語で見つける。ふつうの相談では出ない", () => {
+    expect(crisisKind("パスポートを会社に取られて返してくれません")).toBe("papers");
+    expect(crisisKind("The company took my passport")).toBe("papers");
+    expect(crisisKind("Công ty giữ hộ chiếu của tôi")).toBe("papers");
+    expect(crisisKind("Saya dipukul oleh senior")).toBe("violence");
+    expect(crisisKind("寮に閉じ込められて外に出られない")).toBe("confine");
+    expect(crisisKind("tôi muốn chết")).toBe("self");
+    expect(crisisKind("သေချင်တယ်")).toBe("self");
+    expect(crisisKind("मर्न मन लाग्छ")).toBe("self");
+    expect(crisisKind("", "先輩に殴られました")).toBe("violence");
+    expect(crisisKind("タオルのたたみ方がわかりません")).toBeNull(); expect(crisisKind("ခေါင်းကိုက်တယ်")).toBeNull(); expect(crisisKind("パスポートの更新はいつですか")).toBeNull();
+  });
+  it("種類は決まったものだけ。窓口は windows.json にあるもの。人材会社はない", () => {
+    expect(cleanCat("visa")).toBe("visa"); expect(cleanCat("job")).toBe(""); expect(Object.keys(consultCfg.cats).sort()).toEqual([...CATS].sort());
+    const ids = windows.items.map((w) => w.id);
+    for (const v of [...Object.values(consultCfg.cats), ...Object.values(consultCfg.crisis)]) for (const id of v) expect(ids).toContain(id);
+    for (const c of ["ja", "en", "vi", "id", "my", "ne"]) expect((langFiles[c].strings as Record<string, unknown>).ccats).toHaveLength(CATS.length);
   });
 });
 describe("リマインダー（P1-9）", () => {

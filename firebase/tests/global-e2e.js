@@ -70,7 +70,15 @@ async function callFn(name, token, data) {
     ok("評価や処分に使わないと、本人の画面に出る", /評価や\s*処分には\s*使いません/.test(await mm.textContent("#cond"))); await shot(mm, "g8-mm-cond");
     await mm.click("#rubybtn"); ok("ふりがなを消せる", await mm.evaluate(() => document.documentElement.classList.contains("noruby")));
     await mm.click("#rubybtn");
-    await mm.fill("#ctext", "ခေါင်းကိုက်တယ်"); await mm.check("#anon"); await mm.click("#csend"); await mm.waitForTimeout(2000);
+    // 相談の種類と、危ない言葉の窓口（P1-10）
+    await mm.click('#ccats [data-ccat="visa"]'); await mm.waitForSelector("#catwins");
+    ok("相談の種類を選ぶと、その窓口が出る（ビザは在留の窓口）", !!(await mm.$('#catwins [data-win="imm"]')) && !(await mm.$("#crisis")));
+    await mm.fill("#ctext", "ခေါင်းကိုက်တယ်"); ok("ふつうの相談では、急ぎの窓口は出ない", !(await mm.$("#crisis")));
+    await mm.fill("#ctext", "会社にパスポートを取られて、返してくれません"); await mm.waitForSelector("#crisis", { timeout: 5000 });
+    ok("パスポートを取られたと書くと、送る前に窓口が出る", (await mm.getAttribute("#crisis", "data-kind")) === "papers" && !!(await mm.$('#crisis [data-win="imm"]'))); await shot(mm, "g14-mm-crisis");
+    await mm.click("#crisisclose"); await mm.fill("#ctext", "ခေါင်းကိုက်တယ်"); await mm.check("#anon"); await mm.click("#csend"); await mm.waitForTimeout(2000);
+    ok("送ったあと、選んだ種類は外れる", !(await mm.$("#catwins")));
+    await mm.fill("#ctext", "先輩に殴られました"); await mm.click("#csend"); await mm.waitForSelector("#crisis", { timeout: 10000 }); await mm.click("#crisisclose");
 
     // 言葉を切りかえる → 足りない訳をサーバーが足す
     await mm.click('#nav [data-tab="rules"]'); await mm.click('[data-lang="vi"]');
@@ -177,6 +185,7 @@ async function callFn(name, token, data) {
     await shot(ad, "g3-admin");
     await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector(".consult", { timeout: 10000 });
     ok("相談が届く（名前なし、訳つき）", /名前なし/.test(await ad.textContent("main")) && /テスト訳/.test(await ad.textContent("main")));
+    ok("危ない言葉の相談には「急ぎ」の印と、本人の安全を確かめる案内", /急ぎ：暴力/.test(await ad.textContent("main")) && /本人の安全/.test(await ad.textContent("main")) && /ビザ、在留/.test(await ad.textContent("main")));
     await ad.click('#nav [data-tab="check"]'); await ad.waitForSelector("[data-check]", { timeout: 10000 }); ok("確認する訳は言葉ごとに並ぶ", (await ad.$$('[data-check$=":vi"]')).length > 0 && (await ad.$$('[data-check$=":my"]')).length > 0); const n0 = (await ad.$$("[data-check]")).length; await ad.click("[data-check]"); await ad.waitForTimeout(800);
     ok("訳を確認済みにする", (await ad.$$("[data-check]")).length === n0 - 1, n0);
 
