@@ -33,7 +33,7 @@ async function readClaims(force = false): Promise<void> {
   const c = (await u.getIdTokenResult(force)).claims as Record<string, unknown>;
   S.operator = c.role === "operator";
   const team = typeof c.gteam === "string" ? c.gteam : "", role = (["mm", "ja", "leader", "admin"].includes(String(c.grole)) ? c.grole : null) as Role | null;
-  if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.reports = []; S.visas = []; S.places = []; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
+  if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.reports = []; S.visas = []; S.places = []; S.career = null; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
   if (!team) S.loaded = true;
   render();
 }

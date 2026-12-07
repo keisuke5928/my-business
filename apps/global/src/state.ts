@@ -40,6 +40,8 @@ export interface Visa { id: string; exp: string; at: number; }
 // チームの設定（P0-4）。support：宿が登録した登録支援機関。payslip：担当者が給与明細ガイドのどの版を確かめたか
 export interface Support { name?: string; tel?: string; url?: string; note?: string; by?: string; at?: number; }
 export interface PayOk { ver?: number; by?: string; at?: number; }
+// キャリア（P1-8）：担当者が書く説明（日本語）と、AIの訳（言葉ごと。未確認）
+export interface Career { text?: string; url?: string; tr?: Record<string, { text: string; back: string }>; by?: string; at?: number; }
 // 報連相（P1-5）：外国人スタッフが、決まった6つのボタンで日本の側に伝える。kind は 0〜5（lang の hrs の順）
 export interface Report { id: string; kind: number; by: string; at: number; seenAt?: number; seenBy?: string; }
 export interface AccessLog { id: string; what: string; target: string; by: string; at: number; n?: number; }
@@ -51,7 +53,7 @@ export const S = {
   aiLogs: [] as AiLog[], streak: null as Streak | null, instrs: [] as Instruction[], instrReads: [] as InstrRead[],
   lessonRes: [] as LessonResult[], ojt: [] as Ojt[], lessonTr: {} as Record<string, LessonText>,
   conds: [] as Condition[], condStats: [] as CondStat[], priv: null as Priv | null, interviews: [] as Interview[], accessLogs: [] as AccessLog[],
-  support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[], places: [] as Place[],
+  support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[], places: [] as Place[], career: null as Career | null,
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -122,7 +124,7 @@ export function watchTeam(): void {
   qOn<Report>([S.role === "mm" ? query(col("reports"), where("by", "==", S.uid)) : query(col("reports"), where("at", ">=", Date.now() - 2 * 86400000))], (v) => { S.reports = v; });
   on("places", (v: Place[]) => { S.places = v; });
   // 設定（チームの人が読む。書くのは担当者）
-  subs.push(onSnapshot(col("settings"), (s) => { const m: Record<string, unknown> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data(); }); S.support = (m.support as Support) || null; S.payOk = (m.payslip as PayOk) || null; rer(); }, () => {}));
+  subs.push(onSnapshot(col("settings"), (s) => { const m: Record<string, unknown> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data(); }); S.support = (m.support as Support) || null; S.payOk = (m.payslip as PayOk) || null; S.career = (m.career as Career) || null; rer(); }, () => {}));
   if (isStaffSide(S.role)) { on("troubles", (v: Trouble[]) => { S.troubles = v; }); on("flags", (v: Flag[]) => { S.flags = v; }); }
 }
 export const readOf = (instrId: string, uid = S.uid): InstrRead | undefined => S.instrReads.find((r) => r.instr === instrId && r.uid === uid);

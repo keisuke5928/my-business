@@ -28,6 +28,9 @@ export function dueInterviews(start: string, today: string, ivs: Interview[]): D
 export const nextInterview = (ivs: Interview[], today: string): Interview | undefined =>
   ivs.filter((v) => !v.done && v.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
 
+// ---------- キャリア（P1-8）：転職や求人、人材紹介の話はのせない（5章2） ----------
+export const NO_JOB = /転職|求人|人材紹介/;
+
 // ---------- リマインダー（P1-9） ----------
 // その日まで、あと何日か（その日は0。過ぎたらマイナス）
 export const daysUntil = (date: string, today: string): number => dayNo(today, date);

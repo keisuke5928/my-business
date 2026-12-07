@@ -188,12 +188,26 @@
       "病院{びょういん}で",
       "役所{やくしょ}で",
       "店{みせ}・駅{えき}・道{みち}で"
-    ]
+    ],
+    "careerTitle": "これからの 道{みち}（キャリア）",
+    "careerSkill": "一人{ひとり}で できる ように なった 仕事{しごと}： %n / %y",
+    "careerSeeSkill": "スキルマップを 見{み}る",
+    "careerSys": "宿{やど}からの 説明{せつめい}（仕事{しごと}、在留資格{ざいりゅうしかく}、試験{しけん}）",
+    "careerWait": "担当者{たんとうしゃ}が まだ 書{か}いて いません。聞{き}きたい ときは、担当者{たんとうしゃ}に 聞{き}いて ください。",
+    "careerNote": "制度{せいど}は 変{か}わる ことが あります。くわしくは 公的{こうてき}な 窓口{まどぐち}か 登録支援機関{とうろくしえんきかん}に 聞{き}いて ください。",
+    "careerJa": "日本語{にほんご}の 文{ぶん}"
   },
   "unchecked": [
     "cardGroups",
     "cardsNote",
     "cardsTitle",
+    "careerJa",
+    "careerNote",
+    "careerSeeSkill",
+    "careerSkill",
+    "careerSys",
+    "careerTitle",
+    "careerWait",
     "catTitle",
     "catWins",
     "ccats",

@@ -208,6 +208,8 @@ ul.ngs li::before{content:"× ";color:var(--warn);font-weight:700}
 .pgroup summary > *{display:inline-block;vertical-align:top;margin-left:4px}
 .pcard{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
 #guideset input,#guideset select{margin-top:6px}
+.pre{white-space:pre-wrap}
+#careerset textarea,#careerset input{margin-top:6px}
 .hrs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hrs .hr{min-height:64px;text-align:left}
 .card.hot{border-color:var(--warn)}

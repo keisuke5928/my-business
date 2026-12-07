@@ -3,7 +3,10 @@
 //   住民税：始まる時期の見込みだけ（入社日から）。金額は出さない。
 //   くわしい相談：宿が登録した登録支援機関と、公的な窓口。相談の中身は外に送らない。
 import { addDoc, deleteDoc, setDoc } from "firebase/firestore";
-import { PLACE_KINDS, S, col, ref, rerender, type Place } from "../state";
+import { PLACE_KINDS, S, col, ref, rerender, teamLangs, type Place } from "../state";
+import { ja2x } from "../ai";
+import lessons from "../../config/lessons.json";
+import { NO_JOB } from "../lib/program";
 import { h, toast } from "../ui";
 import { busy, notChecked, showSheet, toastBi } from "../common";
 import { bi, curLang, t, textBi, tl, rb, type Bi } from "../i18n";
@@ -100,6 +103,24 @@ function pointCards(): HTMLElement {
     !ok ? notChecked() : null, h("p", { class: "sub" }, `${textBi(t("updated"))} ${cards.updated}`));
 }
 
+// ---------- キャリアロードマップ（P1-8）。転職や求人はのせない ----------
+function career(): HTMLElement {
+  const lang = curLang(), c = S.career, url = safeUrl(c?.url);
+  const done = new Set(S.ojt.filter((o) => o.uid === S.uid && o.level === 3).map((o) => o.lesson)).size, total = lessons.lessons.length;
+  const sk = t("careerSkill"), fill2 = (s: string) => s.replace("%n", String(done)).replace("%y", String(total));
+  const tr = lang !== "ja" ? c?.tr?.[lang]?.text : "";
+  return h("section", { class: "card", id: "career" }, h("h2", null, bi(t("careerTitle"))),
+    h("p", { id: "careerskill" }, bi({ l: fill2(sk.l), ja: fill2(sk.ja) })),
+    h("button", { class: "btn ghost", onclick: () => { S.tab = "learn"; rerender(); } }, textBi(t("careerSeeSkill"))),
+    h("h3", null, bi(t("careerSys"))),
+    c?.text ? [tr ? h("p", { class: "pre", lang }, tr) : null, tr ? notChecked() : null,
+      tr ? h("details", null, h("summary", null, textBi(t("careerJa"))), h("p", { class: "pre", lang: "ja" }, c.text)) : h("p", { class: "pre", lang: "ja", id: "careertext" }, c.text),
+      url ? h("a", { class: "link", href: url, target: "_blank", rel: "noopener noreferrer" }, textBi(t("openPage"))) : null,
+      h("p", { class: "sub" }, `${textBi(t("updated"))} ${ymd(c.at || 0)}`)]
+      : h("p", { class: "empty", id: "careerwait" }, bi(t("careerWait"))),
+    h("p", { class: "sub" }, textBi(t("careerNote"))));
+}
+
 function windowList(): HTMLElement {
   return h("section", { class: "card", id: "help" }, h("h2", null, bi(t("helpTitle"))), h("p", { class: "sub" }, textBi(t("helpNote"))),
     ...windowCards(undefined, true),
@@ -116,7 +137,7 @@ export function mmLife(): HTMLElement {
         !trOk ? notChecked() : null,
         h("p", { class: "sub" }, `${textBi(t("updated"))} ${pay.updated}`)]
         : h("p", { class: "empty", id: "paywait" }, bi(t("payWait")))),
-    guide(), pointCards(), visaForm(), windowList());
+    guide(), pointCards(), career(), visaForm(), windowList());
 }
 
 // ---------- 担当者：生活のタブの設定（相談のタブの下に出す） ----------
@@ -150,7 +171,24 @@ export function adminLifeSettings(): HTMLElement {
     busy(padd as HTMLButtonElement, false);
   } }, "のせる");
   const places = [...S.places].sort((a: Place, b: Place) => PLACE_KINDS.indexOf(a.kind as never) - PLACE_KINDS.indexOf(b.kind as never));
+  // キャリアの説明（P1-8）
+  const ct = h("textarea", { id: "cartext", rows: "8", maxlength: "1500", placeholder: "例：\n1. 宿の中で：3か月ごろ、一人で客室の仕事ができる → 1年ごろ、新しい人に教える役\n2. 在留資格：今の資格と、次に目指せること（公的なページで確かめて書く）\n3. 試験：いつ、どこで受けられるか\n4. 相談先：担当者、登録支援機関" }) as HTMLTextAreaElement;
+  ct.value = S.career?.text || "";
+  const cu = h("input", { id: "carurl", maxlength: "300", value: S.career?.url || "", placeholder: "公的なページ https://…（なくてもよい）" }) as HTMLInputElement;
+  const csave = h("button", { class: "btn", id: "carsave", onclick: async () => {
+    const text = ct.value.trim(), u = cu.value.trim();
+    if (NO_JOB.test(text)) { toast("転職や求人、人材紹介の話は書けません"); return; }
+    if (u && !safeUrl(u)) { toast("https:// で始まるページを入れてください"); return; }
+    busy(csave as HTMLButtonElement, true);
+    let tr: Record<string, { text: string; back: string }> = {};
+    if (text) try { tr = (await ja2x(text, teamLangs())).tr; } catch (e) { toast("訳せませんでした。日本語だけ保存します"); }
+    try { await setDoc(ref("settings/career"), { text, url: u, tr, by: S.uid, at: Date.now() }); toast("保存しました"); } catch (e) { toast("保存できませんでした"); }
+    busy(csave as HTMLButtonElement, false);
+  } }, "保存して訳す");
   return h("div", { id: "lifeset" },
+    h("section", { class: "card", id: "careerset" }, h("h2", null, "キャリアの説明（外国人スタッフの「生活」）"),
+      h("ol", { class: "plain small" }, h("li", null, "宿の中で次に目指せること（仕事、役割）と、在留資格や試験の説明を、やさしい日本語で書いてください。"), h("li", null, "転職や、ほかの会社、求人の紹介は書かないでください（保存できません）。"), h("li", null, "制度は変わります。公的なページで確かめてから書いてください。保存した日が「最終更新」として出ます。"), h("li", null, "保存すると、チームの外国人スタッフの言葉にAIが訳します。訳は「未確認」と出ます。")),
+      S.career?.at ? h("p", { class: "sub", id: "carat" }, `最終更新 ${ymd(S.career.at)}`) : null, ct, cu, csave),
     h("section", { class: "card", id: "guideset" }, h("h2", null, "地域生活ガイド（外国人スタッフの「生活」）"),
       h("ol", { class: "plain small" }, h("li", null, "病院、役所、店、駅、銀行や郵便局など、公共の場所や、だれでも使える店をのせてください。"), h("li", null, "電話番号と時間は、のせる前に確かめてください。最後にのせた日が「最終更新」として出ます。"), h("li", null, "病院の文は、指さしカード（決まった文）を使います。どの病院がよいかや、病気のことは書かないでください。")),
       places.length ? h("ul", { class: "cards" }, places.map((p) => h("li", { class: "card small row wrap", "data-plrow": p.id }, h("span", null, h("b", null, p.name), `（${KJ[PLACE_KINDS.indexOf(p.kind as never)] || p.kind}）`),

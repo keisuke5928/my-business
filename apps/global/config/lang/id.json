@@ -188,12 +188,26 @@
       "Di rumah sakit",
       "Di kantor kota",
       "Toko, stasiun, jalan"
-    ]
+    ],
+    "careerTitle": "Jalan ke depan (karier)",
+    "careerSkill": "Pekerjaan yang sudah bisa Anda lakukan sendiri: %n / %y",
+    "careerSeeSkill": "Lihat peta keterampilan",
+    "careerSys": "Penjelasan dari penginapan (pekerjaan, status izin tinggal, ujian)",
+    "careerWait": "Penanggung jawab belum menulisnya. Jika ingin tahu, tanyakan kepada mereka.",
+    "careerNote": "Aturan bisa berubah. Untuk detailnya, tanyakan ke kantor pemerintah atau lembaga pendukung terdaftar.",
+    "careerJa": "Teks bahasa Jepang"
   },
   "unchecked": [
     "cardGroups",
     "cardsNote",
     "cardsTitle",
+    "careerJa",
+    "careerNote",
+    "careerSeeSkill",
+    "careerSkill",
+    "careerSys",
+    "careerTitle",
+    "careerWait",
     "catTitle",
     "catWins",
     "ccats",

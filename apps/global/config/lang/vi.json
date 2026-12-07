@@ -188,12 +188,26 @@
       "Ở bệnh viện",
       "Ở văn phòng thành phố",
       "Cửa hàng, nhà ga, đường phố"
-    ]
+    ],
+    "careerTitle": "Con đường phía trước (sự nghiệp)",
+    "careerSkill": "Công việc bạn đã tự làm được: %n / %y",
+    "careerSeeSkill": "Xem bản đồ kỹ năng",
+    "careerSys": "Giải thích từ khách sạn (công việc, tư cách lưu trú, kỳ thi)",
+    "careerWait": "Người phụ trách chưa viết phần này. Nếu muốn biết, hãy hỏi người phụ trách.",
+    "careerNote": "Quy định có thể thay đổi. Để biết chi tiết, hãy hỏi cơ quan công hoặc tổ chức hỗ trợ đã đăng ký.",
+    "careerJa": "Bản tiếng Nhật"
   },
   "unchecked": [
     "cardGroups",
     "cardsNote",
     "cardsTitle",
+    "careerJa",
+    "careerNote",
+    "careerSeeSkill",
+    "careerSkill",
+    "careerSys",
+    "careerTitle",
+    "careerWait",
     "catTitle",
     "catWins",
     "ccats",

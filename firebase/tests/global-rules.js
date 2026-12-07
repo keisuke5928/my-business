@@ -127,6 +127,9 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("月ごとの人数は担当者だけが読める", A(await get(`${t}/conditionStats/2026-12`, "admin")) && D(await get(`${t}/conditionStats/2026-12`, "lead")) && D(await get(`${t}/conditionStats/2026-12`, "ja")) && D(await get(`${t}/conditionStats/2026-12`, "mm")) && D(await put(`${t}/conditionStats/2026-12`, "admin", { answered: 9 })));
   ok("名前つきで見せる同意は、本人が付けたり外したりできる", A(await put(`${t}/private/mm1`, "mm", { condName: true, at: now })) && A(await put(`${t}/private/mm1`, "mm", { condName: false, at: now })) && A(await get(`${t}/private/mm1`, "mm")));
   ok("同意は本人の分だけ。担当者がかわりに付けることはできない。ほかの人は読めない", D(await put(`${t}/private/mm2`, "mm", { condName: true, at: now })) && D(await put(`${t}/private/mm1`, "admin", { condName: true, at: now })) && D(await get(`${t}/private/mm1`, "admin")) && D(await get(`${t}/private/mm1`, "lead")));
+  // キャリア（P1-8）
+  ok("キャリアの説明は担当者が書く。チームの人が読める", A(await put(`${t}/settings/career`, "admin", { text: "1. 宿の中で：教える役", url: "", tr: {}, by: "ad1", at: now })) && A(await get(`${t}/settings/career`, "mm")) && D(await put(`${t}/settings/career`, "lead", { text: "x", url: "", tr: {}, by: "ld1", at: now })));
+  ok("キャリアの説明に、転職や求人の話は保存できない", D(await put(`${t}/settings/career`, "admin", { text: "1. 次は\n転職もできます", url: "", tr: {}, by: "ad1", at: now })) && D(await put(`${t}/settings/career`, "admin", { text: "求人の紹介", url: "", tr: {}, by: "ad1", at: now })));
   // 地域生活ガイド（P1-7）
   const pl = { kind: "hospital", name: "見本クリニック", tel: "0000-00-0000", hours: "9:00〜17:00", note: "", url: "https://example.com/map", by: "ad1", at: now };
   ok("地域ガイドは担当者がのせる。チームの人は読める", A(await put(`${t}/places/p1`, "admin", pl)) && A(await get(`${t}/places/p1`, "mm")) && A(await get(`${t}/places/p1`, "lead")));

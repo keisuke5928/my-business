@@ -188,12 +188,26 @@
       "अस्पतालमा",
       "नगर कार्यालयमा",
       "पसल, स्टेसन, बाटो"
-    ]
+    ],
+    "careerTitle": "अगाडिको बाटो (करियर)",
+    "careerSkill": "आफैँ गर्न सक्ने भएका काम: %n / %y",
+    "careerSeeSkill": "सीप नक्सा हेर्नुहोस्",
+    "careerSys": "होटलको व्याख्या (काम, बसोबास स्थिति, परीक्षा)",
+    "careerWait": "जिम्मेवार व्यक्तिले अझै लेख्नुभएको छैन। जान्न चाहनुहुन्छ भने उहाँलाई सोध्नुहोस्।",
+    "careerNote": "नियम बदलिन सक्छन्। विस्तृत जानकारीका लागि सरकारी कार्यालय वा दर्ता भएको सहयोग संस्थालाई सोध्नुहोस्।",
+    "careerJa": "जापानी पाठ"
   },
   "unchecked": [
     "cardGroups",
     "cardsNote",
     "cardsTitle",
+    "careerJa",
+    "careerNote",
+    "careerSeeSkill",
+    "careerSkill",
+    "careerSys",
+    "careerTitle",
+    "careerWait",
     "catTitle",
     "catWins",
     "ccats",

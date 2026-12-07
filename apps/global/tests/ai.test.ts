@@ -7,6 +7,7 @@ import reminders from "../config/reminders.json";
 import consultCfg from "../config/consult.json";
 import cards from "../config/cards.json";
 import { PLACE_KINDS } from "../src/state";
+import { NO_JOB } from "../src/lib/program";
 import { CATS, cleanCat, crisisKind } from "../src/lib/crisis";
 import L_ja from "../config/lang/ja.json";
 import L_en from "../config/lang/en.json";
@@ -144,6 +145,9 @@ describe("月1回のコンディションと、入社90日・1年目（P0-3）",
   it("確認のあとに足した文言は、言葉ごとに「未確認の鍵」に入っている", () => {
     for (const f of Object.values(FILES) as unknown as { unchecked?: string[]; strings: object }[]) { expect(f.unchecked).toContain("condQs"); for (const k of f.unchecked!) expect(Object.keys(f.strings)).toContain(k); }
   });
+});
+describe("キャリア（P1-8）", () => {
+  it("転職や求人の話は止める", () => { expect(NO_JOB.test("次は転職も")).toBe(true); expect(NO_JOB.test("求人を紹介")).toBe(true); expect(NO_JOB.test("1年ごろ、新しい人に教える役")).toBe(false); });
 });
 describe("指さしカードと地域ガイド（P1-7）", () => {
   it("カードは全部の言葉の訳がある。AIを使わない固定の文。病気の見立てや薬の名前はない", () => {

@@ -181,6 +181,13 @@ async function callFn(name, token, data) {
     ok("担当者がのせると、外国人スタッフの「生活」に出る（電話と地図）", /見本クリニック/.test(await mm.textContent("#guide")) && !!(await mm.$('#guide a[href^="tel:"]')));
     await mm.click('[data-cgroup="hospital"] summary'); await mm.click('[data-pcard="h3"]'); await mm.waitForSelector("#showsheet");
     ok("指さしカードを押すと、日本語が大きく出る", /ここが痛いです/.test(await mm.textContent("#showsheet .big"))); await shot(mm, "g15-mm-card"); await mm.click("#showsheet .btn:not(.ghost)");
+    // キャリア（P1-8）
+    ok("キャリア：説明がないときは「担当者に聞いて」", !!(await mm.$("#careerwait")) && /\d+\s*\/\s*10/.test(await mm.textContent("#careerskill")));
+    await ad.fill("#cartext", "転職もできます"); await ad.click("#carsave"); await ad.waitForTimeout(800);
+    ok("転職の話は保存できない", !!(await mm.$("#careerwait")));
+    await ad.fill("#cartext", "1. 宿の中で：1年ごろ、新しい人に教える役をお願いします。"); await ad.click("#carsave");
+    await mm.waitForSelector("#career .pre", { timeout: 15000 });
+    ok("担当者が書くと、訳と最終更新が出る（訳は未確認）", !!(await mm.$('#career .pre[lang="my"]')) && !!(await mm.$("#career .tag.warn")) && /\d{4}-\d{2}-\d{2}/.test(await mm.textContent("#career"))); await shot(mm, "g16-mm-career");
     // 在留期限のリマインダー（P1-9）
     await mm.fill("#visaexp", jst(-50)); await mm.click("#visasave"); await mm.waitForSelector("#visaalert", { timeout: 10000 });
     ok("在留期限が近いと、本人に知らせが出る（あと50日）", /50/.test(await mm.textContent("#visaalert")));

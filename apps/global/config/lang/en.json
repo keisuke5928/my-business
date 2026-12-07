@@ -188,12 +188,26 @@
       "At the hospital",
       "At the city office",
       "Shops, stations, streets"
-    ]
+    ],
+    "careerTitle": "Your path ahead (career)",
+    "careerSkill": "Jobs you can now do on your own: %n / %y",
+    "careerSeeSkill": "See your skill map",
+    "careerSys": "Explanation from the inn (work, residence status, tests)",
+    "careerWait": "The person in charge has not written this yet. If you want to know, ask them.",
+    "careerNote": "Rules can change. For details, ask a public office or your registered support organization.",
+    "careerJa": "Japanese text"
   },
   "unchecked": [
     "cardGroups",
     "cardsNote",
     "cardsTitle",
+    "careerJa",
+    "careerNote",
+    "careerSeeSkill",
+    "careerSkill",
+    "careerSys",
+    "careerTitle",
+    "careerWait",
     "catTitle",
     "catWins",
     "ccats",

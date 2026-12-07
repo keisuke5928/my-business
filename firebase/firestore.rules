@@ -253,7 +253,13 @@ service cloud.firestore {
             && request.resource.data.tel is string && request.resource.data.tel.size() <= 20
             && request.resource.data.url is string && request.resource.data.url.size() <= 200 && (request.resource.data.url == '' || request.resource.data.url.matches('^https://.*'))
             && request.resource.data.note is string && request.resource.data.note.size() <= 100)
-          || (id == 'payslip' && onlyKeys(['ver', 'by', 'at']) && request.resource.data.ver is int));
+          || (id == 'payslip' && onlyKeys(['ver', 'by', 'at']) && request.resource.data.ver is int)
+          // キャリアの説明（P1-8）。転職や求人、人材紹介の話は保存できない
+          || (id == 'career' && onlyKeys(['text', 'url', 'tr', 'by', 'at'])
+            && request.resource.data.text is string && request.resource.data.text.size() <= 1500
+            && !request.resource.data.text.matches('[\\s\\S]*(転職|求人|人材紹介)[\\s\\S]*')
+            && request.resource.data.url is string && request.resource.data.url.size() <= 300 && (request.resource.data.url == '' || request.resource.data.url.matches('^https://.*'))
+            && request.resource.data.tr is map && request.resource.data.tr.size() <= 6 && request.resource.data.at is int));
       }
       // 報連相（P1-5）：外国人スタッフが決まったボタンで送る（自由な文はない）。読むのは本人と日本の側。日本の側は「見た」だけ付けられる
       match /reports/{id} {
