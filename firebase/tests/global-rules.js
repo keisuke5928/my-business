@@ -138,6 +138,12 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("入社日は、本人や現場リーダーは入れられない。担当者もほかの項目は変えられない", D(await patch(`${t}/members/mm1`, "mm", { startDate: "2026-01-01" })) && D(await patch(`${t}/members/mm1`, "lead", { startDate: "2026-01-01" })) && D(await patch(`${t}/members/mm1`, "admin", { role: "admin" })));
   ok("見た記録：担当者が残せる。読めるのは担当者だけ", A(await put(`${t}/accessLogs/a1`, "admin", { what: "consults", target: "", by: "ad1", at: now })) && A(await get(`${t}/accessLogs/a1`, "admin")) && D(await get(`${t}/accessLogs/a1`, "lead")));
   ok("見た記録は、直せない、消せない。ほかの人の名前で残せない", D(await patch(`${t}/accessLogs/a1`, "admin", { at: 1 })) && D(await del(`${t}/accessLogs/a1`, "admin")) && D(await put(`${t}/accessLogs/a2`, "admin", { what: "consults", target: "", by: "x", at: now })) && D(await put(`${t}/accessLogs/a3`, "lead", { what: "consults", target: "", by: "ld1", at: now })));
+  // 設定（P0-4）
+  const sup = { name: "見本支援機関", tel: "000-0000", url: "https://example.org", note: "", by: "ad1", at: now };
+  ok("担当者は登録支援機関と、給与明細ガイドの確認を保存できる", A(await put(`${t}/settings/support`, "admin", sup)) && A(await put(`${t}/settings/payslip`, "admin", { ver: 1, by: "ad1", at: now })));
+  ok("設定はチームの人が読める。ほかのチームは読めない", A(await get(`${t}/settings/support`, "mm")) && A(await list(t, "settings", "mm")) && D(await get(`${t}/settings/support`, "other")));
+  ok("設定は担当者だけが書ける", D(await put(`${t}/settings/support`, "lead", { ...sup, by: "ld1" })) && D(await put(`${t}/settings/payslip`, "mm", { ver: 1, by: "mm1", at: now })));
+  ok("ページは https だけ。決まっていない設定や項目は書けない", D(await put(`${t}/settings/support`, "admin", { ...sup, url: "javascript:alert(1)" })) && D(await put(`${t}/settings/other`, "admin", { ver: 1, by: "ad1", at: now })) && D(await put(`${t}/settings/payslip`, "admin", { ver: 1, by: "ad1", at: now, amount: 1 })));
   // 名前、コード
   ok("自分の呼び名と同意は書ける", A(await patch(`${t}/members/mm1`, "mm", { nick: "ミン", consentAt: now })));
   ok("自分の言葉とふりがなの設定は書ける", A(await patch(`${t}/members/mm1`, "mm", { nick: "ミン", lang: "vi", ruby: false })));

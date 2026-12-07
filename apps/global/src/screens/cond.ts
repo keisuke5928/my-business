@@ -9,7 +9,7 @@ import { fmtDate, h, sheet, toast } from "../ui";
 import { busy, toastBi } from "../common";
 import { bi, btnBi, plain, t, textBi, tl, type Bi } from "../i18n";
 import { jstDay, monthOf } from "../lib/team";
-import { STEPS, addDays, dayNo, dueInterviews, isDate, nextInterview, stepIndex, type Interview } from "../lib/program";
+import { STEPS, addDays, dayNo, dueInterviews, isDate, nextInterview, stepIndex, taxNoticeOn, taxStartYear, type Interview } from "../lib/program";
 import program from "../../config/program.json";
 import lessons from "../../config/lessons.json";
 
@@ -78,6 +78,8 @@ export function adminTodo(): HTMLElement {
   if (cur?.follow) items.push(li(`今月のコンディションで、支えが要りそうな人が ${cur.follow}人 います。だれかは分かりません。下の声かけ例を使ってください。`, () => document.getElementById("condadmin")?.scrollIntoView(), "hot"));
   for (const { m, due } of staffDue()) for (const x of due) items.push(li(`${who(m)}：${x.title}の面談（${x.date}ごろ）${x.planned ? `。予定 ${x.planned}` : x.overdue ? "。予定がまだです" : ""}`, () => staffSheet(m), x.overdue ? "hot" : ""));
   for (const v of S.interviews.filter((v) => !v.done && v.step < 0 && v.date >= d && v.date <= addDays(d, 7))) items.push(li(`${who(member(v.uid))}：面談の予定 ${v.date}`, () => { const m = member(v.uid); if (m) staffSheet(m); }));
+  // 住民税が給料から引かれ始める見込みの人（4月〜7月）。金額は出さない
+  for (const m of mmMembers().filter((m) => taxNoticeOn(m.startDate, d))) items.push(li(`${who(m)}：${taxStartYear(m.startDate!)}年6月ごろから住民税が引かれ始める見込みです。手取りが減ることを、前もって伝えてください（金額は役所の通知で確かめる）。`, () => staffSheet(m)));
   if (nq) items.push(li(`答えを待つ質問が ${nq}件 あります。`, goTab("rules")));
   const nos = mmMembers().filter((m) => !isDate(m.startDate)).length;
   if (nos) items.push(li(`入社日が入っていない外国人スタッフが ${nos}人 います。入れると、面談の時期が出ます。`, () => document.getElementById("staff")?.scrollIntoView()));

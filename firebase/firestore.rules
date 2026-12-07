@@ -221,6 +221,17 @@ service cloud.firestore {
         allow create: if gRole(t, ['admin']) && mine() && onlyKeys(['what', 'target', 'by', 'at'])
           && request.resource.data.what in ['consults', 'interview'] && request.resource.data.target is string && request.resource.data.target.size() <= 40;
       }
+      // チームの設定（P0-4）：support＝宿が登録した登録支援機関、payslip＝担当者が確かめた給与明細ガイドの版。チームの人が読む。書くのは担当者
+      match /settings/{id} {
+        allow read: if gIn(t);
+        allow write: if gRole(t, ['admin']) && mine() && (
+          (id == 'support' && onlyKeys(['name', 'tel', 'url', 'note', 'by', 'at'])
+            && request.resource.data.name is string && request.resource.data.name.size() <= 60
+            && request.resource.data.tel is string && request.resource.data.tel.size() <= 20
+            && request.resource.data.url is string && request.resource.data.url.size() <= 200 && (request.resource.data.url == '' || request.resource.data.url.matches('^https://.*'))
+            && request.resource.data.note is string && request.resource.data.note.size() <= 100)
+          || (id == 'payslip' && onlyKeys(['ver', 'by', 'at']) && request.resource.data.ver is int));
+      }
       // すれちがいの記録：日本の側だけ
       match /troubles/{id} {
         allow read: if gSide(t);

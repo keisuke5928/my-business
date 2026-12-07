@@ -1,0 +1,46 @@
+{
+  "_説明": "公的な相談窓口（P0-4、P1-10）。番号と時間は2026年12月7日に公式のページで確かめた。言葉ごとに番号がちがう窓口は、番号を書かずにページにつなぐ。年に1回は確かめ直して updated を変える。人材会社はのせない（5章2）。",
+  "updated": "2026-12-07",
+  "items": [
+    {
+      "id": "fresc",
+      "key": "winFresc",
+      "name": "外国人在留支援センター（FRESC）",
+      "en": "Foreign Residents Support Center",
+      "tel": "0570-011000",
+      "url": "https://www.moj.go.jp/isa/support/fresc/fresc01.html"
+    },
+    {
+      "id": "imm",
+      "key": "winImm",
+      "name": "外国人在留総合インフォメーションセンター",
+      "en": "Immigration Information Center",
+      "tel": "0570-013904",
+      "url": "https://www.moj.go.jp/isa/consultation/center/index.html"
+    },
+    {
+      "id": "labor",
+      "key": "winLabor",
+      "name": "外国人労働者向け相談ダイヤル（厚生労働省）",
+      "en": "Consultation for foreign workers (MHLW)",
+      "tel": "",
+      "url": "https://www.check-roudou.mhlw.go.jp/soudan/foreigner.html"
+    },
+    {
+      "id": "city",
+      "key": "winCity",
+      "name": "住んでいる市区町村の役所",
+      "en": "Your city or town office",
+      "tel": "",
+      "url": ""
+    },
+    {
+      "id": "emergency",
+      "key": "winEmergency",
+      "name": "119（火事・救急）、110（警察）",
+      "en": "119 (fire, ambulance), 110 (police)",
+      "tel": "",
+      "url": ""
+    }
+  ]
+}

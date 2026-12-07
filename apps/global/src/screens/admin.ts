@@ -6,6 +6,7 @@ import { fmtDate, h, toast } from "../ui";
 import { J } from "../common";
 import { langName } from "../lib/ai";
 import { adminAccess, adminCond, adminStaff, adminTodo, logView } from "./cond";
+import { adminLifeSettings } from "./life";
 
 const RISK: Record<string, string> = { allergy: "アレルギー", body: "けが・体調", money: "お金", guest: "お客様とのトラブル", harass: "ハラスメント", disaster: "災害", quit: "辞めたい気持ち" };
 let codes: Record<string, string> | null = null, loadingCodes = false;
@@ -55,7 +56,8 @@ export function adminConsults(): HTMLElement {
       h("p", { class: "jbig" }, c.ja || "（訳せませんでした）"), h("details", null, h("summary", null, `元の文（${langName(c.lang || "my")}）`), h("p", { lang: c.lang || "my" }, c.text || (c as unknown as { my?: string }).my || "")),
       c.risk ? h("p", { class: "warnbox" }, "早めに、直接話を聞いてください。必要なら、職場の決まった窓口につないでください。") : null,
       h("button", { class: "btn ghost", onclick: () => updateDoc(ref(`consults/${c.id}`), { status: c.status === "done" ? "new" : "done" }) }, c.status === "done" ? "対応済みを外す" : "対応済みにする"))))
-      : h("p", { class: "empty" }, "まだ相談はありません。"));
+      : h("p", { class: "empty" }, "まだ相談はありません。"),
+    adminLifeSettings());
 }
 
 export function adminCheck(): HTMLElement {

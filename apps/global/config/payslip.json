@@ -1,0 +1,183 @@
+{
+  "_説明": "給与明細ガイド（P0-4）。AIは使わない。言葉の意味だけを出し、金額は計算しない。中身を直したら ver を上げる（担当者の「確かめました」をやり直す）。外国人スタッフに出すのは、checked が true のとき（運営者が確かめた）か、チームの担当者が今の ver を「確かめました」にしたときだけ。訳の checkedLangs は、その言葉が分かる人が確かめたら true にする。",
+  "ver": 1,
+  "updated": "2026-12-07",
+  "checked": false,
+  "checkedLangs": {
+    "en": false,
+    "vi": false,
+    "id": false,
+    "my": false,
+    "ne": false
+  },
+  "terms": [
+    {
+      "id": "base",
+      "ja": "基本給",
+      "easy": "毎月{まいつき}の 決{き}まった 給料{きゅうりょう}です。手当{てあて}は 入{はい}って いません。",
+      "tr": {
+        "en": "Your fixed monthly pay. Allowances are not included.",
+        "vi": "Lương cố định hằng tháng. Chưa gồm các khoản phụ cấp.",
+        "id": "Gaji tetap bulanan. Belum termasuk tunjangan.",
+        "my": "လစဉ် သတ်မှတ်ထားတဲ့ လစာ ဖြစ်ပါတယ်။ ထောက်ပံ့ကြေး မပါပါ။",
+        "ne": "हरेक महिनाको तोकिएको तलब। भत्ता यसमा पर्दैन।"
+      }
+    },
+    {
+      "id": "overtime",
+      "ja": "時間外手当（残業代）",
+      "easy": "決{き}まった 時間{じかん}より 長{なが}く 働{はたら}いた ときの お金{かね}です。",
+      "tr": {
+        "en": "Money for working longer than your fixed hours.",
+        "vi": "Tiền làm thêm ngoài giờ quy định.",
+        "id": "Uang untuk bekerja lebih lama dari jam kerja yang ditentukan.",
+        "my": "သတ်မှတ်ချိန်ထက် ပိုလုပ်တဲ့အခါ ရတဲ့ ငွေ ဖြစ်ပါတယ်။",
+        "ne": "तोकिएको समयभन्दा बढी काम गर्दा पाइने पैसा।"
+      }
+    },
+    {
+      "id": "night",
+      "ja": "深夜手当",
+      "easy": "夜{よる}10時{じ}から 朝{あさ}5時{じ}の 間{あいだ}に 働{はたら}いた ときに 足{た}される お金{かね}です。",
+      "tr": {
+        "en": "Extra money for working between 10 p.m. and 5 a.m.",
+        "vi": "Tiền cộng thêm khi làm việc từ 10 giờ tối đến 5 giờ sáng.",
+        "id": "Uang tambahan untuk bekerja antara pukul 22.00 dan 05.00.",
+        "my": "ည ၁၀ နာရီကနေ မနက် ၅ နာရီကြား အလုပ်လုပ်ရင် ထပ်ပေါင်းပေးတဲ့ ငွေ ဖြစ်ပါတယ်။",
+        "ne": "राति १० बजेदेखि बिहान ५ बजेसम्म काम गर्दा थपिने पैसा।"
+      }
+    },
+    {
+      "id": "commute",
+      "ja": "通勤手当",
+      "easy": "職場{しょくば}に 来{く}るための 交通費{こうつうひ}です。ない 職場{しょくば}も あります。",
+      "tr": {
+        "en": "Money for travel to work. Some workplaces do not have it.",
+        "vi": "Tiền đi lại đến nơi làm việc. Có nơi không có khoản này.",
+        "id": "Uang transportasi ke tempat kerja. Ada tempat kerja yang tidak memberikannya.",
+        "my": "အလုပ်ကို လာဖို့ ခရီးစရိတ် ဖြစ်ပါတယ်။ မပေးတဲ့ အလုပ်လည်း ရှိပါတယ်။",
+        "ne": "काममा आउने यातायात खर्च। कुनै कार्यस्थलमा यो हुँदैन।"
+      }
+    },
+    {
+      "id": "gross",
+      "ja": "総支給額",
+      "easy": "引{ひ}かれる 前{まえ}の、全部{ぜんぶ}の 合計{ごうけい}です。",
+      "tr": {
+        "en": "The total amount before anything is taken out.",
+        "vi": "Tổng số tiền trước khi bị trừ.",
+        "id": "Jumlah total sebelum ada potongan.",
+        "my": "နုတ်ယူခြင်း မလုပ်ခင် စုစုပေါင်း ငွေ ဖြစ်ပါတယ်။",
+        "ne": "कुनै कट्टी गर्नुअघिको जम्मा रकम।"
+      }
+    },
+    {
+      "id": "health",
+      "ja": "健康保険",
+      "easy": "病気{びょうき}や けがで 病院{びょういん}に 行{い}く ときの 保険{ほけん}です。病院{びょういん}で 払{はら}う お金{かね}が 少{すく}なく なります。",
+      "tr": {
+        "en": "Health insurance. You pay less at the hospital when you are sick or injured.",
+        "vi": "Bảo hiểm y tế. Khi ốm hoặc bị thương, bạn trả ít tiền hơn ở bệnh viện.",
+        "id": "Asuransi kesehatan. Biaya di rumah sakit menjadi lebih kecil saat sakit atau terluka.",
+        "my": "ကျန်းမာရေး အာမခံ ဖြစ်ပါတယ်။ နေမကောင်း ဒါမှမဟုတ် ဒဏ်ရာရလို့ ဆေးရုံသွားရင် ပေးရတဲ့ ငွေ နည်းသွားပါတယ်။",
+        "ne": "स्वास्थ्य बीमा। बिरामी वा चोट लाग्दा अस्पतालमा तिर्ने पैसा कम हुन्छ।"
+      }
+    },
+    {
+      "id": "pension",
+      "ja": "厚生年金",
+      "easy": "年金{ねんきん}の ための お金{かね}です。帰国{きこく}した あと、条件{じょうけん}が 合{あ}えば 一部{いちぶ}が もどる 仕組{しく}み（脱退一時金{だったいいちじきん}）が あります。",
+      "tr": {
+        "en": "Money for the pension. If you meet the conditions, part of it can be paid back after you leave Japan (lump-sum withdrawal payment).",
+        "vi": "Tiền đóng lương hưu. Nếu đủ điều kiện, sau khi về nước có thể nhận lại một phần (tiền trợ cấp một lần khi rút).",
+        "id": "Uang untuk pensiun. Jika memenuhi syarat, sebagian bisa dikembalikan setelah pulang ke negara asal (pembayaran sekaligus saat keluar).",
+        "my": "ပင်စင်အတွက် ငွေ ဖြစ်ပါတယ်။ စည်းကမ်းချက် ကိုက်ညီရင် ပြည်တော်ပြန်ပြီးနောက် တစ်စိတ်တစ်ပိုင်း ပြန်ရနိုင်ပါတယ် (တစ်ကြိမ်တည်း ပြန်အမ်းငွေ)။",
+        "ne": "पेन्सनको लागि पैसा। सर्त पुगेमा देश फर्केपछि केही भाग फिर्ता पाउन सकिन्छ (एकमुष्ट फिर्ता रकम)।"
+      }
+    },
+    {
+      "id": "employment",
+      "ja": "雇用保険",
+      "easy": "仕事{しごと}を なくした ときなどの ための 保険{ほけん}です。",
+      "tr": {
+        "en": "Insurance for times such as when you lose your job.",
+        "vi": "Bảo hiểm cho những lúc như khi bị mất việc.",
+        "id": "Asuransi untuk saat-saat seperti kehilangan pekerjaan.",
+        "my": "အလုပ်ပြုတ်တဲ့အခါ စတာတွေအတွက် အာမခံ ဖြစ်ပါတယ်။",
+        "ne": "जागिर छुट्दा जस्ता बेलाका लागि बीमा।"
+      }
+    },
+    {
+      "id": "income",
+      "ja": "所得税",
+      "easy": "国{くに}の 税金{ぜいきん}です。毎月{まいつき} 給料{きゅうりょう}から 引{ひ}かれます。",
+      "tr": {
+        "en": "National tax. It is taken from your pay every month.",
+        "vi": "Thuế của nhà nước. Bị trừ vào lương hằng tháng.",
+        "id": "Pajak negara. Dipotong dari gaji setiap bulan.",
+        "my": "နိုင်ငံတော်ရဲ့ အခွန် ဖြစ်ပါတယ်။ လစဉ် လစာထဲက နုတ်ပါတယ်။",
+        "ne": "राष्ट्रिय कर। हरेक महिना तलबबाट काटिन्छ।"
+      }
+    },
+    {
+      "id": "resident",
+      "ja": "住民税",
+      "easy": "住{す}んで いる 市{し}や 町{まち}の 税金{ぜいきん}です。前{まえ}の 年{とし}の 給料{きゅうりょう}で 決{き}まります。日本{にほん}で 働{はたら}き 始{はじ}めた 次{つぎ}の 年{とし}の 6月{がつ}ごろから 引{ひ}かれ始{はじ}める ことが 多{おお}いです。",
+      "tr": {
+        "en": "Tax for the city or town where you live. It is based on last year’s pay. It often starts being taken from your pay around June of the year after you started working in Japan.",
+        "vi": "Thuế của thành phố, thị trấn nơi bạn sống. Được tính theo lương năm trước. Thường bắt đầu bị trừ từ khoảng tháng 6 của năm sau năm bạn bắt đầu làm việc ở Nhật.",
+        "id": "Pajak kota tempat Anda tinggal. Dihitung dari gaji tahun sebelumnya. Biasanya mulai dipotong sekitar bulan Juni tahun berikutnya setelah mulai bekerja di Jepang.",
+        "my": "နေထိုင်တဲ့ မြို့ရဲ့ အခွန် ဖြစ်ပါတယ်။ ပြီးခဲ့တဲ့နှစ်ရဲ့ လစာနဲ့ တွက်ပါတယ်။ ဂျပန်မှာ အလုပ်စလုပ်တဲ့ နောက်နှစ် ဇွန်လလောက်ကစပြီး နုတ်တာ များပါတယ်။",
+        "ne": "बसेको सहर वा नगरको कर। अघिल्लो वर्षको तलबअनुसार तय हुन्छ। प्रायः जापानमा काम सुरु गरेको अर्को वर्षको जुनतिरबाट काट्न थालिन्छ।"
+      }
+    },
+    {
+      "id": "deduct",
+      "ja": "控除（寮費、食費など）",
+      "easy": "給料{きゅうりょう}から 引{ひ}かれる お金{かね}です。何{なに}が 引{ひ}かれるかは、契約書{けいやくしょ}に 書{か}いて あります。",
+      "tr": {
+        "en": "Money taken out of your pay. What is taken out is written in your contract.",
+        "vi": "Tiền bị trừ vào lương. Những khoản bị trừ được ghi trong hợp đồng.",
+        "id": "Uang yang dipotong dari gaji. Apa saja yang dipotong tertulis di kontrak.",
+        "my": "လစာထဲက နုတ်တဲ့ ငွေ ဖြစ်ပါတယ်။ ဘာတွေ နုတ်မလဲဆိုတာ စာချုပ်မှာ ရေးထားပါတယ်။",
+        "ne": "तलबबाट काटिने पैसा। के काटिन्छ भन्ने सम्झौतामा लेखिएको हुन्छ।"
+      }
+    },
+    {
+      "id": "net",
+      "ja": "差引支給額（手取り）",
+      "easy": "引{ひ}かれた あとに、実際{じっさい}に もらう お金{かね}です。",
+      "tr": {
+        "en": "The money you actually receive after deductions.",
+        "vi": "Số tiền thực nhận sau khi đã trừ.",
+        "id": "Uang yang benar-benar Anda terima setelah potongan.",
+        "my": "နုတ်ပြီးနောက် တကယ် လက်ထဲ ရတဲ့ ငွေ ဖြစ်ပါတယ်။",
+        "ne": "कट्टीपछि वास्तवमा पाउने पैसा।"
+      }
+    },
+    {
+      "id": "attend",
+      "ja": "勤怠（出勤日数、労働時間）",
+      "easy": "働{はたら}いた 日{ひ}の 数{かず}と 時間{じかん}です。自分{じぶん}の 記録{きろく}と 合{あ}って いるか 確{たし}かめましょう。",
+      "tr": {
+        "en": "The number of days and hours you worked. Check that it matches your own record.",
+        "vi": "Số ngày và số giờ đã làm. Hãy kiểm tra xem có khớp với ghi chép của bạn không.",
+        "id": "Jumlah hari dan jam kerja. Periksa apakah sama dengan catatan Anda sendiri.",
+        "my": "အလုပ်လုပ်ခဲ့တဲ့ ရက်အရေအတွက်နဲ့ နာရီ ဖြစ်ပါတယ်။ ကိုယ့်မှတ်တမ်းနဲ့ ကိုက်လား စစ်ကြည့်ပါ။",
+        "ne": "काम गरेको दिन र घण्टा। आफ्नो रेकर्डसँग मिल्छ कि जाँच्नुहोस्।"
+      }
+    },
+    {
+      "id": "paidleave",
+      "ja": "有給休暇",
+      "easy": "休{やす}んでも 給料{きゅうりょう}が 出{で}る 休{やす}みです。残{のこ}りの 日数{にっすう}が 書{か}いて ある ことが あります。",
+      "tr": {
+        "en": "Days off with pay. The number of days left may be written.",
+        "vi": "Ngày nghỉ vẫn được trả lương. Có thể có ghi số ngày còn lại.",
+        "id": "Libur yang tetap dibayar. Sisa harinya kadang tertulis.",
+        "my": "အလုပ်နားပေမယ့် လစာရတဲ့ ခွင့် ဖြစ်ပါတယ်။ ကျန်တဲ့ ရက်အရေအတွက် ရေးထားတတ်ပါတယ်။",
+        "ne": "बिदा बस्दा पनि तलब पाइने बिदा। बाँकी दिन लेखिएको हुन सक्छ।"
+      }
+    }
+  ]
+}

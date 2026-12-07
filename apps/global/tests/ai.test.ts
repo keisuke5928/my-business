@@ -3,7 +3,9 @@ import { clean, cleanLangs, cleanLevel, cleanLessonTr, hasMyanmar, lessonPlain, 
 import lessons from "../config/lessons.json";
 import { dangerKind } from "../src/lib/danger";
 import { nextStreak, moodPatch, makeCode, ROLES, cleanAnswers, condFlags, condPatch, monthOf, prevMonth, needsFollow } from "../src/lib/team";
-import { STEPS, addDays, dayNo, dueInterviews, isDate, nextInterview, stepIndex, type Interview } from "../src/lib/program";
+import { STEPS, addDays, dayNo, dueInterviews, isDate, nextInterview, stepIndex, taxNoticeOn, taxStartYear, type Interview } from "../src/lib/program";
+import payslip from "../config/payslip.json";
+import windows from "../config/windows.json";
 import program from "../config/program.json";
 import langsCfg from "../config/langs.json";
 import examples from "../config/examples.json";
@@ -129,5 +131,21 @@ describe("月1回のコンディションと、入社90日・1年目（P0-3）",
   });
   it("確認のあとに足した文言は、言葉ごとに「未確認の鍵」に入っている", () => {
     for (const f of Object.values(FILES) as unknown as { unchecked?: string[]; strings: object }[]) { expect(f.unchecked).toContain("condQs"); for (const k of f.unchecked!) expect(Object.keys(f.strings)).toContain(k); }
+  });
+});
+describe("給与明細ガイドと住民税（P0-4）", () => {
+  it("住民税：働き始めた次の年の6月ごろ。知らせは4月〜7月だけ", () => {
+    expect(taxStartYear("2026-11-03")).toBe(2027);
+    expect(taxNoticeOn("2026-11-03", "2027-03-31")).toBe(false); expect(taxNoticeOn("2026-11-03", "2027-05-10")).toBe(true); expect(taxNoticeOn("2026-11-03", "2027-08-01")).toBe(false); expect(taxNoticeOn(undefined, "2027-05-10")).toBe(false);
+  });
+  it("言葉の説明は、全部の言葉の訳がある。その言葉の文字で書いてある", () => {
+    const ids = payslip.terms.map((x) => x.id); expect(new Set(ids).size).toBe(ids.length); expect(ids.length).toBeGreaterThanOrEqual(10);
+    for (const x of payslip.terms) for (const c of LANGS) { const v = (x.tr as Record<string, string>)[c]; expect(v, `${x.id}:${c}`).toBeTruthy(); if (c === "my" || c === "ne") expect(looksLike(c, v)).toBe(true); }
+    expect(Object.keys(payslip.checkedLangs).sort()).toEqual([...LANGS].sort());
+  });
+  it("金額や率は書かない（計算しない）", () => { for (const x of payslip.terms) expect(x.easy + Object.values(x.tr).join("")).not.toMatch(/円|¥|%|％|\d+\s*(yen|đồng|rupiah)/i); });
+  it("窓口：ページは https。人材会社は入れない。確かめた日がある", () => {
+    expect(windows.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const w of windows.items) { if (w.url) expect(w.url).toMatch(/^https:\/\/[a-z0-9.-]+\.go\.jp\//); expect(Object.keys(ja.strings)).toContain(w.key); expect(w.name).not.toMatch(/人材|派遣|紹介/); }
   });
 });

@@ -148,6 +148,16 @@ async function callFn(name, token, data) {
     await ld.click('#nav [data-tab="today"]'); await ld.waitForSelector("#ltodo", { timeout: 10000 });
     ok("現場リーダー：今日やること（OJT）。コンディションとスタッフの記録は出ない", /1 \/ 10/.test(await ld.textContent("main")) && !(await ld.$("#condadmin")) && !(await ld.$("#staff")) && !/生活になれてきた/.test(await ld.textContent("main")));
     await shot(ld, "g10-leader-today");
+    // 給与明細ガイド、住民税、窓口（P0-4）
+    await mm.click('#nav [data-tab="life"]'); await mm.waitForSelector("#payslip", { timeout: 10000 });
+    ok("給与明細ガイドは、担当者が確かめるまで「担当者に聞いて」", !!(await mm.$("#paywait")) && !(await mm.$("[data-term]")));
+    ok("公的な窓口が出る（電話とページ）", (await mm.$$("[data-win]")).length >= 4 && !!(await mm.$('[data-win="fresc"] a[href^="tel:"]')));
+    ok("住民税：始まる年の見込みが出る（金額は出ない）", new RegExp(String(Number(jst(35).slice(0, 4)) + 1)).test(await mm.textContent("#tax")) && !/円/.test(await mm.textContent("#tax")));
+    await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector("#payapprove", { timeout: 10000 }); await ad.click("#payapprove"); await ad.waitForSelector("#payok", { timeout: 10000 });
+    await ad.fill("#supname", "見本登録支援機関"); await ad.fill("#suptel", "000-1111-2222"); await ad.click("#supsave"); await ad.waitForTimeout(800);
+    await mm.waitForSelector("[data-term]", { timeout: 10000 });
+    ok("担当者が確かめると、言葉の説明が出る（ミャンマー語、未確認の印つき）", (await mm.$$("[data-term]")).length === 14 && /基本給/.test(await mm.textContent("#payslip")) && !!(await mm.$("#payslip .tag.warn")));
+    ok("宿が登録した登録支援機関が出る", /見本登録支援機関/.test(await mm.textContent("#supportorg"))); await shot(mm, "g11-mm-life");
     await shot(ad, "g3-admin");
     await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector(".consult", { timeout: 10000 });
     ok("相談が届く（名前なし、訳つき）", /名前なし/.test(await ad.textContent("main")) && /テスト訳/.test(await ad.textContent("main")));

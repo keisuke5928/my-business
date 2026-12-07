@@ -27,3 +27,12 @@ export function dueInterviews(start: string, today: string, ivs: Interview[]): D
 // 次の面談の予定（終わっていないもので、いちばん早いもの）
 export const nextInterview = (ivs: Interview[], today: string): Interview | undefined =>
   ivs.filter((v) => !v.done && v.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+
+// ---------- 住民税（P0-4）。金額は計算しない。始まる時期の見込みだけ ----------
+// 住民税は前の年（1〜12月）の給料で決まり、次の年の6月ごろから給料から引かれ始めることが多い。
+export const taxStartYear = (start: string): number => Number(start.slice(0, 4)) + 1;
+// 知らせを出す時期：引かれ始める年の4月1日〜7月31日
+export function taxNoticeOn(start: string | undefined, today: string): boolean {
+  if (!isDate(start)) return false; const y = taxStartYear(start);
+  return today >= `${y}-04-01` && today <= `${y}-07-31`;
+}

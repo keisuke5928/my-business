@@ -32,6 +32,9 @@ export interface CondStat { id: string; month: string; answered: number; low: nu
 // 本人の、目的ごとの同意（いつでも取り消せる）。condName：コンディションを名前つきで担当者に見せてよい
 export interface Priv { condName?: boolean; at?: number; }
 // だれが、いつ、何を見たか（相談、コンディション、面談の記録）
+// チームの設定（P0-4）。support：宿が登録した登録支援機関。payslip：担当者が給与明細ガイドのどの版を確かめたか
+export interface Support { name?: string; tel?: string; url?: string; note?: string; by?: string; at?: number; }
+export interface PayOk { ver?: number; by?: string; at?: number; }
 export interface AccessLog { id: string; what: string; target: string; by: string; at: number; n?: number; }
 
 export const S = {
@@ -41,6 +44,7 @@ export const S = {
   aiLogs: [] as AiLog[], streak: null as Streak | null, instrs: [] as Instruction[], instrReads: [] as InstrRead[],
   lessonRes: [] as LessonResult[], ojt: [] as Ojt[], lessonTr: {} as Record<string, LessonText>,
   conds: [] as Condition[], condStats: [] as CondStat[], priv: null as Priv | null, interviews: [] as Interview[], accessLogs: [] as AccessLog[],
+  support: null as Support | null, payOk: null as PayOk | null,
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -106,6 +110,8 @@ export function watchTeam(): void {
     on("interviews", (v: Interview[]) => { S.interviews = v; });
     subs.push(onSnapshot(col("accessLogs"), (s) => { S.accessLogs = rows<AccessLog>(s as never).reverse().slice(0, 20); rer(); }, () => {}));
   }
+  // 設定（チームの人が読む。書くのは担当者）
+  subs.push(onSnapshot(col("settings"), (s) => { const m: Record<string, unknown> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data(); }); S.support = (m.support as Support) || null; S.payOk = (m.payslip as PayOk) || null; rer(); }, () => {}));
   if (isStaffSide(S.role)) { on("troubles", (v: Trouble[]) => { S.troubles = v; }); on("flags", (v: Flag[]) => { S.flags = v; }); }
 }
 export const readOf = (instrId: string, uid = S.uid): InstrRead | undefined => S.instrReads.find((r) => r.instr === instrId && r.uid === uid);
