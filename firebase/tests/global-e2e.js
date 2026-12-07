@@ -62,6 +62,12 @@ async function callFn(name, token, data) {
     ok("質問を送る", /Q\./.test(await mm.textContent("main")));
     await mm.click('#nav [data-tab="today"]'); await mm.click('[data-mood="1"]'); await mm.waitForFunction(() => /ပြောပြပြီး/.test(document.querySelector("main").textContent), null, { timeout: 10000 });
     ok("気分は1日1回", !(await mm.$("[data-mood]")));
+    // 月1回のコンディション（P0-3）
+    await mm.waitForSelector("#cond [data-cq]"); ok("今月の調子：4問", (await mm.$$("#cond [data-cq]")).length === 4);
+    for (const [i, v] of [[0, 3], [1, 1], [2, 2], [3, 3]]) await mm.click(`#cond [data-cq="${i}"] [data-cv="${v}"]`);
+    await mm.check("#condtalk"); await mm.click("#condsend"); await mm.waitForSelector("#conddone", { timeout: 10000 });
+    ok("今月の調子を答えると、答えた印と、つらいときの案内が出る", !!(await mm.$("#cond .warnbox")) && !(await mm.$("#condsend")));
+    ok("評価や処分に使わないと、本人の画面に出る", /評価や\s*処分には\s*使いません/.test(await mm.textContent("#cond"))); await shot(mm, "g8-mm-cond");
     await mm.click("#rubybtn"); ok("ふりがなを消せる", await mm.evaluate(() => document.documentElement.classList.contains("noruby")));
     await mm.click("#rubybtn");
     await mm.fill("#ctext", "ခေါင်းကိုက်တယ်"); await mm.check("#anon"); await mm.click("#csend"); await mm.waitForTimeout(2000);
@@ -74,6 +80,7 @@ async function callFn(name, token, data) {
 
     // 現場リーダー：決まりは足せる。相談と気分は見えない
     const ld = await newPage(); await join(ld, codes.leader); await agree(ld);
+    ok("現場リーダーは「今日やること」から始まる", !!(await ld.$("#ltodo"))); await ld.click('#nav [data-tab="rules"]');
     ok("現場リーダーは決まりを足せる画面", !!(await ld.$("#addrule")));
     ok("現場リーダーには相談とチームのタブがない", !(await ld.$('#nav [data-tab="consults"]')) && !(await ld.$('#nav [data-tab="team"]')));
 
@@ -110,12 +117,37 @@ async function callFn(name, token, data) {
     ok("日本人スタッフは教材とコツを見られる。スキルマップは見えない", !!(await ja.$("#guide")) && !(await ja.$("#skillmap")));
 
     // 担当者
-    const ad = await newPage(); await join(ad, codes.admin); await agree(ad); await ad.waitForSelector("#code-mm", { timeout: 15000 });
+    const ad = await newPage(); ad.on("dialog", (d) => d.accept()); await join(ad, codes.admin); await agree(ad); await ad.waitForSelector("#code-mm", { timeout: 15000 });
     ok("担当者：コードが見える", (await ad.textContent("#code-mm")) === codes.mm);
     await ad.click('#nav [data-tab="instr"]'); await ad.waitForSelector("[data-instr]", { timeout: 10000 });
     ok("担当者：指示の結果（読んだ、わかった、クイズ）", /わかった 1\/1/.test(await ad.textContent("[data-instr]")) && /クイズ 100%/.test(await ad.textContent("[data-instr]")));
     await ad.click('#nav [data-tab="team"]'); await ad.waitForSelector("#code-mm");
     ok("気分は人数だけ", /よくない/.test(await ad.textContent("main")) && !/ミン/.test(await ad.textContent("main")));
+    // コンディション、スタッフ、面談、見た記録（P0-3）
+    ok("担当者：コンディションは人数だけ", /今月答えた人 1人/.test(await ad.textContent("#condadmin")) && !(await ad.$("#namedlist")));
+    ok("担当者：今日やることに「支えが要りそうな人」（だれかは出ない）", /支えが要りそうな人が 1人/.test(await ad.textContent("#todo")));
+    const named = async () => { await ad.reload(); await ad.waitForSelector("#condnamed", { timeout: 15000 }); await ad.click("#condnamed"); await ad.waitForSelector("#namedlist", { timeout: 10000 }); return ad.textContent("#namedlist"); };
+    let nl = await named(); ok("「話したい」の人は名前が出る。答えは、同意がないので出ない", /話したい/.test(nl) && /答えは見せない/.test(nl));
+    await mm.click('#nav [data-tab="today"]'); await mm.check("#condname"); await mm.waitForTimeout(800);
+    nl = await named(); ok("本人が「名前つきで見せていい」を選ぶと、答えも見える", /よくない/.test(nl) && !/答えは見せない/.test(nl));
+    await mm.uncheck("#condname"); await mm.waitForTimeout(800);
+    nl = await named(); ok("本人が取り消すと、すぐに答えは見えなくなる", /答えは見せない/.test(nl));
+    ok("名前つきのコンディションを見た記録が残る", /名前つきのコンディション/.test(await ad.textContent("#access")));
+    ok("チームの外の人は、名前つきのコンディションを見られない", (await callFn("glbCondNamed", op, { team: "x" })).status !== 200);
+    const jst = (n) => new Date(Date.now() + 9 * 3600e3 - n * 86400e3).toISOString().slice(0, 10);
+    await ad.click("[data-staff]"); await ad.waitForSelector("#staffsheet"); await ad.fill("#startdate", jst(35)); await ad.click("#savestart");
+    await ad.waitForFunction(() => /今の時期：1か月/.test(document.querySelector("#staffsheet")?.textContent || ""), null, { timeout: 10000 });
+    ok("入社日を入れると、今の時期とすることが出る", /給与明細/.test(await ad.textContent("#staffsheet")));
+    await ad.selectOption("#ivstep", "7"); await ad.fill("#ivdate", jst(28)); await ad.click("#ivadd"); await ad.waitForSelector("[data-ivdone]", { timeout: 10000 });
+    await ad.fill("[data-ivnote]", "生活になれてきた。"); await ad.click("[data-ivdone]"); await ad.waitForFunction(() => /終わった/.test(document.querySelector("#staffsheet")?.textContent || "") && !document.querySelector("[data-ivdone]"), null, { timeout: 10000 });
+    ok("面談を予定し、記録できる", true); await shot(ad, "g9-admin-staff"); await ad.click("#staffsheet >> text=閉じる");
+    ok("今日やることに、1か月の面談が出る（1週間は終わったので出ない）", /1か月の面談/.test(await ad.textContent("#todo")) && !/1週間の面談/.test(await ad.textContent("#todo")));
+    ok("スタッフの記録を開いた記録が残る", /スタッフの面談の記録/.test(await ad.textContent("#access")));
+    await mm.click('#nav [data-tab="today"]'); await mm.waitForSelector("#stage", { timeout: 10000 });
+    ok("本人に、何日目かと面談の記録が出る", /35/.test(await mm.textContent("#stage")) && /生活になれてきた/.test(await mm.textContent("#stage")));
+    await ld.click('#nav [data-tab="today"]'); await ld.waitForSelector("#ltodo", { timeout: 10000 });
+    ok("現場リーダー：今日やること（OJT）。コンディションとスタッフの記録は出ない", /1 \/ 10/.test(await ld.textContent("main")) && !(await ld.$("#condadmin")) && !(await ld.$("#staff")) && !/生活になれてきた/.test(await ld.textContent("main")));
+    await shot(ld, "g10-leader-today");
     await shot(ad, "g3-admin");
     await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector(".consult", { timeout: 10000 });
     ok("相談が届く（名前なし、訳つき）", /名前なし/.test(await ad.textContent("main")) && /テスト訳/.test(await ad.textContent("main")));
@@ -128,7 +160,7 @@ async function callFn(name, token, data) {
     ok("日本人スタッフには相談のタブがない", !(await ja.$('#nav [data-tab="consults"]')));
 
     // コードを作り直すと、前のコードでは入れない
-    ad.on("dialog", (d) => d.accept()); await ad.click('#nav [data-tab="team"]'); await ad.click("text=コードを作り直す");
+    await ad.click('#nav [data-tab="team"]'); await ad.click("text=コードを作り直す");
     await ad.waitForFunction((c) => document.querySelector("#code-mm") && document.querySelector("#code-mm").textContent !== c, codes.mm, { timeout: 10000 });
     ok("作り直す前のコードでは入れない", (await callFn("glbJoin", op, { code: codes.mm })).status !== 200);
     ok("横にはみ出さない", !(await mm.evaluate(() => document.documentElement.scrollWidth > innerWidth)) && !(await ad.evaluate(() => document.documentElement.scrollWidth > innerWidth)));

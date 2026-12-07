@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { clean, cleanLangs, cleanLevel, cleanLessonTr, hasMyanmar, lessonPlain, looksLike, parseJsonText, prompt, sampleInstr, sampleLessonTr, LANGS, type Instr, type LessonSrc } from "../src/lib/ai";
 import lessons from "../config/lessons.json";
 import { dangerKind } from "../src/lib/danger";
-import { nextStreak, moodPatch, makeCode, ROLES } from "../src/lib/team";
+import { nextStreak, moodPatch, makeCode, ROLES, cleanAnswers, condFlags, condPatch, monthOf, prevMonth, needsFollow } from "../src/lib/team";
+import { STEPS, addDays, dayNo, dueInterviews, isDate, nextInterview, stepIndex, type Interview } from "../src/lib/program";
+import program from "../config/program.json";
 import langsCfg from "../config/langs.json";
 import examples from "../config/examples.json";
 import ja from "../config/lang/ja.json";
@@ -91,4 +93,41 @@ describe("チームの決まり", () => {
   it("コードは見まちがえやすい字を使わない", () => { const c = makeCode((n) => new Uint8Array(n).map((_, i) => i * 37)); expect(c).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/); });
   it("役割は4つ", () => { expect([...ROLES]).toEqual(["mm", "ja", "leader", "admin"]); });
   it("急ぐ内容の見分け（日本語に訳したあと）", () => { expect(dangerKind("手をけがしました")).toBe("body"); });
+});
+describe("月1回のコンディションと、入社90日・1年目（P0-3）", () => {
+  it("答えは4つ、どれも1〜3のときだけ受け取る", () => {
+    expect(cleanAnswers([3, 2, 1, 3])).toEqual([3, 2, 1, 3]); expect(cleanAnswers([3, 2, 1])).toBeNull(); expect(cleanAnswers([3, 2, 4, 1])).toBeNull(); expect(cleanAnswers("3,2,1,3")).toBeNull();
+  });
+  it("月は日本時間。先月の計算は年をまたげる", () => { expect(monthOf(Date.parse("2026-11-30T16:00:00Z"))).toBe("2026-12"); expect(prevMonth("2027-01")).toBe("2026-12"); expect(prevMonth("2026-12")).toBe("2026-11"); });
+  it("支えが要りそう：よくないがある、先月より2以上下がった、話したい", () => {
+    expect(condFlags([3, 3, 3, 3], null, false)).toEqual({ low: false, worse: false, talk: false });
+    expect(condFlags([3, 1, 3, 3], null, false).low).toBe(true);
+    expect(condFlags([2, 2, 3, 3], [3, 3, 3, 3], false).worse).toBe(true); expect(condFlags([2, 3, 3, 3], [3, 3, 3, 3], false).worse).toBe(false);
+    expect(needsFollow(condFlags([3, 3, 3, 3], null, true))).toBe(true);
+  });
+  it("人数だけを足す（だれの答えかは残さない）", () => {
+    const a = condPatch(null, "2026-12", [3, 1, 2, 3], condFlags([3, 1, 2, 3], null, true));
+    const b = condPatch(a, "2026-12", [3, 3, 3, 3], condFlags([3, 3, 3, 3], null, false));
+    expect(b).toMatchObject({ month: "2026-12", answered: 2, low: 1, talk: 1, follow: 1, q1: [0, 0, 2], q2: [1, 0, 1], q3: [0, 1, 1] });
+    expect(JSON.stringify(b)).not.toMatch(/uid|nick/);
+  });
+  it("時期と面談：入社日から数える", () => {
+    expect(isDate("2026-12-01")).toBe(true); expect(isDate("2026-13-01")).toBe(false); expect(isDate("12/1")).toBe(false);
+    expect(addDays("2026-12-25", 10)).toBe("2027-01-04"); expect(dayNo("2026-12-01", "2026-12-08")).toBe(7);
+    expect(stepIndex("2026-12-10", "2026-12-07")).toBe(-1); expect(STEPS[stepIndex("2026-09-01", "2026-12-07")].day).toBe(90);
+    const due = dueInterviews("2026-11-03", "2026-12-07", []); // 34日目：1週間と1か月の面談
+    expect(due.map((x) => x.step)).toEqual([7, 30]);
+    const iv = (o: Partial<Interview>): Interview => ({ id: "i", uid: "u", step: 7, date: "2026-11-10", done: true, note: "", by: "a", at: 0, ...o });
+    expect(dueInterviews("2026-11-03", "2026-12-07", [iv({})]).map((x) => x.step)).toEqual([30]);
+    expect(dueInterviews("2026-11-03", "2026-11-05", []).map((x) => x.step)).toEqual([7]); // 7日前から出る
+    expect(nextInterview([iv({ done: false, date: "2026-12-20" }), iv({ done: false, date: "2026-12-10" }), iv({ done: false, date: "2026-12-01" })], "2026-12-07")!.date).toBe("2026-12-10");
+  });
+  it("時期の数と、外国人スタッフの画面の文の数がそろっている。評価に使わないと書いてある", () => {
+    for (const f of Object.values(FILES)) expect((f.strings as Record<string, unknown[]>).stageMsgs).toHaveLength(STEPS.length);
+    expect(STEPS.map((s) => s.day)).toEqual([...STEPS.map((s) => s.day)].sort((x, y) => x - y)); expect(STEPS[0].day).toBe(0);
+    expect(program.notEval).toMatch(/評価や処分には使いません/); expect(ja.strings.condPrivacy).toMatch(/評価{ひょうか}や 処分{しょぶん}には 使{つか}いません/);
+  });
+  it("確認のあとに足した文言は、言葉ごとに「未確認の鍵」に入っている", () => {
+    for (const f of Object.values(FILES) as unknown as { unchecked?: string[]; strings: object }[]) { expect(f.unchecked).toContain("condQs"); for (const k of f.unchecked!) expect(Object.keys(f.strings)).toContain(k); }
+  });
 });

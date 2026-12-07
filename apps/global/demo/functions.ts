@@ -5,7 +5,7 @@ import { getAuth } from "./auth";
 import { prompt, userText, clean, cleanLangs, cleanLevel, langName, sampleInstr, lessonPlain, lessonPrompt, cleanLessonTr, sampleLessonTr, LANGS, type AiKind, type LessonSrc } from "../src/lib/ai";
 import lessonsCfg from "../config/lessons.json";
 import { dangerKind } from "../src/lib/danger";
-import { FILL_MAX, STAFF_SIDE, makeCode, moodPatch, nextStreak, type Streak } from "../src/lib/team";
+import { FILL_MAX, STAFF_SIDE, cleanAnswers, condFlags, condPatch, makeCode, monthOf, moodPatch, nextStreak, prevMonth, type Streak } from "../src/lib/team";
 import examples from "../config/examples.json";
 
 type Data = Record<string, unknown>;
@@ -105,6 +105,29 @@ const handlers: Record<string, (d: Data) => Promise<unknown>> = {
     const s = nextStreak((store.get(path) as unknown as Streak) || null, day, Number(d.level)); if (!s) throw err("failed-precondition", "今日は、もう答えました");
     store.set(path, s as unknown as Data); store.set(`teams/${m.team}/moods/${day}`, moodPatch((store.get(`teams/${m.team}/moods/${day}`) as Record<string, number>) || null, day, s));
     return { ok: true };
+  },
+  async glbCondition(d) {
+    const m = me(); if (m.role !== "mm") throw err("permission-denied", "使えません");
+    const a = cleanAnswers(d.a); if (!a) throw err("invalid-argument", "4つ全部選んでください");
+    const month = monthOf(Date.now()), base = `teams/${m.team}`, path = `${base}/conditions/${m.uid}_${month}`;
+    if (store.get(path)) throw err("failed-precondition", "今月は、もう答えました");
+    const prev = store.get(`${base}/conditions/${m.uid}_${prevMonth(month)}`), f = condFlags(a, prev ? cleanAnswers(prev.a) : null, d.talk === true);
+    store.set(path, { uid: m.uid, month, a, ...f, at: Date.now() });
+    store.set(`${base}/conditionStats/${month}`, condPatch((store.get(`${base}/conditionStats/${month}`) as Data) || null, month, a, f) as unknown as Data);
+    return { ok: true };
+  },
+  async glbCondNamed(d) {
+    const m = me(); if (m.role !== "admin") throw err("permission-denied", "担当者だけが見られます");
+    const q = String(d.month || ""), month = /^\d{4}-\d{2}$/.test(q) ? q : monthOf(Date.now()), base = `teams/${m.team}`;
+    const list: Data[] = [];
+    for (const c of store.list(`${base}/conditions`)) {
+      if (c.data.month !== month) continue;
+      const uid = String(c.data.uid), ok = store.get(`${base}/private/${uid}`)?.condName === true, talk = c.data.talk === true, mem = store.get(`${base}/members/${uid}`);
+      if (!mem || (!ok && !talk)) continue;
+      list.push({ uid, nick: String(mem.nick || ""), talk, ...(ok ? { a: c.data.a, low: c.data.low === true, worse: c.data.worse === true } : {}) });
+    }
+    store.set(`${base}/accessLogs/${store.newId()}`, { what: "condition", target: month, by: m.uid, at: Date.now(), n: list.length });
+    return { month, list };
   },
   async glbCodes(d) {
     const m = me(); if (m.role !== "admin") throw err("permission-denied", "担当者だけが見られます");

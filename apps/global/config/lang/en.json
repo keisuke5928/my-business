@@ -7,7 +7,7 @@
     "consent": [
       "The person in charge at your workplace will read your consultations. You can also send them without your name.",
       "Questions are visible to everyone on the team, without your name.",
-      "Your daily mood is not shown with your name. The person in charge only sees the number of people.",
+      "Your monthly check and daily mood are normally shown to the person in charge only as numbers of people. Your name is shown only if you say it is OK.",
       "Translations are made by AI and may contain mistakes. If something is unclear, please ask.",
       "In an emergency, do not use the app. Tell someone nearby right away (call 119)."
     ],
@@ -33,7 +33,7 @@
     "addPhrase": "Add a phrase you want to know",
     "phrasePlaceholder": "Write in English (e.g. Where should I put this?)",
     "tapShow": "Tap to show the Japanese in large text.",
-    "mood": "How do you feel today?",
+    "mood": "How do you feel today? (You don't have to answer)",
     "moods": [
       "Good",
       "Okay",
@@ -83,6 +83,54 @@
     "ojt2": "Did it together",
     "ojt3": "Can do alone",
     "mySkills": "What I can do",
-    "notYet": "Not yet"
-  }
+    "notYet": "Not yet",
+    "condTitle": "How are you this month?",
+    "condQs": [
+      "How is your work?",
+      "How are your health and sleep?",
+      "How are your relationships with people at work?",
+      "How is your daily life (food, housing, money)?"
+    ],
+    "condTalk": "I want to talk with the person in charge (your name will be sent)",
+    "condDone": "You answered this month. Thank you. We will ask again next month.",
+    "condNeedAll": "Please choose an answer for all 4 questions",
+    "condName": "The person in charge may see my answers with my name (you can stop at any time)",
+    "condPrivacy": "Normally, only the number of people is shown to the person in charge. This is used to support you. It is not used for evaluation or punishment.",
+    "condLow": "When things are hard, please talk to the person in charge or someone you trust. You can also send a message below.",
+    "condThanks": "Thank you for answering.",
+    "stageTitle": "Day %n since you started",
+    "stageBefore": "Your work will start soon.",
+    "stageMsgs": [
+      "Welcome. If you don't understand something, please ask anytime.",
+      "One week. Thank you for your hard work. Is anything troubling you? You will have a meeting soon.",
+      "One month. Let’s look at your first payslip together with the person in charge.",
+      "Two months. You can do more work now. Check it in \"Learn\".",
+      "Three months. In the meeting, we will talk about what you can do now and what to learn next.",
+      "Half a year. Let’s talk about taking days off and your plans.",
+      "Ten months. People get tired easily at this time. Don't push yourself too hard. Please talk to us.",
+      "One year. Thank you for your hard work. Let’s look back on this year and talk about the next one."
+    ],
+    "ivTitle": "Meetings",
+    "ivNext": "Next meeting:",
+    "ivNote": "Meeting notes (in Japanese)"
+  },
+  "unchecked": [
+    "condDone",
+    "condLow",
+    "condName",
+    "condNeedAll",
+    "condPrivacy",
+    "condQs",
+    "condTalk",
+    "condThanks",
+    "condTitle",
+    "consent",
+    "ivNext",
+    "ivNote",
+    "ivTitle",
+    "mood",
+    "stageBefore",
+    "stageMsgs",
+    "stageTitle"
+  ]
 }

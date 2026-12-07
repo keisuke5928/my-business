@@ -7,7 +7,7 @@
     "consent": [
       "Người phụ trách ở nơi làm việc sẽ đọc nội dung bạn tư vấn. Bạn cũng có thể gửi mà không ghi tên.",
       "Câu hỏi sẽ được mọi người trong nhóm xem, nhưng không hiện tên.",
-      "Tâm trạng hôm nay không hiện tên bạn. Người phụ trách chỉ xem được số người.",
+      "Kiểm tra hằng tháng và tâm trạng hằng ngày thường chỉ cho người phụ trách thấy số người. Tên của bạn chỉ hiện khi bạn đồng ý.",
       "AI dịch nội dung. Có thể dịch sai. Nếu không hiểu, hãy hỏi lại.",
       "Khi khẩn cấp, đừng dùng ứng dụng, hãy báo ngay cho người ở gần (gọi 119)."
     ],
@@ -33,7 +33,7 @@
     "addPhrase": "Thêm câu bạn muốn biết",
     "phrasePlaceholder": "Viết bằng tiếng Việt (ví dụ: Cái này để ở đâu?)",
     "tapShow": "Chạm để hiện tiếng Nhật thật to.",
-    "mood": "Hôm nay bạn cảm thấy thế nào?",
+    "mood": "Hôm nay bạn cảm thấy thế nào? (Không trả lời cũng được)",
     "moods": [
       "Tốt",
       "Bình thường",
@@ -83,6 +83,54 @@
     "ojt2": "Đã làm cùng",
     "ojt3": "Tự làm được",
     "mySkills": "Việc tôi làm được",
-    "notYet": "Chưa"
-  }
+    "notYet": "Chưa",
+    "condTitle": "Tháng này bạn thế nào?",
+    "condQs": [
+      "Công việc của bạn thế nào?",
+      "Sức khỏe và giấc ngủ của bạn thế nào?",
+      "Quan hệ với mọi người ở nơi làm việc thế nào?",
+      "Cuộc sống (ăn uống, chỗ ở, tiền bạc) thế nào?"
+    ],
+    "condTalk": "Tôi muốn nói chuyện với người phụ trách (tên của bạn sẽ được gửi)",
+    "condDone": "Bạn đã trả lời tháng này. Cảm ơn bạn. Tháng sau chúng tôi sẽ hỏi lại.",
+    "condNeedAll": "Hãy chọn câu trả lời cho cả 4 câu hỏi",
+    "condName": "Người phụ trách có thể xem câu trả lời kèm tên tôi (có thể dừng bất cứ lúc nào)",
+    "condPrivacy": "Thông thường, người phụ trách chỉ thấy số người. Thông tin này dùng để hỗ trợ bạn. Không dùng để đánh giá hay xử phạt.",
+    "condLow": "Khi gặp khó khăn, hãy nói chuyện với người phụ trách hoặc người bạn tin tưởng. Bạn cũng có thể gửi tin nhắn ở bên dưới.",
+    "condThanks": "Cảm ơn bạn đã trả lời.",
+    "stageTitle": "Ngày thứ %n kể từ khi bắt đầu",
+    "stageBefore": "Công việc sắp bắt đầu.",
+    "stageMsgs": [
+      "Chào mừng bạn. Nếu có gì không hiểu, hãy hỏi bất cứ lúc nào.",
+      "Đã một tuần, bạn vất vả rồi. Bạn có gặp khó khăn gì không? Sắp có buổi gặp mặt.",
+      "Đã một tháng. Hãy cùng người phụ trách xem phiếu lương đầu tiên.",
+      "Đã hai tháng. Bạn làm được nhiều việc hơn rồi. Hãy kiểm tra ở mục \"Học\".",
+      "Đã ba tháng. Trong buổi gặp, chúng ta sẽ nói về những việc bạn đã làm được và việc cần học tiếp.",
+      "Đã nửa năm. Hãy nói về cách nghỉ phép và kế hoạch sắp tới.",
+      "Đã mười tháng. Đây là lúc dễ mệt mỏi. Đừng cố quá sức, hãy chia sẻ với chúng tôi.",
+      "Đã một năm. Cảm ơn bạn đã làm việc chăm chỉ. Hãy cùng nhìn lại một năm và nói về năm tới."
+    ],
+    "ivTitle": "Buổi gặp mặt",
+    "ivNext": "Buổi gặp tiếp theo:",
+    "ivNote": "Ghi chép buổi gặp (bằng tiếng Nhật)"
+  },
+  "unchecked": [
+    "condDone",
+    "condLow",
+    "condName",
+    "condNeedAll",
+    "condPrivacy",
+    "condQs",
+    "condTalk",
+    "condThanks",
+    "condTitle",
+    "consent",
+    "ivNext",
+    "ivNote",
+    "ivTitle",
+    "mood",
+    "stageBefore",
+    "stageMsgs",
+    "stageTitle"
+  ]
 }

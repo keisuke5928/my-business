@@ -8,6 +8,7 @@ import { busy, flagUnclear, notChecked, showSheet, speakJa, toastBi } from "../c
 import { bi, btnBi, curLang, t, textBi, tl, trOf } from "../i18n";
 import { staffLangBar } from "./start";
 import { mmInstrBanner, mmInstrs } from "./instr";
+import { mmCondCard, mmStageCard } from "./cond";
 
 const open = new Set<string>();
 // 本人の言葉の訳がない決まりと言い方があれば、サーバーに足してもらう（言葉ごとに1回）
@@ -88,7 +89,7 @@ export function mmTalk(): HTMLElement {
     h("h2", null, bi(t("theyAsk"))), h("ul", { class: "cards" }, theirs.map((p) => item(p, false))));
 }
 
-// ---------- 今日 ----------
+// ---------- 今日（指示、今月の調子、時期と面談、今日の気分（任意）、相談） ----------
 export function mmToday(): HTMLElement {
   const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   const doneToday = S.streak?.last === day;
@@ -106,7 +107,7 @@ export function mmToday(): HTMLElement {
     catch (e) { toast("送れませんでした"); }
     busy(send as HTMLButtonElement, false);
   } });
-  return h("div", { class: "view" }, staffLangBar(), mmInstrs(), mood,
+  return h("div", { class: "view" }, staffLangBar(), mmInstrs(), mmCondCard(), mmStageCard(), mood,
     h("section", { class: "card" }, h("h2", null, bi(t("consultTitle"))), bi(t("consultNote"), "sub"), ta, h("label", { class: "check" }, anon, bi(t("anon"))), send),
     h("p", { class: "urgent" }, bi(t("urgent"))));
 }

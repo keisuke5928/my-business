@@ -7,7 +7,7 @@
     "consent": [
       "Konsultasi akan dibaca oleh penanggung jawab di tempat kerja. Anda juga bisa mengirim tanpa nama.",
       "Pertanyaan bisa dilihat semua anggota tim, tanpa nama.",
-      "Perasaan hari ini tidak ditampilkan dengan nama Anda. Penanggung jawab hanya melihat jumlah orang.",
+      "Pemeriksaan bulanan dan perasaan harian biasanya hanya ditunjukkan kepada penanggung jawab sebagai jumlah orang. Nama Anda hanya ditunjukkan jika Anda setuju.",
       "Terjemahan dibuat oleh AI. Bisa saja salah. Kalau tidak mengerti, silakan bertanya.",
       "Dalam keadaan darurat, jangan pakai aplikasi. Segera beri tahu orang terdekat (telepon 119)."
     ],
@@ -33,7 +33,7 @@
     "addPhrase": "Tambah kalimat yang ingin diketahui",
     "phrasePlaceholder": "Tulis dalam bahasa Indonesia (contoh: Ini ditaruh di mana?)",
     "tapShow": "Ketuk untuk menampilkan bahasa Jepang dengan besar.",
-    "mood": "Bagaimana perasaan Anda hari ini?",
+    "mood": "Bagaimana perasaan Anda hari ini? (Tidak wajib dijawab)",
     "moods": [
       "Baik",
       "Biasa",
@@ -83,6 +83,54 @@
     "ojt2": "Sudah melakukan bersama",
     "ojt3": "Bisa sendiri",
     "mySkills": "Yang bisa saya lakukan",
-    "notYet": "Belum"
-  }
+    "notYet": "Belum",
+    "condTitle": "Bagaimana keadaan Anda bulan ini?",
+    "condQs": [
+      "Bagaimana pekerjaan Anda?",
+      "Bagaimana kesehatan dan tidur Anda?",
+      "Bagaimana hubungan Anda dengan orang-orang di tempat kerja?",
+      "Bagaimana kehidupan sehari-hari Anda (makan, tempat tinggal, uang)?"
+    ],
+    "condTalk": "Saya ingin berbicara dengan penanggung jawab (nama Anda akan dikirim)",
+    "condDone": "Anda sudah menjawab bulan ini. Terima kasih. Kami akan bertanya lagi bulan depan.",
+    "condNeedAll": "Pilih jawaban untuk keempat pertanyaan",
+    "condName": "Penanggung jawab boleh melihat jawaban saya beserta nama saya (bisa dihentikan kapan saja)",
+    "condPrivacy": "Biasanya, penanggung jawab hanya melihat jumlah orang. Ini dipakai untuk membantu Anda. Tidak dipakai untuk penilaian atau hukuman.",
+    "condLow": "Saat merasa berat, bicaralah dengan penanggung jawab atau orang yang Anda percaya. Anda juga bisa mengirim pesan di bawah.",
+    "condThanks": "Terima kasih sudah menjawab.",
+    "stageTitle": "Hari ke-%n sejak mulai bekerja",
+    "stageBefore": "Pekerjaan akan segera dimulai.",
+    "stageMsgs": [
+      "Selamat datang. Kalau ada yang tidak dimengerti, silakan tanya kapan saja.",
+      "Sudah satu minggu, terima kasih atas kerja keras Anda. Apakah ada yang menyusahkan? Sebentar lagi ada pertemuan.",
+      "Sudah satu bulan. Mari lihat slip gaji pertama bersama penanggung jawab.",
+      "Sudah dua bulan. Pekerjaan yang bisa Anda lakukan bertambah. Mari periksa di \"Belajar\".",
+      "Sudah tiga bulan. Dalam pertemuan, kita akan bicara tentang hal yang sudah bisa Anda lakukan dan yang akan dipelajari berikutnya.",
+      "Sudah setengah tahun. Mari bicara tentang cara mengambil libur dan rencana Anda ke depan.",
+      "Sudah sepuluh bulan. Ini masa yang mudah membuat lelah. Jangan memaksakan diri, ceritakan kepada kami.",
+      "Sudah satu tahun. Terima kasih atas kerja keras Anda. Mari melihat kembali tahun ini dan bicara tentang tahun berikutnya."
+    ],
+    "ivTitle": "Pertemuan",
+    "ivNext": "Pertemuan berikutnya:",
+    "ivNote": "Catatan pertemuan (bahasa Jepang)"
+  },
+  "unchecked": [
+    "condDone",
+    "condLow",
+    "condName",
+    "condNeedAll",
+    "condPrivacy",
+    "condQs",
+    "condTalk",
+    "condThanks",
+    "condTitle",
+    "consent",
+    "ivNext",
+    "ivNote",
+    "ivTitle",
+    "mood",
+    "stageBefore",
+    "stageMsgs",
+    "stageTitle"
+  ]
 }

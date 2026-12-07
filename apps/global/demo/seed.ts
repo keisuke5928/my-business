@@ -15,4 +15,7 @@ export function seed(): void {
   }
   // 前の見本版で作った端末にも、足りない人を足す
   for (const p of PEOPLE) if (!store.get(`_claims/${p.uid}`)) { store.set(`_claims/${p.uid}`, { gteam: TEAM, grole: p.role }); store.set(`teams/${TEAM}/members/${p.uid}`, { role: p.role, nick: "", joinedAt: Date.now() }); }
+  // 入社90日・1年目の流れが見えるように、見本の外国人スタッフに入社日を入れておく（Aは35日目、Bは300日目）
+  const ago = (n: number) => new Date(Date.now() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10);
+  for (const [uid, n] of [["demo-mm", 35], ["demo-mm2", 300]] as const) { const m = store.get(`teams/${TEAM}/members/${uid}`); if (m && !m.startDate) store.update(`teams/${TEAM}/members/${uid}`, { startDate: ago(n) }); }
 }

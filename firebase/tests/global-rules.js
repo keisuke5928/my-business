@@ -118,6 +118,26 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("OJT：本人は読める。ほかの外国人スタッフと日本人スタッフは読めない", A(await get(`${t}/ojt/l01_mm1`, "mm")) && D(await get(`${t}/ojt/l01_mm1`, "mm2")) && D(await get(`${t}/ojt/l01_mm1`, "ja")));
   await put(`${t}/lessonTr/l01_my`, "owner", { lesson: "l01", lang: "my", ver: 1, title: "မ" });
   ok("教材の訳はチームの人が読める。だれも書けない（サーバーだけ）", A(await get(`${t}/lessonTr/l01_my`, "mm")) && D(await put(`${t}/lessonTr/l02_my`, "admin", { title: "x" })) && D(await get(`${t}/lessonTr/l01_my`, "other")));
+  // コンディション、同意、面談、見た記録（P0-3）
+  await put(`${t}/conditions/mm1_2026-12`, "owner", { uid: "mm1", month: "2026-12", a: [3, 1, 2, 3], talk: false, low: true, worse: false, at: now });
+  await put(`${t}/conditionStats/2026-12`, "owner", { month: "2026-12", answered: 1, low: 1, worse: 0, talk: 0, follow: 1, q1: [0, 0, 1] });
+  ok("コンディションの答えは本人だけが読める", A(await get(`${t}/conditions/mm1_2026-12`, "mm")) && A(await list(t, "conditions", "mm", ["uid", "mm1"])));
+  ok("コンディションの答えは、担当者も現場リーダーもほかの人も直接は読めない", D(await get(`${t}/conditions/mm1_2026-12`, "admin")) && D(await get(`${t}/conditions/mm1_2026-12`, "lead")) && D(await get(`${t}/conditions/mm1_2026-12`, "mm2")) && D(await list(t, "conditions", "admin")));
+  ok("コンディションはだれも書けない（サーバーだけ）", D(await put(`${t}/conditions/mm1_2027-01`, "mm", { uid: "mm1", month: "2027-01", a: [3, 3, 3, 3], talk: false, at: now })));
+  ok("月ごとの人数は担当者だけが読める", A(await get(`${t}/conditionStats/2026-12`, "admin")) && D(await get(`${t}/conditionStats/2026-12`, "lead")) && D(await get(`${t}/conditionStats/2026-12`, "ja")) && D(await get(`${t}/conditionStats/2026-12`, "mm")) && D(await put(`${t}/conditionStats/2026-12`, "admin", { answered: 9 })));
+  ok("名前つきで見せる同意は、本人が付けたり外したりできる", A(await put(`${t}/private/mm1`, "mm", { condName: true, at: now })) && A(await put(`${t}/private/mm1`, "mm", { condName: false, at: now })) && A(await get(`${t}/private/mm1`, "mm")));
+  ok("同意は本人の分だけ。担当者がかわりに付けることはできない。ほかの人は読めない", D(await put(`${t}/private/mm2`, "mm", { condName: true, at: now })) && D(await put(`${t}/private/mm1`, "admin", { condName: true, at: now })) && D(await get(`${t}/private/mm1`, "admin")) && D(await get(`${t}/private/mm1`, "lead")));
+  ok("同意に、決まっていない項目は入れられない", D(await put(`${t}/private/mm1`, "mm", { condName: true, at: now, visa: "x" })));
+  const iv = { uid: "mm1", step: 7, date: "2026-12-10", done: false, note: "", by: "ad1", at: now };
+  ok("担当者は面談の予定を入れ、記録できる", A(await put(`${t}/interviews/v1`, "admin", iv)) && A(await put(`${t}/interviews/v1`, "admin", { ...iv, done: true, note: "仕事になれてきた" })));
+  ok("面談は、現場リーダー、日本人スタッフ、本人は書けない", D(await put(`${t}/interviews/v2`, "lead", { ...iv, by: "ld1" })) && D(await put(`${t}/interviews/v2`, "ja", { ...iv, by: "ja1" })) && D(await put(`${t}/interviews/v2`, "mm", { ...iv, by: "mm1" })));
+  ok("面談は外国人スタッフの分だけ。日付の形が決まっている", D(await put(`${t}/interviews/v3`, "admin", { ...iv, uid: "ja1" })) && D(await put(`${t}/interviews/v3`, "admin", { ...iv, date: "12/10" })));
+  ok("面談の記録：本人と担当者は読める", A(await get(`${t}/interviews/v1`, "mm")) && A(await list(t, "interviews", "mm", ["uid", "mm1"])) && A(await get(`${t}/interviews/v1`, "admin")));
+  ok("面談の記録：現場リーダー、日本人スタッフ、ほかの外国人スタッフは読めない", D(await get(`${t}/interviews/v1`, "lead")) && D(await get(`${t}/interviews/v1`, "ja")) && D(await get(`${t}/interviews/v1`, "mm2")) && D(await list(t, "interviews", "lead")));
+  ok("担当者は入社日を入れられる（外国人スタッフの分だけ）", A(await patch(`${t}/members/mm1`, "admin", { startDate: "2026-11-03" })) && D(await patch(`${t}/members/ja1`, "admin", { startDate: "2026-11-03" })) && D(await patch(`${t}/members/mm1`, "admin", { startDate: "11/3" })));
+  ok("入社日は、本人や現場リーダーは入れられない。担当者もほかの項目は変えられない", D(await patch(`${t}/members/mm1`, "mm", { startDate: "2026-01-01" })) && D(await patch(`${t}/members/mm1`, "lead", { startDate: "2026-01-01" })) && D(await patch(`${t}/members/mm1`, "admin", { role: "admin" })));
+  ok("見た記録：担当者が残せる。読めるのは担当者だけ", A(await put(`${t}/accessLogs/a1`, "admin", { what: "consults", target: "", by: "ad1", at: now })) && A(await get(`${t}/accessLogs/a1`, "admin")) && D(await get(`${t}/accessLogs/a1`, "lead")));
+  ok("見た記録は、直せない、消せない。ほかの人の名前で残せない", D(await patch(`${t}/accessLogs/a1`, "admin", { at: 1 })) && D(await del(`${t}/accessLogs/a1`, "admin")) && D(await put(`${t}/accessLogs/a2`, "admin", { what: "consults", target: "", by: "x", at: now })) && D(await put(`${t}/accessLogs/a3`, "lead", { what: "consults", target: "", by: "ld1", at: now })));
   // 名前、コード
   ok("自分の呼び名と同意は書ける", A(await patch(`${t}/members/mm1`, "mm", { nick: "ミン", consentAt: now })));
   ok("自分の言葉とふりがなの設定は書ける", A(await patch(`${t}/members/mm1`, "mm", { nick: "ミン", lang: "vi", ruby: false })));

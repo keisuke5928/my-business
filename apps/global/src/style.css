@@ -190,3 +190,14 @@ ul.ngs li::before{content:"× ";color:var(--warn);font-weight:700}
 .cell.lv3 i{color:var(--surface)}
 .legend{list-style:none;padding:0;margin:10px 0 0;font-size:.8rem;color:var(--muted);columns:2;column-gap:12px}
 .guide{margin-top:24px}
+/* P0-3：今月の調子、今日やること、スタッフ */
+.condqs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.condqs>li{display:flex;flex-direction:column;gap:6px}
+.moods.small .mood{min-height:64px;padding:6px 4px}
+.moods.small .mood .face{font-size:1.3rem}
+.mood.on{border:2px solid var(--main);background:var(--main-soft)}
+.todo li{padding:4px 0}
+.todo li.hot,.todo li.hot .link{color:var(--warn);font-weight:700}
+.staffrow{cursor:pointer}
+.plain .low{color:var(--warn);font-weight:700}
+.todo .link{display:block;width:100%;padding:0;text-align:left;font:inherit}

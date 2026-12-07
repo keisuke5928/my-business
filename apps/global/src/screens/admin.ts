@@ -5,6 +5,7 @@ import { S, mmMembers, ref, rerender, understoodCount } from "../state";
 import { fmtDate, h, toast } from "../ui";
 import { J } from "../common";
 import { langName } from "../lib/ai";
+import { adminAccess, adminCond, adminStaff, adminTodo, logView } from "./cond";
 
 const RISK: Record<string, string> = { allergy: "アレルギー", body: "けが・体調", money: "お金", guest: "お客様とのトラブル", harass: "ハラスメント", disaster: "災害", quit: "辞めたい気持ち" };
 let codes: Record<string, string> | null = null, loadingCodes = false;
@@ -21,13 +22,14 @@ export function adminTeam(): HTMLElement {
   const last7 = S.moods.slice(-7), alert = S.moods.length ? S.moods[S.moods.length - 1].alert : 0;
   const newConsults = S.consults.filter((c) => c.status === "new").length;
   return h("div", { class: "view" },
-    h("section", { class: "hero" }, h("h1", null, "チームの様子"), h("p", { class: "sub" }, `外国人スタッフ ${n}人、日本人スタッフ ${ja}人、現場リーダー ${leaders}人`)),
+    h("section", { class: "hero" }, h("h1", null, "今日"), h("p", { class: "sub" }, `外国人スタッフ ${n}人、日本人スタッフ ${ja}人、現場リーダー ${leaders}人`)),
+    adminTodo(), adminCond(), adminStaff(),
     alert ? h("p", { class: "warnbox", id: "moodalert" }, J.moodAlert.replace("{n}", String(alert))) : null,
     h("div", { class: "kpis" },
       h("div", { class: "kpi" }, h("b", null, `${rate}%`), h("span", null, "決まりの「わかった」")),
       h("div", { class: "kpi" }, h("b", null, String(S.questions.filter((q) => !q.answerJa).length)), h("span", null, "答えを待つ質問")),
       h("div", { class: "kpi" }, h("b", null, String(newConsults)), h("span", null, "新しい相談"))),
-    h("section", { class: "card" }, h("h2", null, "今日の気分（人数だけ）"),
+    h("section", { class: "card" }, h("h2", null, "今日の気分（答えるかは自由。人数だけ）"),
       last7.length ? h("table", { class: "moodtable" }, h("tr", null, h("th", null, "日"), h("th", null, "よい"), h("th", null, "ふつう"), h("th", null, "よくない")),
         last7.map((m) => h("tr", null, h("td", null, m.id.slice(5).replace("-", "/")), h("td", null, String(m.n3 || 0)), h("td", null, String(m.n2 || 0)), h("td", { class: m.n1 ? "low" : "" }, String(m.n1 || 0)))))
         : h("p", { class: "empty" }, "まだありません。")),
@@ -39,10 +41,14 @@ export function adminTeam(): HTMLElement {
     h("section", { class: "card", id: "codes" }, h("h2", null, "チームに入るコード"),
       codes ? h("ol", { class: "plain" }, h("li", null, "外国人スタッフ：", h("code", { id: "code-mm" }, codes.mm)), h("li", null, "日本人スタッフ：", h("code", { id: "code-ja" }, codes.ja)), h("li", null, "現場リーダー：", h("code", { id: "code-leader" }, codes.leader || "")), h("li", null, "担当者：", h("code", { id: "code-admin" }, codes.admin))) : h("p", null, "読み込んでいます…"),
       h("p", { class: "sub" }, "コードを知っている人は、だれでもチームに入れます。辞めた人がいるときや、外にもれたときは、作り直してください。"),
-      h("button", { class: "btn ghost", onclick: () => { if (confirm("コードを作り直しますか？前のコードは使えなくなります。")) void loadCodes(true); } }, "コードを作り直す")));
+      h("button", { class: "btn ghost", onclick: () => { if (confirm("コードを作り直しますか？前のコードは使えなくなります。")) void loadCodes(true); } }, "コードを作り直す")),
+    adminAccess());
 }
 
+let consultsLogged = "";
 export function adminConsults(): HTMLElement {
+  // 相談を開いたら、見た記録を残す（開くたびではなく、画面を開いた回ごと）
+  if (consultsLogged !== S.uid) { consultsLogged = S.uid; logView("consults", ""); }
   return h("div", { class: "view" }, h("h1", null, "相談"), h("p", { class: "sub" }, "外国人スタッフの相談を、日本語に訳したものです。印は、AIが内容から付けた目安です。"),
     S.consults.length ? h("ul", { class: "cards" }, S.consults.map((c) => h("li", { class: `card consult ${c.status}` },
       h("div", { class: "row wrap" }, h("span", { class: "sub" }, `${fmtDate(c.at)}　${c.anon ? "名前なし" : c.nick || "名前の入力なし"}`), c.risk ? h("span", { class: "tag danger" }, RISK[c.risk] || c.risk) : null, c.status === "done" ? h("span", { class: "tag ok" }, "対応済み") : null),

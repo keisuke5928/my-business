@@ -3,11 +3,13 @@
 // 役割の名前：mm＝外国人スタッフ（はじめミャンマー語だけだった名残。今はどの言葉の人も mm）、ja＝日本人スタッフ、leader＝現場リーダー、admin＝支配人・人事・教育担当。
 import { collection, doc, onSnapshot, query, where, type Unsubscribe } from "firebase/firestore";
 import type { LessonText, QuizItem } from "./lib/ai";
+import type { Interview } from "./lib/program";
 import { db } from "./fb";
 
 export type Role = "mm" | "ja" | "leader" | "admin";
 export type TrMap = Record<string, { text: string; why?: string; back?: string }>;
-export interface Member { id: string; role: Role; nick: string; joinedAt: number; consentAt?: number; lang?: string; ruby?: boolean; }
+// startDate は入社日（"YYYY-MM-DD"）。担当者が入れる。入社90日・1年目の流れに使う
+export interface Member { id: string; role: Role; nick: string; joinedAt: number; consentAt?: number; lang?: string; ruby?: boolean; startDate?: string; }
 export interface Rule { id: string; ja: string; why: string; tr: TrMap; checked: Record<string, boolean>; at: number; }
 export interface Phrase { id: string; ja: string; tr: TrMap; from: "ja" | "mm"; src?: string; srcLang?: string; checked: Record<string, boolean>; at: number; }
 export interface Question { id: string; ruleId: string; text: string; lang: string; ja: string; by: string; at: number; answerJa?: string; answerTr?: TrMap; answeredAt?: number; }
@@ -24,6 +26,13 @@ export interface InstrRead { id: string; instr: string; uid: string; sender: str
 export interface LessonResult { id: string; uid: string; lesson: string; correct: number; total: number; at: number; }
 export interface Ojt { id: string; uid: string; lesson: string; level: 1 | 2 | 3; by: string; at: number; }
 export interface Streak { last: string; level: number; lowRun: number; }
+// 月1回のコンディション（P0-3）。本人だけが読める。担当者は人数（CondStat）だけ。名前つきは本人が同意したときだけ、サーバー（glbCondNamed）を通して見る
+export interface Condition { id: string; uid: string; month: string; a: number[]; talk: boolean; low: boolean; worse: boolean; at: number; }
+export interface CondStat { id: string; month: string; answered: number; low: number; worse: number; talk: number; follow: number; q1?: number[]; q2?: number[]; q3?: number[]; q4?: number[]; }
+// 本人の、目的ごとの同意（いつでも取り消せる）。condName：コンディションを名前つきで担当者に見せてよい
+export interface Priv { condName?: boolean; at?: number; }
+// だれが、いつ、何を見たか（相談、コンディション、面談の記録）
+export interface AccessLog { id: string; what: string; target: string; by: string; at: number; n?: number; }
 
 export const S = {
   uid: "", role: null as Role | null, team: "", operator: false, loaded: false,
@@ -31,6 +40,7 @@ export const S = {
   understood: {} as Record<string, Record<string, number>>, consults: [] as Consult[], moods: [] as Mood[], troubles: [] as Trouble[], flags: [] as Flag[],
   aiLogs: [] as AiLog[], streak: null as Streak | null, instrs: [] as Instruction[], instrReads: [] as InstrRead[],
   lessonRes: [] as LessonResult[], ojt: [] as Ojt[], lessonTr: {} as Record<string, LessonText>,
+  conds: [] as Condition[], condStats: [] as CondStat[], priv: null as Priv | null, interviews: [] as Interview[], accessLogs: [] as AccessLog[],
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -85,6 +95,17 @@ export function watchTeam(): void {
   qOn<LessonResult>([lead ? query(lr) : query(lr, where("uid", "==", S.uid))], (v) => { S.lessonRes = v; });
   qOn<Ojt>([lead ? query(oc) : query(oc, where("uid", "==", S.uid))], (v) => { S.ojt = v; });
   subs.push(onSnapshot(col("lessonTr"), (s) => { const m: Record<string, LessonText> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data() as LessonText; }); S.lessonTr = m; rer(); }, () => {}));
+  // コンディション、同意、面談（P0-3）。現場リーダーと日本人スタッフは読まない
+  if (S.role === "mm") {
+    qOn<Condition>([query(col("conditions"), where("uid", "==", S.uid))], (v) => { S.conds = v; });
+    subs.push(onSnapshot(ref(`private/${S.uid}`), (s) => { const d = s as unknown as { exists: () => boolean; data: () => Priv }; S.priv = d.exists() ? d.data() : {}; rer(); }, () => {}));
+    qOn<Interview>([query(col("interviews"), where("uid", "==", S.uid))], (v) => { S.interviews = v; });
+  }
+  if (S.role === "admin") {
+    on("conditionStats", (v: CondStat[]) => { S.condStats = v.sort((a, b) => a.id.localeCompare(b.id)); });
+    on("interviews", (v: Interview[]) => { S.interviews = v; });
+    subs.push(onSnapshot(col("accessLogs"), (s) => { S.accessLogs = rows<AccessLog>(s as never).reverse().slice(0, 20); rer(); }, () => {}));
+  }
   if (isStaffSide(S.role)) { on("troubles", (v: Trouble[]) => { S.troubles = v; }); on("flags", (v: Flag[]) => { S.flags = v; }); }
 }
 export const readOf = (instrId: string, uid = S.uid): InstrRead | undefined => S.instrReads.find((r) => r.instr === instrId && r.uid === uid);

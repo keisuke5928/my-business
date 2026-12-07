@@ -6,7 +6,9 @@
 //   glbLessonTr   : 教材を本人の言葉に訳して残す（言葉ごとに1回。教材を直したら作り直す）
 //   glbFill       : 本人の言葉の訳がない決まりと言い方を、訳して足す
 //   glbConsult    : 外国人スタッフの相談を訳して、担当者に届ける（名前を伏せることもできる）
-//   glbCheckin    : 外国人スタッフの今日の気分。担当者には人数だけを見せる
+//   glbCheckin    : 外国人スタッフの今日の気分（答えるかは自由）。担当者には人数だけを見せる
+//   glbCondition  : 月1回のコンディション（4問）。本人の答えは本人だけ。担当者には人数だけ
+//   glbCondNamed  : 担当者が、名前つきのコンディションを見る（本人が同意した人と、話したい人だけ）。見た記録を残す
 import { onCall, HttpsError, CallableRequest } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { defineSecret, defineString } from "firebase-functions/params";
@@ -17,7 +19,7 @@ import { randomBytes } from "node:crypto";
 import { prompt, userText, clean, cleanLangs, cleanLevel, parseJsonText, sampleInstr, lessonPlain, lessonPrompt, cleanLessonTr, sampleLessonTr, LANGS, type AiKind, type LessonSrc } from "./shared/ai";
 import lessonsCfg from "./config/lessons.json";
 import { dangerKind } from "./shared/danger";
-import { FILL_MAX, LIMITS, ROLES, STAFF_SIDE, makeCode, moodPatch, nextStreak, type Streak } from "./shared/team";
+import { FILL_MAX, LIMITS, ROLES, STAFF_SIDE, cleanAnswers, condFlags, condPatch, makeCode, monthOf, moodPatch, nextStreak, prevMonth, type Streak } from "./shared/team";
 import aiCfg from "./config/ai.json";
 
 initializeApp();
@@ -201,4 +203,39 @@ export const glbCheckin = onCall(async (req) => {
   });
   need(ok, "failed-precondition", "今日は、もう答えました");
   return { ok: true };
+});
+
+// ---------- 月1回のコンディション（P0-3） ----------
+// 本人の答え（conditions）は本人だけが読める。担当者は月ごとの人数（conditionStats）だけ。
+export const glbCondition = onCall(async (req) => {
+  const m = await member(req, ["mm"]);
+  const a = cleanAnswers((req.data || {}).a), talk = (req.data || {}).talk === true;
+  need(a, "invalid-argument", "4つ全部選んでください");
+  const month = monthOf(Date.now()), base = `teams/${m.team}`;
+  const cRef = db().doc(`${base}/conditions/${m.uid}_${month}`), pRef = db().doc(`${base}/conditions/${m.uid}_${prevMonth(month)}`), sRef = db().doc(`${base}/conditionStats/${month}`);
+  const ok = await db().runTransaction(async (tx) => {
+    const [c, p, s] = await Promise.all([tx.get(cRef), tx.get(pRef), tx.get(sRef)]);
+    if (c.exists) return false;
+    const f = condFlags(a, p.exists ? cleanAnswers(p.get("a")) : null, talk);
+    tx.set(cRef, { uid: m.uid, month, a, ...f, at: Date.now() });
+    tx.set(sRef, condPatch(s.exists ? s.data()! : null, month, a, f));
+    return true;
+  });
+  need(ok, "failed-precondition", "今月は、もう答えました");
+  return { ok: true };
+});
+// 名前つきで見られるのは、本人が「名前つきで見せていい」を選んでいる人（答えも見える）と、「話したい」を選んだ人（答えは見えない）だけ。
+// 同意はその場で確かめるので、本人が取り消すと、すぐに見えなくなる。開いたら見た記録を残す。
+export const glbCondNamed = onCall(async (req) => {
+  const m = await member(req, ["admin"]);
+  const q = str((req.data || {}).month, 7), month = /^\d{4}-\d{2}$/.test(q) ? q : monthOf(Date.now()), base = `teams/${m.team}`;
+  const list: Record<string, unknown>[] = [];
+  for (const d of (await db().collection(`${base}/conditions`).where("month", "==", month).get()).docs) {
+    const uid = String(d.get("uid")), p = await db().doc(`${base}/private/${uid}`).get(), mem = await db().doc(`${base}/members/${uid}`).get();
+    const ok = p.exists && p.get("condName") === true, talk = d.get("talk") === true;
+    if (!mem.exists || (!ok && !talk)) continue;
+    list.push({ uid, nick: String(mem.get("nick") || ""), talk, ...(ok ? { a: d.get("a"), low: d.get("low") === true, worse: d.get("worse") === true } : {}) });
+  }
+  await db().collection(`${base}/accessLogs`).add({ what: "condition", target: month, by: m.uid, at: Date.now(), n: list.length });
+  return { month, list };
 });

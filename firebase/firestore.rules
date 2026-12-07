@@ -142,10 +142,13 @@ service cloud.firestore {
       allow read: if gIn(t);
       match /members/{uid} {
         allow read: if gIn(t);
-        allow update: if gIn(t) && uid == request.auth.uid && changed().hasOnly(['nick', 'consentAt', 'lang', 'ruby'])
+        allow update: if (gIn(t) && uid == request.auth.uid && changed().hasOnly(['nick', 'consentAt', 'lang', 'ruby'])
           && request.resource.data.nick is string && request.resource.data.nick.size() <= 20
           && (!('lang' in request.resource.data) || (request.resource.data.lang is string && request.resource.data.lang.size() <= 5))
-          && (!('ruby' in request.resource.data) || request.resource.data.ruby is bool);
+          && (!('ruby' in request.resource.data) || request.resource.data.ruby is bool))
+          // 入社日（入社90日・1年目の流れ）：担当者が、外国人スタッフの分だけ入れる
+          || (gRole(t, ['admin']) && resource.data.role == 'mm' && changed().hasOnly(['startDate'])
+            && request.resource.data.startDate is string && request.resource.data.startDate.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$'));
       }
       // 決まり：日本の側（日本人スタッフ、現場リーダー、担当者）が足す。直すと、確認済みは外れる
       match /rules/{id} {
@@ -187,6 +190,36 @@ service cloud.firestore {
       }
       match /moods/{day} {
         allow read: if gRole(t, ['admin']);
+      }
+      // 本人の、目的ごとの同意（condName：コンディションを名前つきで担当者に見せてよい）。本人だけが読み書きする。いつでも取り消せる
+      match /private/{uid} {
+        allow read: if gIn(t) && uid == request.auth.uid;
+        allow create, update: if gRole(t, ['mm']) && uid == request.auth.uid && onlyKeys(['condName', 'at'])
+          && request.resource.data.condName is bool && request.resource.data.at is int;
+      }
+      // 月1回のコンディション：書くのはサーバー。本人の答えは本人だけが読める（担当者も直接は読めない。名前つきは glbCondNamed を通す）
+      match /conditions/{id} {
+        allow read: if gIn(t) && resource.data.uid == request.auth.uid;
+      }
+      // 月ごとの人数：担当者だけ（現場リーダーも読めない）
+      match /conditionStats/{month} {
+        allow read: if gRole(t, ['admin']);
+      }
+      // 面談：担当者が予定を入れ、記録する。読めるのは本人と担当者だけ（現場リーダー、日本人スタッフは読めない）
+      match /interviews/{id} {
+        allow read: if gIn(t) && (resource.data.uid == request.auth.uid || gRole(t, ['admin']));
+        allow create, update: if gRole(t, ['admin']) && mine() && onlyKeys(['uid', 'step', 'date', 'done', 'note', 'by', 'at'])
+          && request.resource.data.date is string && request.resource.data.date.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+          && request.resource.data.step is int && request.resource.data.done is bool
+          && request.resource.data.note is string && request.resource.data.note.size() <= 2000
+          && get(/databases/$(database)/documents/teams/$(t)/members/$(request.resource.data.uid)).data.role == 'mm';
+        allow delete: if gRole(t, ['admin']);
+      }
+      // 見た記録：担当者が、相談や面談の記録を開いたときに残す（名前つきのコンディションはサーバーが残す）。直したり消したりはできない
+      match /accessLogs/{id} {
+        allow read: if gRole(t, ['admin']);
+        allow create: if gRole(t, ['admin']) && mine() && onlyKeys(['what', 'target', 'by', 'at'])
+          && request.resource.data.what in ['consults', 'interview'] && request.resource.data.target is string && request.resource.data.target.size() <= 40;
       }
       // すれちがいの記録：日本の側だけ
       match /troubles/{id} {
