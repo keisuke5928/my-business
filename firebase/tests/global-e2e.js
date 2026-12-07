@@ -173,6 +173,14 @@ async function callFn(name, token, data) {
     await mm.waitForSelector("[data-term]", { timeout: 10000 });
     ok("担当者が確かめると、言葉の説明が出る（ミャンマー語、未確認の印つき）", (await mm.$$("[data-term]")).length === 14 && /基本給/.test(await mm.textContent("#payslip")) && !!(await mm.$("#payslip .tag.warn")));
     ok("宿が登録した登録支援機関が出る", /見本登録支援機関/.test(await mm.textContent("#supportorg"))); await shot(mm, "g11-mm-life");
+    // 地域生活ガイドと指さしカード（P1-7）
+    ok("地域ガイドは、のせる前は「まだありません」", !!(await mm.$("#guideempty")));
+    await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector("#pladd", { timeout: 10000 });
+    await ad.selectOption("#plkind", "hospital"); await ad.fill("#plname", "見本クリニック"); await ad.fill("#pltel", "0000-11-2222"); await ad.fill("#plhours", "9:00〜17:00"); await ad.fill("#plurl", "https://example.com/map"); await ad.click("#pladd");
+    await mm.waitForSelector("#guide [data-place]", { timeout: 10000 });
+    ok("担当者がのせると、外国人スタッフの「生活」に出る（電話と地図）", /見本クリニック/.test(await mm.textContent("#guide")) && !!(await mm.$('#guide a[href^="tel:"]')));
+    await mm.click('[data-cgroup="hospital"] summary'); await mm.click('[data-pcard="h3"]'); await mm.waitForSelector("#showsheet");
+    ok("指さしカードを押すと、日本語が大きく出る", /ここが痛いです/.test(await mm.textContent("#showsheet .big"))); await shot(mm, "g15-mm-card"); await mm.click("#showsheet .btn:not(.ghost)");
     // 在留期限のリマインダー（P1-9）
     await mm.fill("#visaexp", jst(-50)); await mm.click("#visasave"); await mm.waitForSelector("#visaalert", { timeout: 10000 });
     ok("在留期限が近いと、本人に知らせが出る（あと50日）", /50/.test(await mm.textContent("#visaalert")));

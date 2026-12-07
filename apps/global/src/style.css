@@ -203,6 +203,11 @@ ul.ngs li::before{content:"× ";color:var(--warn);font-weight:700}
 .cats .btn.on *{color:inherit}
 #catwins{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
 #crisis{margin-top:8px}
+.pgroup{margin-top:8px}
+.pgroup summary{font-weight:700;padding:8px 0;cursor:pointer}
+.pgroup summary > *{display:inline-block;vertical-align:top;margin-left:4px}
+.pcard{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+#guideset input,#guideset select{margin-top:6px}
 .hrs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hrs .hr{min-height:64px;text-align:left}
 .card.hot{border-color:var(--warn)}

@@ -1,0 +1,33 @@
+{
+  "_note": "P1-7 指さしカード。AIは使わない固定の文。日本語を大きく出して、相手に見せる。病院の文は、伝えるための文だけ（病気の見立てや薬のことは書かない）。訳は、その言葉が分かる人が確かめたら checkedLangs を true にする。",
+  "updated": "2026-12-07",
+  "checkedLangs": { "en": false, "vi": false, "id": false, "my": false, "ne": false },
+  "groups": [
+    { "id": "hospital", "icon": "🏥", "items": [
+      { "id": "h1", "ja": "日本語が少ししか話せません。ゆっくり、やさしい日本語で話してください。", "tr": { "en": "I speak only a little Japanese. Please speak slowly, in easy Japanese.", "vi": "Tôi chỉ nói được một chút tiếng Nhật. Xin hãy nói chậm, bằng tiếng Nhật dễ hiểu.", "id": "Saya hanya bisa sedikit bahasa Jepang. Tolong bicara pelan-pelan dengan bahasa Jepang yang mudah.", "my": "ဂျပန်စကား နည်းနည်းပဲ ပြောတတ်ပါတယ်။ ဖြည်းဖြည်းနဲ့ လွယ်တဲ့ ဂျပန်စကားနဲ့ ပြောပေးပါ။", "ne": "म अलिअलि मात्र जापानी बोल्छु। कृपया बिस्तारै, सजिलो जापानीमा बोल्नुहोस्।" } },
+      { "id": "h2", "ja": "通訳を使えますか。", "tr": { "en": "Can I use an interpreter?", "vi": "Tôi có thể dùng phiên dịch không?", "id": "Apakah saya bisa memakai penerjemah?", "my": "စကားပြန် သုံးလို့ရမလား။", "ne": "के म दोभाषे प्रयोग गर्न सक्छु?" } },
+      { "id": "h3", "ja": "ここが痛いです。", "tr": { "en": "It hurts here.", "vi": "Tôi đau ở đây.", "id": "Sakit di sini.", "my": "ဒီနေရာ နာပါတယ်။", "ne": "यहाँ दुख्छ।" } },
+      { "id": "h4", "ja": "熱があります。", "tr": { "en": "I have a fever.", "vi": "Tôi bị sốt.", "id": "Saya demam.", "my": "အဖျားရှိပါတယ်။", "ne": "मलाई ज्वरो छ।" } },
+      { "id": "h5", "ja": "気分が悪いです。", "tr": { "en": "I feel sick.", "vi": "Tôi thấy không khỏe.", "id": "Saya merasa tidak enak badan.", "my": "နေမကောင်းဘူးလို့ ခံစားရပါတယ်။", "ne": "मलाई सन्चो छैन।" } },
+      { "id": "h6", "ja": "アレルギーがあります。紙に書きます。", "tr": { "en": "I have an allergy. I will write it on paper.", "vi": "Tôi bị dị ứng. Tôi sẽ viết ra giấy.", "id": "Saya punya alergi. Saya akan menulisnya di kertas.", "my": "ဓာတ်မတည့်တာ ရှိပါတယ်။ စာရွက်ပေါ်မှာ ရေးပြပါမယ်။", "ne": "मलाई एलर्जी छ। म कागजमा लेख्छु।" } },
+      { "id": "h7", "ja": "保険のカードを持っています。", "tr": { "en": "I have my health insurance card.", "vi": "Tôi có thẻ bảo hiểm y tế.", "id": "Saya punya kartu asuransi kesehatan.", "my": "ကျန်းမာရေး အာမခံကတ် ပါပါတယ်။", "ne": "मसँग स्वास्थ्य बीमा कार्ड छ।" } },
+      { "id": "h8", "ja": "薬の飲み方を、紙に書いてください。", "tr": { "en": "Please write down how to take the medicine.", "vi": "Xin hãy viết cách uống thuốc ra giấy.", "id": "Tolong tuliskan cara minum obatnya.", "my": "ဆေးသောက်ပုံကို စာရွက်ပေါ်မှာ ရေးပေးပါ။", "ne": "औषधि कसरी खाने, कागजमा लेखिदिनुहोस्।" } }
+    ] },
+    { "id": "city", "icon": "🏛", "items": [
+      { "id": "c1", "ja": "日本語が少ししか話せません。外国語で話せる人はいますか。", "tr": { "en": "I speak only a little Japanese. Is there someone who speaks a foreign language?", "vi": "Tôi chỉ nói được một chút tiếng Nhật. Có ai nói được tiếng nước ngoài không?", "id": "Saya hanya bisa sedikit bahasa Jepang. Apakah ada orang yang bisa bahasa asing?", "my": "ဂျပန်စကား နည်းနည်းပဲ ပြောတတ်ပါတယ်။ နိုင်ငံခြားဘာသာစကား ပြောတတ်တဲ့သူ ရှိပါသလား။", "ne": "म अलिअलि मात्र जापानी बोल्छु। विदेशी भाषा बोल्ने कोही हुनुहुन्छ?" } },
+      { "id": "c2", "ja": "引っ越しました。住所の届け出をしたいです。", "tr": { "en": "I moved. I want to register my address.", "vi": "Tôi đã chuyển nhà. Tôi muốn đăng ký địa chỉ.", "id": "Saya sudah pindah. Saya ingin mendaftarkan alamat.", "my": "အိမ်ပြောင်းခဲ့ပါတယ်။ လိပ်စာ မှတ်ပုံတင်ချင်ပါတယ်။", "ne": "म सरेँ। ठेगाना दर्ता गर्न चाहन्छु।" } },
+      { "id": "c3", "ja": "住民税のことを聞きたいです。", "tr": { "en": "I want to ask about resident tax.", "vi": "Tôi muốn hỏi về thuế cư trú.", "id": "Saya ingin bertanya tentang pajak penduduk.", "my": "နေထိုင်သူ အခွန်အကြောင်း မေးချင်ပါတယ်။", "ne": "म बासिन्दा करबारे सोध्न चाहन्छु।" } },
+      { "id": "c4", "ja": "この紙の書き方を教えてください。", "tr": { "en": "Please tell me how to fill in this form.", "vi": "Xin hãy chỉ tôi cách điền tờ giấy này.", "id": "Tolong ajari saya cara mengisi formulir ini.", "my": "ဒီစာရွက်ကို ဘယ်လိုဖြည့်ရမလဲ ပြောပြပေးပါ။", "ne": "यो फारम कसरी भर्ने, सिकाइदिनुहोस्।" } },
+      { "id": "c5", "ja": "在留カードを持っています。", "tr": { "en": "I have my residence card.", "vi": "Tôi có thẻ lưu trú.", "id": "Saya membawa kartu izin tinggal.", "my": "နေထိုင်ခွင့်ကတ် ပါပါတယ်။", "ne": "मसँग निवास कार्ड छ।" } },
+      { "id": "c6", "ja": "どの窓口に行けばいいですか。", "tr": { "en": "Which counter should I go to?", "vi": "Tôi nên đến quầy nào?", "id": "Saya harus pergi ke loket mana?", "my": "ဘယ်ကောင်တာကို သွားရမလဲ။", "ne": "म कुन काउन्टरमा जानुपर्छ?" } }
+    ] },
+    { "id": "daily", "icon": "🛒", "items": [
+      { "id": "d1", "ja": "もう一度、ゆっくり言ってください。", "tr": { "en": "Please say it again slowly.", "vi": "Xin hãy nói lại chậm một lần nữa.", "id": "Tolong ucapkan sekali lagi pelan-pelan.", "my": "နောက်တစ်ခါ ဖြည်းဖြည်း ပြောပေးပါ။", "ne": "कृपया फेरि बिस्तारै भन्नुहोस्।" } },
+      { "id": "d2", "ja": "ここに行きたいです。（地図を見せます）", "tr": { "en": "I want to go here. (I will show you the map.)", "vi": "Tôi muốn đến đây. (Tôi sẽ cho xem bản đồ.)", "id": "Saya ingin pergi ke sini. (Saya tunjukkan petanya.)", "my": "ဒီနေရာကို သွားချင်ပါတယ်။ (မြေပုံ ပြပါမယ်)", "ne": "म यहाँ जान चाहन्छु। (नक्सा देखाउँछु)" } },
+      { "id": "d3", "ja": "これは何ですか。", "tr": { "en": "What is this?", "vi": "Cái này là gì?", "id": "Ini apa?", "my": "ဒါ ဘာလဲ။", "ne": "यो के हो?" } },
+      { "id": "d4", "ja": "いくらですか。", "tr": { "en": "How much is it?", "vi": "Bao nhiêu tiền?", "id": "Berapa harganya?", "my": "ဘယ်လောက်လဲ။", "ne": "कति पर्छ?" } },
+      { "id": "d5", "ja": "袋はいりません。", "tr": { "en": "I do not need a bag.", "vi": "Tôi không cần túi.", "id": "Saya tidak perlu kantong.", "my": "အိတ် မလိုပါဘူး။", "ne": "झोला चाहिँदैन।" } },
+      { "id": "d6", "ja": "道に迷いました。助けてください。", "tr": { "en": "I am lost. Please help me.", "vi": "Tôi bị lạc đường. Xin hãy giúp tôi.", "id": "Saya tersesat. Tolong bantu saya.", "my": "လမ်းပျောက်နေပါတယ်။ ကူညီပေးပါ။", "ne": "म बाटो बिराएँ। मद्दत गर्नुहोस्।" } }
+    ] }
+  ]
+}

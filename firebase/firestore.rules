@@ -200,6 +200,19 @@ service cloud.firestore {
           && (!('visaExp' in request.resource.data) || (request.resource.data.visaExp is string && (request.resource.data.visaExp == '' || request.resource.data.visaExp.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$'))))
           && request.resource.data.at is int;
       }
+      // 地域生活ガイド（P1-7）：担当者がのせる。チームの人が読む。https の地図だけ
+      match /places/{id} {
+        allow read: if gIn(t);
+        allow create, update: if gRole(t, ['admin']) && mine() && onlyKeys(['kind', 'name', 'tel', 'hours', 'note', 'url', 'by', 'at'])
+          && request.resource.data.kind in ['hospital', 'city', 'shop', 'station', 'bank', 'other']
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+          && request.resource.data.tel is string && request.resource.data.tel.size() <= 20
+          && request.resource.data.hours is string && request.resource.data.hours.size() <= 60
+          && request.resource.data.note is string && request.resource.data.note.size() <= 200
+          && request.resource.data.url is string && request.resource.data.url.size() <= 300 && (request.resource.data.url == '' || request.resource.data.url.matches('^https://.*'))
+          && request.resource.data.at is int;
+        allow delete: if gRole(t, ['admin']);
+      }
       // 在留期限（P1-9）：本人が「担当者にも知らせる」にしたときだけ、本人が書く。読むのは本人と担当者だけ。日だけ（番号は入れられない）
       match /visas/{uid} {
         allow read: if gIn(t) && (uid == request.auth.uid || gRole(t, ['admin']));

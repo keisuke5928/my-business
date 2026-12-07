@@ -32,6 +32,9 @@ export interface CondStat { id: string; month: string; answered: number; low: nu
 // 本人の、目的ごとの同意（いつでも取り消せる）。condName：コンディションを名前つきで担当者に見せてよい
 // visaExp：在留期限（日だけ。カードの番号は持たない）。visaShare：担当者にも知らせる（visas/{uid} に写す）
 export interface Priv { condName?: boolean; visaExp?: string; visaShare?: boolean; at?: number; }
+// 地域生活ガイド（P1-7）：担当者が入れる、まわりの公共の場所やだれでも使える店。kind は PLACE_KINDS の1つ
+export const PLACE_KINDS = ["hospital", "city", "shop", "station", "bank", "other"] as const;
+export interface Place { id: string; kind: string; name: string; tel: string; hours: string; note: string; url: string; by: string; at: number; }
 export interface Visa { id: string; exp: string; at: number; }
 // だれが、いつ、何を見たか（相談、コンディション、面談の記録）
 // チームの設定（P0-4）。support：宿が登録した登録支援機関。payslip：担当者が給与明細ガイドのどの版を確かめたか
@@ -48,7 +51,7 @@ export const S = {
   aiLogs: [] as AiLog[], streak: null as Streak | null, instrs: [] as Instruction[], instrReads: [] as InstrRead[],
   lessonRes: [] as LessonResult[], ojt: [] as Ojt[], lessonTr: {} as Record<string, LessonText>,
   conds: [] as Condition[], condStats: [] as CondStat[], priv: null as Priv | null, interviews: [] as Interview[], accessLogs: [] as AccessLog[],
-  support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[],
+  support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[], places: [] as Place[],
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -117,6 +120,7 @@ export function watchTeam(): void {
   }
   // 報連相：本人は自分の分。日本の側は、この2日の分
   qOn<Report>([S.role === "mm" ? query(col("reports"), where("by", "==", S.uid)) : query(col("reports"), where("at", ">=", Date.now() - 2 * 86400000))], (v) => { S.reports = v; });
+  on("places", (v: Place[]) => { S.places = v; });
   // 設定（チームの人が読む。書くのは担当者）
   subs.push(onSnapshot(col("settings"), (s) => { const m: Record<string, unknown> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data(); }); S.support = (m.support as Support) || null; S.payOk = (m.payslip as PayOk) || null; rer(); }, () => {}));
   if (isStaffSide(S.role)) { on("troubles", (v: Trouble[]) => { S.troubles = v; }); on("flags", (v: Flag[]) => { S.flags = v; }); }

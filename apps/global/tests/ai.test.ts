@@ -5,6 +5,8 @@ import { dangerKind } from "../src/lib/danger";
 import { nextStreak, moodPatch, makeCode, ROLES, cleanAnswers, condFlags, condPatch, monthOf, prevMonth, needsFollow } from "../src/lib/team";
 import reminders from "../config/reminders.json";
 import consultCfg from "../config/consult.json";
+import cards from "../config/cards.json";
+import { PLACE_KINDS } from "../src/state";
 import { CATS, cleanCat, crisisKind } from "../src/lib/crisis";
 import L_ja from "../config/lang/ja.json";
 import L_en from "../config/lang/en.json";
@@ -141,6 +143,13 @@ describe("月1回のコンディションと、入社90日・1年目（P0-3）",
   });
   it("確認のあとに足した文言は、言葉ごとに「未確認の鍵」に入っている", () => {
     for (const f of Object.values(FILES) as unknown as { unchecked?: string[]; strings: object }[]) { expect(f.unchecked).toContain("condQs"); for (const k of f.unchecked!) expect(Object.keys(f.strings)).toContain(k); }
+  });
+});
+describe("指さしカードと地域ガイド（P1-7）", () => {
+  it("カードは全部の言葉の訳がある。AIを使わない固定の文。病気の見立てや薬の名前はない", () => {
+    const ids = cards.groups.flatMap((g) => g.items.map((x) => x.id)); expect(new Set(ids).size).toBe(ids.length);
+    for (const g of cards.groups) for (const x of g.items) { for (const c of ["en", "vi", "id", "my", "ne"]) expect((x.tr as Record<string, string>)[c]?.length).toBeGreaterThan(0); expect(x.ja).not.toMatch(/飲んでください|診断|病名/); }
+    for (const c of ["ja", "en", "vi", "id", "my", "ne"]) { const s = langFiles[c].strings as Record<string, unknown[]>; expect(s.cardGroups).toHaveLength(cards.groups.length); expect(s.placeKinds).toHaveLength(PLACE_KINDS.length); }
   });
 });
 describe("相談の種類と危ない言葉（P1-10）", () => {
