@@ -1,6 +1,6 @@
 {
   "_説明": "この言葉の画面の文言。ほかの言葉のファイルと同じ鍵をそろえる。母語の人が確かめたら checked を true にする。",
-  "checked": false,
+  "checked": true,
   "strings": {
     "welcome": "Anda bisa membaca aturan kerja yang perlu diketahui dalam bahasa Indonesia.",
     "consentTitle": "Sebelum mulai",
