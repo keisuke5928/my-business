@@ -5,7 +5,7 @@
 import { addDoc, deleteDoc, setDoc } from "firebase/firestore";
 import { PLACE_KINDS, S, col, ref, rerender, teamLangs, type Place } from "../state";
 import { ja2x } from "../ai";
-import lessons from "../../config/lessons.json";
+import { ALL_LESSONS } from "../innPack";
 import { NO_JOB } from "../lib/program";
 import { h, toast } from "../ui";
 import { busy, notChecked, showSheet, toastBi } from "../common";
@@ -106,7 +106,7 @@ function pointCards(): HTMLElement {
 // ---------- キャリアロードマップ（P1-8）。転職や求人はのせない ----------
 function career(): HTMLElement {
   const lang = curLang(), c = S.career, url = safeUrl(c?.url);
-  const done = new Set(S.ojt.filter((o) => o.uid === S.uid && o.level === 3).map((o) => o.lesson)).size, total = lessons.lessons.length;
+  const done = new Set(S.ojt.filter((o) => o.uid === S.uid && o.level === 3).map((o) => o.lesson)).size, total = ALL_LESSONS.length;
   const sk = t("careerSkill"), fill2 = (s: string) => s.replace("%n", String(done)).replace("%y", String(total));
   const tr = lang !== "ja" ? c?.tr?.[lang]?.text : "";
   return h("section", { class: "card", id: "career" }, h("h2", null, bi(t("careerTitle"))),

@@ -13,10 +13,11 @@ import { runCheck } from "../quiz";
 import { CAT_JA, CAT_MARK, CAT_NEXT, catOf, tally, type Cat } from "../lib/understand";
 import type { LessonSrc, LessonText } from "../lib/ai";
 import cfg from "../../config/lessons.json";
+import { ALL_LESSONS, PACK, innAdd, innAddTr, isInnLesson } from "../innPack";
 import { staffLangBar } from "./start";
 import { jaGuide } from "./ja";
 
-const LESSONS = cfg.lessons as LessonSrc[];
+const LESSONS = ALL_LESSONS; // 宿ごとの教材（INN_PACK）があれば先に並ぶ
 const OJT_JA = ["", "見た", "いっしょにやった", "1人でできた"];
 const OJT_KEY: Key[] = ["notYet", "ojt1", "ojt2", "ojt3"];
 const NOT_EVAL = "クイズとOJTは、教えるためのものです。人の評価や処分には使いません。";
@@ -64,7 +65,7 @@ function listView(): HTMLElement {
       return h("li", null, h("button", { class: "card lesson", "data-lesson": x.id, onclick: () => { state.open = x.id; rerender(); window.scrollTo(0, 0); } },
         h("span", { class: "licon", "aria-hidden": "true" }, x.icon),
         h("span", { class: "ltext" }, tr ? h("span", { class: "l1", lang: viewLang() }, tr.title) : null, h("span", { class: tr ? "ja sub" : "ltitle" }, rb(x.title)),
-          h("span", { class: "row wrap" }, r ? catTag(r) : null,
+          h("span", { class: "row wrap" }, isInnLesson(x.id) ? h("span", { class: "tag", "data-inn": "1" }, `🏨 ${PACK.inn}`) : null, r ? catTag(r) : null,
             o ? h("span", { class: `tag lv lv${o.level}` }, mm ? textBi(t(OJT_KEY[o.level])) : OJT_JA[o.level]) : null))));
     })),
     !mm ? jaGuide() : null,
@@ -95,6 +96,8 @@ function lessonView(l: LessonSrc): HTMLElement {
       h("p", { class: "jbig" }, rb(l.phrase)), tr ? h("p", { class: "l1", lang }, tr.phrase) : null,
       h("div", { class: "row" }, h("button", { class: "btn ghost", "aria-label": "音", onclick: () => speakJa(plain(l.phrase)) }, "🔊"),
         btnBi(t("show"), { class: "btn ghost", onclick: () => showSheet(plain(l.phrase), "ja", tr?.phrase || "", lang) }))),
+    innAdd(l.id) ? h("section", { class: "lsec inn", id: "innadd" }, h("h3", null, `🏨 ${PACK.inn}`),
+      innAddTr(l.id, lang) && lang !== "ja" ? h("p", { class: "l1", lang }, innAddTr(l.id, lang)) : null, h("p", { class: innAddTr(l.id, lang) && lang !== "ja" ? "ja sub" : "" }, rb(innAdd(l.id)))) : null,
     l.note ? h("p", { class: "warnbox" }, tr?.note ? [h("span", { class: "l1", lang }, tr.note), h("br"), ] : null, rb(l.note)) : null,
     mm ? bi(t("lessonBasic"), "sub") : h("p", { class: "sub" }, rb(cfg.note)),
     r && mm ? h("p", { class: catOf(r) === "ok" ? "ok" : "warnbox", id: "mycat" }, bi(t(CAT_KEY[catOf(r)]))) : null,

@@ -13,3 +13,6 @@ firebase/functions-note/.env*
 firebase/functions-note/lib/
 apps/note/node_modules/
 dist-demo/
+dist-demo-inn/
+# 宿ごとの差（INN_PACK）はリポジトリに入れない
+inn-pack*.json

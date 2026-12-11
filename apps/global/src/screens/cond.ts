@@ -14,7 +14,7 @@ import { STEPS, addDays, dayNo, daysUntil, inYearly, dueInterviews, isDate, next
 import program from "../../config/program.json";
 import rem from "../../config/reminders.json";
 import { staffReports } from "./report";
-import lessons from "../../config/lessons.json";
+import { ALL_LESSONS } from "../innPack";
 import { SERVER } from "../plan";
 
 export const NOT_EVAL = program.notEval;
@@ -203,7 +203,7 @@ function retireSheet(m: Member): void {
 }
 const CATJ: Record<string, string> = { work: "仕事", people: "職場の人", life: "生活", money: "お金、税金", visa: "ビザ、在留", body: "体、こころ", other: "そのほか" };
 const HRJ = ["終わった", "手伝って", "わからない", "遅れる", "問題があった", "物が足りない"];
-const lessonTitle = (id: string) => lessons.lessons.find((l) => l.id === id)?.title || id;
+const lessonTitle = (id: string) => ALL_LESSONS.find((l) => l.id === id)?.title || id;
 const mo = (m: number | null) => (m === null ? "入社日なし" : `${m + 1}か月目`);
 export function adminRetired(): HTMLElement {
   const list = [...S.retired].sort((a, b) => b.at - a.at);
@@ -240,7 +240,7 @@ export function adminAccess(): HTMLElement {
 export function leaderToday(): HTMLElement {
   const unread = unreadInstrs(S.uid);
   const wrong = S.instrs.filter((i) => i.by === S.uid && i.quiz.length).map((i) => ({ i, n: S.instrReads.filter((r) => r.instr === i.id && typeof r.total === "number" && (r.correct || 0) < r.total).length })).filter((x) => x.n);
-  const L = lessons.lessons.length;
+  const L = ALL_LESSONS.length;
   const ojt = mmMembers().map((m) => ({ m, n: S.ojt.filter((o) => o.uid === m.id && o.level === 3).length })).sort((a, b) => a.n - b.n);
   const short = (s: string) => { const p = plain(s).replace(/\s+/g, " "); return p.length > 30 ? p.slice(0, 30) + "…" : p; };
   return h("div", { class: "view" }, h("h1", null, "今日やること"), staffReports(),
