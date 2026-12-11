@@ -1,29 +1,29 @@
 {
-  "_説明": "今日の指示書（23章1）のひな形。どの宿でも使える仕事と場所だけ。宿の場所は宿がアプリで足す（リポジトリには入れない）。en と my は AI の訳で、まだ人が確かめていない（checked が false）。",
+  "_説明": "今日の指示書（23章1）のひな形。どの宿でも使える仕事と場所だけ。宿の場所は宿がアプリで足す（リポジトリには入れない）。en、my、vi、id、ne は AI の訳で、まだ人が確かめていない（checked が false）。",
   "checked": false,
   "tasks": [
-    { "id": "room", "ja": "客室{きゃくしつ}の 掃除{そうじ}", "tr": { "en": "Clean the guest rooms", "my": "ဧည့်သည်အခန်းများကို သန့်ရှင်းရေးလုပ်ရန်" } },
-    { "id": "futonOn", "ja": "布団{ふとん}を 敷{し}く", "tr": { "en": "Lay out the futons", "my": "ဖူတွန် (အိပ်ရာ) ခင်းရန်" } },
-    { "id": "futonOff", "ja": "布団{ふとん}を 上{あ}げる", "tr": { "en": "Put away the futons", "my": "ဖူတွန် (အိပ်ရာ) သိမ်းရန်" } },
-    { "id": "bfPrep", "ja": "朝食{ちょうしょく}の 準備{じゅんび}", "tr": { "en": "Get breakfast ready", "my": "မနက်စာ ပြင်ဆင်ရန်" } },
-    { "id": "dinner", "ja": "夕食{ゆうしょく}の 配膳{はいぜん}", "tr": { "en": "Serve dinner", "my": "ညစာ ချပေးရန်" } },
-    { "id": "clear", "ja": "食器{しょっき}を 下{さ}げる", "tr": { "en": "Clear the dishes", "my": "ပန်းကန်များကို ပြန်သိမ်းရန်" } },
-    { "id": "wash", "ja": "食器{しょっき}を 洗{あら}う", "tr": { "en": "Wash the dishes", "my": "ပန်းကန်ဆေးရန်" } },
-    { "id": "bath", "ja": "お風呂{ふろ}の 掃除{そうじ}", "tr": { "en": "Clean the baths", "my": "ရေချိုးကန်ကို သန့်ရှင်းရေးလုပ်ရန်" } },
-    { "id": "linen", "ja": "リネンを まとめる", "tr": { "en": "Gather the used linens", "my": "သုံးပြီးသား အိပ်ရာခင်းများကို စုသိမ်းရန်" } },
-    { "id": "towel", "ja": "タオルを 足{た}す", "tr": { "en": "Restock the towels", "my": "မျက်နှာသုတ်ပဝါ ဖြည့်ရန်" } },
-    { "id": "common", "ja": "館内{かんない}の 掃除{そうじ}", "tr": { "en": "Clean the shared areas", "my": "အများသုံးနေရာများကို သန့်ရှင်းရေးလုပ်ရန်" } },
-    { "id": "greet", "ja": "お客様{きゃくさま}の お迎{むか}え", "tr": { "en": "Welcome arriving guests", "my": "ရောက်လာသော ဧည့်သည်များကို ကြိုဆိုရန်" } }
+    { "id": "room", "ja": "客室{きゃくしつ}の 掃除{そうじ}", "tr": { "en": "Clean the guest rooms", "my": "ဧည့်သည်အခန်းများကို သန့်ရှင်းရေးလုပ်ရန်", "vi": "Dọn phòng của khách", "id": "Membersihkan kamar tamu", "ne": "पाहुनाको कोठा सफा गर्ने"  } },
+    { "id": "futonOn", "ja": "布団{ふとん}を 敷{し}く", "tr": { "en": "Lay out the futons", "my": "ဖူတွန် (အိပ်ရာ) ခင်းရန်", "vi": "Trải futon (chăn đệm)", "id": "Menggelar futon (kasur)", "ne": "फुटोन (ओछ्यान) बिछ्याउने"  } },
+    { "id": "futonOff", "ja": "布団{ふとん}を 上{あ}げる", "tr": { "en": "Put away the futons", "my": "ဖူတွန် (အိပ်ရာ) သိမ်းရန်", "vi": "Cất futon (chăn đệm)", "id": "Merapikan futon (kasur)", "ne": "फुटोन (ओछ्यान) उठाएर राख्ने"  } },
+    { "id": "bfPrep", "ja": "朝食{ちょうしょく}の 準備{じゅんび}", "tr": { "en": "Get breakfast ready", "my": "မနက်စာ ပြင်ဆင်ရန်", "vi": "Chuẩn bị bữa sáng", "id": "Menyiapkan sarapan", "ne": "बिहानको खाना तयार गर्ने"  } },
+    { "id": "dinner", "ja": "夕食{ゆうしょく}の 配膳{はいぜん}", "tr": { "en": "Serve dinner", "my": "ညစာ ချပေးရန်", "vi": "Phục vụ bữa tối", "id": "Menyajikan makan malam", "ne": "बेलुकाको खाना पस्कने"  } },
+    { "id": "clear", "ja": "食器{しょっき}を 下{さ}げる", "tr": { "en": "Clear the dishes", "my": "ပန်းကန်များကို ပြန်သိမ်းရန်", "vi": "Dọn bát đĩa", "id": "Mengangkat piring", "ne": "भाँडाकुँडा उठाउने"  } },
+    { "id": "wash", "ja": "食器{しょっき}を 洗{あら}う", "tr": { "en": "Wash the dishes", "my": "ပန်းကန်ဆေးရန်", "vi": "Rửa bát đĩa", "id": "Mencuci piring", "ne": "भाँडाकुँडा धुने"  } },
+    { "id": "bath", "ja": "お風呂{ふろ}の 掃除{そうじ}", "tr": { "en": "Clean the baths", "my": "ရေချိုးကန်ကို သန့်ရှင်းရေးလုပ်ရန်", "vi": "Dọn phòng tắm", "id": "Membersihkan pemandian", "ne": "नुहाउने ठाउँ सफा गर्ने"  } },
+    { "id": "linen", "ja": "リネンを まとめる", "tr": { "en": "Gather the used linens", "my": "သုံးပြီးသား အိပ်ရာခင်းများကို စုသိမ်းရန်", "vi": "Gom ga gối đã dùng", "id": "Mengumpulkan linen bekas", "ne": "प्रयोग भएका तन्ना र खोल जम्मा गर्ने"  } },
+    { "id": "towel", "ja": "タオルを 足{た}す", "tr": { "en": "Restock the towels", "my": "မျက်နှာသုတ်ပဝါ ဖြည့်ရန်", "vi": "Bổ sung khăn", "id": "Menambah handuk", "ne": "तौलिया थप्ने"  } },
+    { "id": "common", "ja": "館内{かんない}の 掃除{そうじ}", "tr": { "en": "Clean the shared areas", "my": "အများသုံးနေရာများကို သန့်ရှင်းရေးလုပ်ရန်", "vi": "Dọn khu vực chung", "id": "Membersihkan area umum", "ne": "साझा ठाउँ सफा गर्ने"  } },
+    { "id": "greet", "ja": "お客様{きゃくさま}の お迎{むか}え", "tr": { "en": "Welcome arriving guests", "my": "ရောက်လာသော ဧည့်သည်များကို ကြိုဆိုရန်", "vi": "Đón khách", "id": "Menyambut tamu", "ne": "पाहुनालाई स्वागत गर्ने"  } }
   ],
   "places": [
-    { "ja": "フロント", "tr": { "en": "Front desk", "my": "ဧည့်ကြိုကောင်တာ" } },
-    { "ja": "玄関{げんかん}", "tr": { "en": "Entrance", "my": "ဝင်ပေါက်" } },
-    { "ja": "客室{きゃくしつ}", "tr": { "en": "Guest rooms", "my": "ဧည့်သည်အခန်း" } },
-    { "ja": "大浴場{だいよくじょう}", "tr": { "en": "Large bath", "my": "အများသုံး ရေချိုးကန်" } },
-    { "ja": "食事会場{しょくじかいじょう}", "tr": { "en": "Dining hall", "my": "စားသောက်ခန်းမ" } },
-    { "ja": "厨房{ちゅうぼう}", "tr": { "en": "Kitchen", "my": "မီးဖိုချောင်" } },
-    { "ja": "洗{あら}い場{ば}", "tr": { "en": "Dishwashing area", "my": "ပန်းကန်ဆေးသည့်နေရာ" } },
-    { "ja": "リネン室{しつ}", "tr": { "en": "Linen room", "my": "အိပ်ရာခင်း သိုလှောင်ခန်း" } },
-    { "ja": "事務所{じむしょ}", "tr": { "en": "Office", "my": "ရုံးခန်း" } }
+    { "ja": "フロント", "tr": { "en": "Front desk", "my": "ဧည့်ကြိုကောင်တာ", "vi": "Quầy lễ tân", "id": "Meja resepsionis", "ne": "रिसेप्सन"  } },
+    { "ja": "玄関{げんかん}", "tr": { "en": "Entrance", "my": "ဝင်ပေါက်", "vi": "Lối vào", "id": "Pintu masuk", "ne": "मूल ढोका"  } },
+    { "ja": "客室{きゃくしつ}", "tr": { "en": "Guest rooms", "my": "ဧည့်သည်အခန်း", "vi": "Phòng của khách", "id": "Kamar tamu", "ne": "पाहुनाको कोठा"  } },
+    { "ja": "大浴場{だいよくじょう}", "tr": { "en": "Large bath", "my": "အများသုံး ရေချိုးကန်", "vi": "Phòng tắm chung lớn", "id": "Pemandian umum", "ne": "ठूलो साझा स्नानघर"  } },
+    { "ja": "食事会場{しょくじかいじょう}", "tr": { "en": "Dining hall", "my": "စားသောက်ခန်းမ", "vi": "Phòng ăn", "id": "Ruang makan", "ne": "खाना खाने हल"  } },
+    { "ja": "厨房{ちゅうぼう}", "tr": { "en": "Kitchen", "my": "မီးဖိုချောင်", "vi": "Bếp", "id": "Dapur", "ne": "भान्सा"  } },
+    { "ja": "洗{あら}い場{ば}", "tr": { "en": "Dishwashing area", "my": "ပန်းကန်ဆေးသည့်နေရာ", "vi": "Khu rửa bát", "id": "Tempat cuci piring", "ne": "भाँडा धुने ठाउँ"  } },
+    { "ja": "リネン室{しつ}", "tr": { "en": "Linen room", "my": "အိပ်ရာခင်း သိုလှောင်ခန်း", "vi": "Phòng đồ vải", "id": "Ruang linen", "ne": "तन्ना र खोल राख्ने कोठा"  } },
+    { "ja": "事務所{じむしょ}", "tr": { "en": "Office", "my": "ရုံးခန်း", "vi": "Văn phòng", "id": "Kantor", "ne": "कार्यालय"  } }
   ]
 }

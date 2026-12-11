@@ -78,3 +78,9 @@ describe("今日の指示書：送った人に見せる結果", () => {
   it("問いを省いた了解", () => expect(outcomeOf(full(1, true, { asked: [] })).kind).toBe("skip"));
   it("了解のあとは「分からない」より了解を出す", () => expect(outcomeOf(full(1, true, { unsureAt: 1 })).kind).toBe("first"));
 });
+
+describe("今日の指示書：ひな形の訳", () => {
+  const all = [...cfg.tasks, ...cfg.places] as { ja: string; tr: Record<string, string> }[];
+  it("どの仕事と場所にも、5つの言葉の訳がある", () => { for (const x of all) for (const l of ["en", "my", "vi", "id", "ne"]) expect(x.tr[l], `${x.ja} ${l}`).toBeTruthy(); });
+  it("ミャンマー語はミャンマー文字、ネパール語はデーバナーガリー文字", () => { for (const x of all) { expect(x.tr.my).toMatch(/[က-႟]/); expect(x.tr.ne).toMatch(/[ऀ-ॿ]/); } });
+});
