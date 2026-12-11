@@ -208,7 +208,21 @@
     "catWork": "Let's check how to do it together once more.",
     "catAgain": "Let's check it together once more.",
     "dkPraise": "You said \"I don't understand.\" That is good.",
-    "chkNotEval": "This check is for teaching. It is not used to judge you."
+    "chkNotEval": "This check is for teaching. It is not used to judge you.",
+    "briefQtime": "What time?",
+    "briefQplace": "Where?",
+    "briefQtask": "What will you do?",
+    "briefAsk": "Please answer before you press OK.",
+    "briefCheck": "Check my answers",
+    "briefWrong": "Some answers are not right. Look at the instruction again and choose again.",
+    "briefOk": "OK",
+    "briefOkDone": "OK, done",
+    "briefUnsure": "I don't understand",
+    "briefUnsureSent": "We told the person in charge.",
+    "briefExtraJa": "This added note is in Japanese only. If you don't understand, please ask.",
+    "briefToday": "Today",
+    "briefTomorrow": "Tomorrow",
+    "briefNotEval": "These answers are not used to judge you."
   },
   "unchecked": [
     "cardGroups",
@@ -296,6 +310,20 @@
     "winFresc",
     "winImm",
     "winLabor",
-    "winYorisoi"
+    "winYorisoi",
+    "briefQtime",
+    "briefQplace",
+    "briefQtask",
+    "briefAsk",
+    "briefCheck",
+    "briefWrong",
+    "briefOk",
+    "briefOkDone",
+    "briefUnsure",
+    "briefUnsureSent",
+    "briefExtraJa",
+    "briefToday",
+    "briefTomorrow",
+    "briefNotEval"
   ]
 }

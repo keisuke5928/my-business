@@ -1,4 +1,5 @@
 // 担当者の画面：様子（わかった、気分、すれちがい、コード）、相談、訳の確認（言葉ごと）、AIの記録。
+import { briefAlerts } from "./brief";
 import { deleteDoc, updateDoc } from "firebase/firestore";
 import { call } from "../fb";
 import { SERVER } from "../plan";
@@ -29,7 +30,7 @@ export function adminTeam(): HTMLElement {
   const newConsults = S.consults.filter((c) => c.status === "new").length;
   return h("div", { class: "view" },
     h("section", { class: "hero" }, h("h1", null, "今日"), h("p", { class: "sub" }, `外国人スタッフ ${n}人、日本人スタッフ ${ja}人、現場リーダー ${leaders}人`)),
-    staffReports(), adminTodo(), adminCond(), adminStaff(), adminRetired(),
+    briefAlerts(), staffReports(), adminTodo(), adminCond(), adminStaff(), adminRetired(),
     alert ? h("p", { class: "warnbox", id: "moodalert" }, J.moodAlert.replace("{n}", String(alert))) : null,
     h("div", { class: "kpis" },
       h("div", { class: "kpi" }, h("b", null, `${rate}%`), h("span", null, "決まりの「わかった」")),

@@ -290,6 +290,10 @@ service cloud.firestore {
       // チームの設定（P0-4）：support＝宿が登録した登録支援機関、payslip＝担当者が確かめた給与明細ガイドの版。チームの人が読む。書くのは担当者
       match /settings/{id} {
         allow read: if gIn(t);
+        // 今日の指示書の設定：宿が足した場所と、確かめ問題をいつも出す人。担当者と現場リーダーが書ける
+        allow write: if id == 'brief' && gRole(t, ['admin', 'leader']) && mine() && onlyKeys(['places', 'always', 'by', 'at'])
+          && request.resource.data.places is list && request.resource.data.places.size() <= 40
+          && request.resource.data.always is list && request.resource.data.always.size() <= 100 && request.resource.data.at is int;
         allow write: if gRole(t, ['admin']) && mine() && (
           (id == 'support' && onlyKeys(['name', 'tel', 'url', 'note', 'by', 'at'])
             && request.resource.data.name is string && request.resource.data.name.size() <= 60
@@ -327,7 +331,15 @@ service cloud.firestore {
       match /instructions/{id} {
         allow read: if gRole(t, ['admin']) || (gIn(t) && resource.data.by == request.auth.uid)
           || (gRole(t, ['mm']) && (resource.data.to == 'all' || resource.data.to == request.auth.uid));
-        allow create: if gSide(t) && mine() && onlyKeys(['ja', 'easy', 'level', 'tr', 'quiz', 'danger', 'to', 'by', 'at']) && trOk()
+        allow create: if gSide(t) && mine() && onlyKeys(['ja', 'easy', 'level', 'tr', 'quiz', 'danger', 'to', 'by', 'at', 'brief', 'extra']) && trOk()
+          // 今日の指示書（23章1）：ひな形の時間・場所・仕事と、書き足しの日本語。確かめ問題は外国人スタッフの端末で作るので、quiz はつけない
+          && (!('brief' in request.resource.data) || (request.resource.data.brief is map && request.resource.data.brief.keys().hasOnly(['task', 'place', 'time', 'day'])
+            && request.resource.data.brief.task is string && request.resource.data.brief.task.size() > 0 && request.resource.data.brief.task.size() <= 20
+            && request.resource.data.brief.place is string && request.resource.data.brief.place.size() > 0 && request.resource.data.brief.place.size() <= 60
+            && request.resource.data.brief.time is string && request.resource.data.brief.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+            && request.resource.data.brief.day is string && request.resource.data.brief.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && request.resource.data.quiz.size() == 0))
+          && (!('extra' in request.resource.data) || (request.resource.data.extra is string && request.resource.data.extra.size() <= 300))
           && request.resource.data.ja is string && request.resource.data.ja.size() <= 1000
           && request.resource.data.easy is string && request.resource.data.easy.size() <= 3000
           && request.resource.data.to is string && request.resource.data.level in ['N5', 'N4', 'N3']
@@ -341,7 +353,14 @@ service cloud.firestore {
           || (gRole(t, ['leader']) && resource.data.sender == request.auth.uid));
         allow create, update: if gRole(t, ['mm']) && request.resource.data.uid == request.auth.uid
           && rid == request.resource.data.instr + '_' + request.auth.uid
-          && onlyKeys(['instr', 'uid', 'sender', 'seenAt', 'okAt', 'picks', 'correct', 'total'])
+          && onlyKeys(['instr', 'uid', 'sender', 'seenAt', 'okAt', 'picks', 'correct', 'total', 'unsureAt', 'firstOk', 'asked', 'task', 'place', 'time'])
+          // 今日の指示書：「分からない」を押した時刻、1回目で全部正しかったか、出した問い、その指示の仕事・場所・時間（次に問いを省けるか決めるため）
+          && (!('unsureAt' in request.resource.data) || request.resource.data.unsureAt is int)
+          && (!('firstOk' in request.resource.data) || request.resource.data.firstOk is bool)
+          && (!('asked' in request.resource.data) || (request.resource.data.asked is list && request.resource.data.asked.size() <= 3))
+          && (!('task' in request.resource.data) || (request.resource.data.task is string && request.resource.data.task.size() <= 20))
+          && (!('place' in request.resource.data) || (request.resource.data.place is string && request.resource.data.place.size() <= 60))
+          && (!('time' in request.resource.data) || (request.resource.data.time is string && request.resource.data.time.size() <= 5))
           && gInstr(t, request.resource.data.instr).by == request.resource.data.sender
           && gInstr(t, request.resource.data.instr).to in ['all', request.auth.uid];
       }

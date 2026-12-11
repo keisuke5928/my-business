@@ -5,6 +5,7 @@ import type { RetiredRec } from "./lib/retire";
 import { collection, doc, onSnapshot, query, where, type Unsubscribe } from "firebase/firestore";
 import type { LessonText, QuizItem } from "./lib/ai";
 import type { Interview } from "./lib/program";
+import type { Brief } from "./lib/brief";
 import { db } from "./fb";
 
 export type Role = "mm" | "ja" | "leader" | "admin";
@@ -20,9 +21,11 @@ export interface Trouble { id: string; ruleId: string; what: string; at: number;
 export interface Flag { id: string; kind: "rule" | "phrase"; target: string; lang?: string; at: number; }
 export interface AiLog { id: string; kind: string; input: string; output: string; langs: string[]; by: string; at: number; }
 // 指示：日本の側が送る。to は "all"（外国人スタッフ全員）か、1人の uid。easy はふりがなの印（漢字{よみ}）つき
-export interface Instruction { id: string; ja: string; easy: string; level: string; tr: Record<string, { text: string; back: string }>; quiz: QuizItem[]; danger: string; to: string; by: string; at: number; }
+export interface Instruction { id: string; ja: string; easy: string; level: string; tr: Record<string, { text: string; back: string }>; quiz: QuizItem[]; danger: string; to: string; by: string; at: number; brief?: Brief; extra?: string; }
+// 今日の指示書（23章1）の設定。places：宿が足した場所の名前。always：確かめ問題をいつも出す人の uid
+export interface BriefSet { places?: string[]; always?: string[]; by?: string; at?: number; }
 // 指示を読んだ記録。id は「指示のid_本人のuid」。sender は送った人（現場リーダーが自分の指示の結果を見るため）
-export interface InstrRead { id: string; instr: string; uid: string; sender: string; seenAt?: number; okAt?: number; picks?: number[]; correct?: number; total?: number; }
+export interface InstrRead { id: string; instr: string; uid: string; sender: string; seenAt?: number; okAt?: number; picks?: number[]; correct?: number; total?: number; unsureAt?: number; firstOk?: boolean; asked?: string[]; task?: string; place?: string; time?: string; }
 // 教材（P0-2）。id は「教材のid_本人のuid」。クイズの結果は本人が書く。OJT（1見た、2一緒にやった、3一人でできた）は現場リーダーと担当者が書く
 // ja：1回目（日本語だけ）の答え、own：2回目（本人の言葉）の答え（-1 は「わかりません」）。cat：伝わったか（lib/understand.ts）
 export interface LessonResult { id: string; uid: string; lesson: string; correct: number; total: number; at: number; ja?: number[]; own?: number[]; lang?: string; cat?: string }
@@ -56,7 +59,7 @@ export const S = {
   aiLogs: [] as AiLog[], streak: null as Streak | null, instrs: [] as Instruction[], instrReads: [] as InstrRead[],
   lessonRes: [] as LessonResult[], ojt: [] as Ojt[], lessonTr: {} as Record<string, LessonText>,
   conds: [] as Condition[], condStats: [] as CondStat[], priv: null as Priv | null, interviews: [] as Interview[], accessLogs: [] as AccessLog[],
-  support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[], places: [] as Place[], career: null as Career | null, retired: [] as Retired[],
+  support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[], places: [] as Place[], career: null as Career | null, briefSet: null as BriefSet | null, retired: [] as Retired[],
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -128,7 +131,7 @@ export function watchTeam(): void {
   qOn<Report>([S.role === "mm" ? query(col("reports"), where("by", "==", S.uid)) : query(col("reports"), where("at", ">=", Date.now() - 2 * 86400000))], (v) => { S.reports = v; });
   on("places", (v: Place[]) => { S.places = v; });
   // 設定（チームの人が読む。書くのは担当者）
-  subs.push(onSnapshot(col("settings"), (s) => { const m: Record<string, unknown> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data(); }); S.support = (m.support as Support) || null; S.payOk = (m.payslip as PayOk) || null; S.career = (m.career as Career) || null; rer(); }, () => {}));
+  subs.push(onSnapshot(col("settings"), (s) => { const m: Record<string, unknown> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data(); }); S.briefSet = (m.brief as BriefSet) || null; S.support = (m.support as Support) || null; S.payOk = (m.payslip as PayOk) || null; S.career = (m.career as Career) || null; rer(); }, () => {}));
   if (isStaffSide(S.role)) { on("troubles", (v: Trouble[]) => { S.troubles = v; }); on("flags", (v: Flag[]) => { S.flags = v; }); }
 }
 export const readOf = (instrId: string, uid = S.uid): InstrRead | undefined => S.instrReads.find((r) => r.instr === instrId && r.uid === uid);

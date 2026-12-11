@@ -208,7 +208,21 @@
     "catWork": "Hãy cùng kiểm tra lại cách làm một lần nữa.",
     "catAgain": "Hãy cùng kiểm tra lại một lần nữa.",
     "dkPraise": "Bạn đã nói được \"Tôi không hiểu\". Như vậy là tốt.",
-    "chkNotEval": "Bài kiểm tra này để hướng dẫn. Không dùng để đánh giá bạn."
+    "chkNotEval": "Bài kiểm tra này để hướng dẫn. Không dùng để đánh giá bạn.",
+    "briefQtime": "Mấy giờ?",
+    "briefQplace": "Ở đâu?",
+    "briefQtask": "Bạn sẽ làm gì?",
+    "briefAsk": "Hãy trả lời trước khi bấm OK.",
+    "briefCheck": "Kiểm tra câu trả lời",
+    "briefWrong": "Có câu chưa đúng. Hãy xem lại chỉ thị và chọn lại.",
+    "briefOk": "OK",
+    "briefOkDone": "Đã OK",
+    "briefUnsure": "Tôi không hiểu",
+    "briefUnsureSent": "Đã báo cho người phụ trách.",
+    "briefExtraJa": "Phần ghi thêm này chỉ có tiếng Nhật. Nếu không hiểu, hãy hỏi.",
+    "briefToday": "Hôm nay",
+    "briefTomorrow": "Ngày mai",
+    "briefNotEval": "Câu trả lời này không dùng để đánh giá bạn."
   },
   "unchecked": [
     "cardGroups",
@@ -296,6 +310,20 @@
     "winFresc",
     "winImm",
     "winLabor",
-    "winYorisoi"
+    "winYorisoi",
+    "briefQtime",
+    "briefQplace",
+    "briefQtask",
+    "briefAsk",
+    "briefCheck",
+    "briefWrong",
+    "briefOk",
+    "briefOkDone",
+    "briefUnsure",
+    "briefUnsureSent",
+    "briefExtraJa",
+    "briefToday",
+    "briefTomorrow",
+    "briefNotEval"
   ]
 }

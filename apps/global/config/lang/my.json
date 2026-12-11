@@ -208,7 +208,21 @@
     "catWork": "လုပ်ပုံကို နောက်တစ်ကြိမ် အတူတူ စစ်ကြည့်ကြပါစို့။",
     "catAgain": "နောက်တစ်ကြိမ် အတူတူ စစ်ကြည့်ကြပါစို့။",
     "dkPraise": "\"နားမလည်ပါ\" ဟု ပြောနိုင်ခဲ့ပါသည်။ ဒါက ကောင်းပါတယ်။",
-    "chkNotEval": "ဤစစ်ဆေးမှုသည် သင်ကြားရန်အတွက်ဖြစ်သည်။ သင့်ကို အကဲဖြတ်ရန် မသုံးပါ။"
+    "chkNotEval": "ဤစစ်ဆေးမှုသည် သင်ကြားရန်အတွက်ဖြစ်သည်။ သင့်ကို အကဲဖြတ်ရန် မသုံးပါ။",
+    "briefQtime": "ဘယ်အချိန်လဲ။",
+    "briefQplace": "ဘယ်နေရာမှာလဲ။",
+    "briefQtask": "ဘာလုပ်ရမလဲ။",
+    "briefAsk": "OK မနှိပ်ခင် ဖြေပါ။",
+    "briefCheck": "အဖြေ စစ်ရန်",
+    "briefWrong": "မှားနေတာ ရှိပါတယ်။ ညွှန်ကြားချက်ကို ထပ်ကြည့်ပြီး ပြန်ရွေးပါ။",
+    "briefOk": "သိပါပြီ",
+    "briefOkDone": "OK ပြီးပါပြီ",
+    "briefUnsure": "နားမလည်ပါ",
+    "briefUnsureSent": "တာဝန်ခံကို အကြောင်းကြားပြီးပါပြီ။",
+    "briefExtraJa": "ဒီထပ်ဖြည့်စာက ဂျပန်လိုပဲ ရှိပါတယ်။ နားမလည်ရင် မေးပါ။",
+    "briefToday": "ဒီနေ့",
+    "briefTomorrow": "မနက်ဖြန်",
+    "briefNotEval": "ဒီအဖြေတွေကို သင့်ကို အကဲဖြတ်ဖို့ မသုံးပါ။"
   },
   "unchecked": [
     "cardGroups",
@@ -296,6 +310,20 @@
     "winFresc",
     "winImm",
     "winLabor",
-    "winYorisoi"
+    "winYorisoi",
+    "briefQtime",
+    "briefQplace",
+    "briefQtask",
+    "briefAsk",
+    "briefCheck",
+    "briefWrong",
+    "briefOk",
+    "briefOkDone",
+    "briefUnsure",
+    "briefUnsureSent",
+    "briefExtraJa",
+    "briefToday",
+    "briefTomorrow",
+    "briefNotEval"
   ]
 }

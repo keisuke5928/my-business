@@ -11,6 +11,7 @@ import { runQuiz } from "../quiz";
 import { bi, btnBi, curLang, plain, rb, rbPairs, t, textBi } from "../i18n";
 import { backBox, langsLabel } from "./ja";
 import { SERVER } from "../plan";
+import { briefAlerts, briefForm, briefSent, briefSettings, mmBriefCard } from "./brief";
 
 const RISK: Record<string, string> = { allergy: "アレルギー", body: "けが・体調", money: "お金", guest: "お客様とのトラブル", harass: "ハラスメント", disaster: "災害" };
 const NOT_EVAL = "クイズは、指示が伝わったかを確かめるためのものです。人の評価や処分には使いません。";
@@ -38,8 +39,10 @@ export function staffInstr(): HTMLElement {
   } }, draft.busy ? "変換しています…" : SERVER ? "やさしい日本語と訳にする" : "送る前に確かめる") as HTMLButtonElement;
   if (draft.busy) busy(go, true);
   return h("div", { class: "view" },
-    h("section", { class: "hero" }, h("h1", null, "指示を送る"), h("p", { class: "sub" }, SERVER ? `やさしい日本語、訳（${langsLabel(langs)}）、確かめるクイズを作ります。送る前に、中身を確かめてください。` : "今の形では、アプリの中で訳しません。短い、やさしい日本語で書いてください。数と時間を入れると伝わります。")),
-    h("section", { class: "card" },
+    h("section", { class: "hero" }, h("h1", null, "指示を送る"), h("p", { class: "sub" }, "ふだんの指示は、指示書のひな形で送ってください。ひな形にない指示は、下の「自由に書いて送る」から送れます。")),
+    briefAlerts(), briefForm(), briefSettings(),
+    h("details", { class: "card", id: "freeinstr", open: draft.text || draft.out ? true : null }, h("summary", null, "自由に書いて送る（ひな形にない指示）"),
+      h("p", { class: "sub" }, SERVER ? `やさしい日本語、訳（${langsLabel(langs)}）、確かめるクイズを作ります。送る前に、中身を確かめてください。` : "今の形では、アプリの中で訳しません。短い、やさしい日本語で書いてください。数と時間を入れると伝わります。"),
       h("label", { class: "field" }, h("span", null, "あて先"), to),
       h("label", { class: "field" }, h("span", null, "日本語のレベル"), lv),
       h("label", { class: "field" }, h("span", null, "指示（いつもの言い方で）"), ta), go),
@@ -75,6 +78,8 @@ function sentList(): HTMLElement | null {
     h("ul", { class: "cards" }, list.map((x) => {
       const rs = recipients(x), reads = rs.map((u) => readOf(x.id, u)), seen = reads.filter((r) => r?.seenAt).length, ok = reads.filter((r) => r?.okAt).length;
       const qs = reads.filter((r) => r?.total), rate = qs.length ? Math.round((qs.reduce((a, r) => a + (r!.correct || 0), 0) / qs.reduce((a, r) => a + (r!.total || 0), 0)) * 100) : null;
+      if (x.brief) return h("li", { class: "card instr", "data-instr": x.id }, h("p", { class: "sub" }, `${fmtDate(x.at)}　${toLabel(x.to)}`), ...briefSent(x, canSee),
+        h("button", { class: "link small", onclick: async () => { if (!confirm("この指示書を取り消しますか？")) return; try { await deleteDoc(doc(db, "teams", S.team, "instructions", x.id)); } catch (e) { toast("取り消せませんでした"); } } }, "取り消す"));
       return h("li", { class: "card instr", "data-instr": x.id },
         h("p", { class: "sub" }, `${fmtDate(x.at)}　${toLabel(x.to)}　${x.level}`),
         h("p", null, rb(x.easy)),
@@ -100,6 +105,7 @@ export function mmInstrs(): HTMLElement {
   for (const x of list) if (!readOf(x.id)?.seenAt && !seenSent.has(x.id)) { seenSent.add(x.id); void saveRead(x, { seenAt: Date.now() }).catch(() => seenSent.delete(x.id)); }
   return h("section", { class: "card", id: "instrs" }, h("h2", null, bi(t("instrTitle"))),
     list.length ? h("ul", { class: "cards" }, list.map((x) => {
+      if (x.brief) return mmBriefCard(x);
       const r = readOf(x.id), tr = x.tr[lang]?.text || "";
       return h("li", { class: `card instr ${r?.okAt ? "done" : "fresh"}`, "data-instr": x.id },
         h("p", { class: "sub" }, fmtDate(x.at)),

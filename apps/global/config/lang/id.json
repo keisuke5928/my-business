@@ -208,7 +208,21 @@
     "catWork": "Mari periksa lagi cara melakukannya bersama.",
     "catAgain": "Mari periksa lagi bersama.",
     "dkPraise": "Anda bisa mengatakan \"Saya tidak mengerti\". Itu bagus.",
-    "chkNotEval": "Pemeriksaan ini untuk mengajar. Tidak dipakai untuk menilai Anda."
+    "chkNotEval": "Pemeriksaan ini untuk mengajar. Tidak dipakai untuk menilai Anda.",
+    "briefQtime": "Jam berapa?",
+    "briefQplace": "Di mana?",
+    "briefQtask": "Apa yang Anda kerjakan?",
+    "briefAsk": "Jawab dulu sebelum menekan OK.",
+    "briefCheck": "Periksa jawaban",
+    "briefWrong": "Ada jawaban yang belum benar. Lihat lagi instruksinya dan pilih lagi.",
+    "briefOk": "OK",
+    "briefOkDone": "Sudah OK",
+    "briefUnsure": "Saya tidak mengerti",
+    "briefUnsureSent": "Sudah diberitahukan ke penanggung jawab.",
+    "briefExtraJa": "Catatan tambahan ini hanya dalam bahasa Jepang. Jika tidak mengerti, silakan bertanya.",
+    "briefToday": "Hari ini",
+    "briefTomorrow": "Besok",
+    "briefNotEval": "Jawaban ini tidak dipakai untuk menilai Anda."
   },
   "unchecked": [
     "cardGroups",
@@ -296,6 +310,20 @@
     "winFresc",
     "winImm",
     "winLabor",
-    "winYorisoi"
+    "winYorisoi",
+    "briefQtime",
+    "briefQplace",
+    "briefQtask",
+    "briefAsk",
+    "briefCheck",
+    "briefWrong",
+    "briefOk",
+    "briefOkDone",
+    "briefUnsure",
+    "briefUnsureSent",
+    "briefExtraJa",
+    "briefToday",
+    "briefTomorrow",
+    "briefNotEval"
   ]
 }

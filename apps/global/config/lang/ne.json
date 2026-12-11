@@ -208,7 +208,21 @@
     "catWork": "काम गर्ने तरिका फेरि एकपटक सँगै जाँचौं।",
     "catAgain": "फेरि एकपटक सँगै जाँचौं।",
     "dkPraise": "तपाईंले \"मैले बुझिनँ\" भन्न सक्नुभयो। त्यो राम्रो हो।",
-    "chkNotEval": "यो जाँच सिकाउनका लागि हो। तपाईंको मूल्याङ्कनमा प्रयोग हुँदैन।"
+    "chkNotEval": "यो जाँच सिकाउनका लागि हो। तपाईंको मूल्याङ्कनमा प्रयोग हुँदैन।",
+    "briefQtime": "कति बजे?",
+    "briefQplace": "कहाँ?",
+    "briefQtask": "तपाईं के गर्नुहुन्छ?",
+    "briefAsk": "OK थिच्नुअघि जवाफ दिनुहोस्।",
+    "briefCheck": "जवाफ जाँच्नुहोस्",
+    "briefWrong": "केही जवाफ मिलेन। निर्देशन फेरि हेरेर फेरि छान्नुहोस्।",
+    "briefOk": "बुझेँ",
+    "briefOkDone": "OK भयो",
+    "briefUnsure": "मैले बुझिनँ",
+    "briefUnsureSent": "जिम्मेवार व्यक्तिलाई खबर गरियो।",
+    "briefExtraJa": "यो थप टिप्पणी जापानी भाषामा मात्र छ। नबुझे सोध्नुहोस्।",
+    "briefToday": "आज",
+    "briefTomorrow": "भोलि",
+    "briefNotEval": "यी जवाफहरू तपाईंको मूल्याङ्कनमा प्रयोग हुँदैनन्।"
   },
   "unchecked": [
     "cardGroups",
@@ -296,6 +310,20 @@
     "winFresc",
     "winImm",
     "winLabor",
-    "winYorisoi"
+    "winYorisoi",
+    "briefQtime",
+    "briefQplace",
+    "briefQtask",
+    "briefAsk",
+    "briefCheck",
+    "briefWrong",
+    "briefOk",
+    "briefOkDone",
+    "briefUnsure",
+    "briefUnsureSent",
+    "briefExtraJa",
+    "briefToday",
+    "briefTomorrow",
+    "briefNotEval"
   ]
 }
