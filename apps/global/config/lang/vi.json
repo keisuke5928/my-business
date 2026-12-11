@@ -222,7 +222,19 @@
     "briefExtraJa": "Phần ghi thêm này chỉ có tiếng Nhật. Nếu không hiểu, hãy hỏi.",
     "briefToday": "Hôm nay",
     "briefTomorrow": "Ngày mai",
-    "briefNotEval": "Câu trả lời này không dùng để đánh giá bạn."
+    "briefNotEval": "Câu trả lời này không dùng để đánh giá bạn.",
+    "fixBtn": "Đề xuất sửa",
+    "fixWrong": "Sai",
+    "fixMissing": "Còn thiếu",
+    "fixUnclear": "Khó hiểu",
+    "fixWhere": "Phần nào?",
+    "fixWhole": "Toàn bộ",
+    "fixStep": "Bước",
+    "fixHint": "Hãy viết bằng tiếng Nhật. Muốn nói bằng giọng, bấm micro trên bàn phím.",
+    "fixSent": "Đã gửi. Trưởng nhóm sẽ xem và thêm vào hướng dẫn.",
+    "innWays": "Cách làm ở khách sạn này",
+    "changed": "Đã thay đổi",
+    "wayJa": "Chỉ có tiếng Nhật. Nếu không hiểu, hãy hỏi."
   },
   "unchecked": [
     "cardGroups",
@@ -324,6 +336,18 @@
     "briefExtraJa",
     "briefToday",
     "briefTomorrow",
-    "briefNotEval"
+    "briefNotEval",
+    "fixBtn",
+    "fixWrong",
+    "fixMissing",
+    "fixUnclear",
+    "fixWhere",
+    "fixWhole",
+    "fixStep",
+    "fixHint",
+    "fixSent",
+    "innWays",
+    "changed",
+    "wayJa"
   ]
 }

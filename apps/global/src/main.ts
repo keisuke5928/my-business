@@ -19,6 +19,8 @@ import { jaRules, jaTalk } from "./screens/ja";
 import { adminCheck, adminConsults, adminTeam } from "./screens/admin";
 import { openInstrs, staffInstr } from "./screens/instr";
 import { briefAlertCount } from "./screens/brief";
+import { changedLessonCount, fixCount } from "./screens/fixes";
+import { ruleChanged } from "./lib/fixes";
 import { learnScreen } from "./screens/learn";
 import { condOpen, leaderToday, staffDue } from "./screens/cond";
 import { mmLife, visaAlert } from "./screens/life";
@@ -75,7 +77,7 @@ function render(): void {
   nav.hidden = !ready; nav.textContent = "";
   if (ready) {
     const tabs = TABSET[S.role!]; nav.style.setProperty("--n", String(tabs.length));
-    const badge = (t: string) => t === "instr" ? briefAlertCount() : t === "today" && S.role === "mm" ? openInstrs().length + (condOpen() ? 1 : 0) + (visaAlert() ? 1 : 0) : t === "team" ? staffDue().reduce((a, x) => a + x.due.length, 0) + openReports().length : t === "today" && S.role === "leader" ? openReports().length : t === "rules" && S.role === "ja" ? S.questions.filter((q) => !q.answerJa).length + openReports().length : t === "rules" && S.role === "mm" ? S.rules.filter((x) => !S.understood[S.uid]?.[x.id]).length : t === "consults" ? S.consults.filter((c) => c.status === "new").length : t === "rules" ? S.questions.filter((q) => !q.answerJa).length : 0;
+    const badge = (t: string) => t === "learn" ? changedLessonCount() : t === "instr" ? briefAlertCount() : t === "today" && S.role === "mm" ? openInstrs().length + (condOpen() ? 1 : 0) + (visaAlert() ? 1 : 0) : t === "team" ? staffDue().reduce((a, x) => a + x.due.length, 0) + openReports().length + fixCount() : t === "today" && S.role === "leader" ? openReports().length + fixCount() : t === "rules" && S.role === "ja" ? S.questions.filter((q) => !q.answerJa).length + openReports().length : t === "rules" && S.role === "mm" ? S.rules.filter((x) => !S.understood[S.uid]?.[x.id] || ruleChanged(x.chAt, S.understood[S.uid]?.[x.id])).length : t === "consults" ? S.consults.filter((c) => c.status === "new").length : t === "rules" ? S.questions.filter((q) => !q.answerJa).length : 0;
     const MMTAB: Record<string, Key> = { life: "tabLife", learn: "tabLearn", rules: "tabRules", talk: "tabTalk", today: "tabToday" };
     tabs.forEach((k) => { const b = badge(k), mmLab = S.role === "mm" ? t(MMTAB[k]) : null;
       nav.appendChild(h("button", { "data-tab": k, class: S.tab === k ? "on" : "", "aria-current": S.tab === k ? "page" : null, onclick: () => { S.tab = k; render(); } },

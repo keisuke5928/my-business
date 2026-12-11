@@ -6,13 +6,15 @@ import { collection, doc, onSnapshot, query, where, type Unsubscribe } from "fir
 import type { LessonText, QuizItem } from "./lib/ai";
 import type { Interview } from "./lib/program";
 import type { Brief } from "./lib/brief";
+import type { Fix, RuleHist, Way } from "./lib/fixes";
 import { db } from "./fb";
 
 export type Role = "mm" | "ja" | "leader" | "admin";
 export type TrMap = Record<string, { text: string; why?: string; back?: string }>;
 // startDate は入社日（"YYYY-MM-DD"）。担当者が入れる。入社90日・1年目の流れに使う
 export interface Member { id: string; role: Role; nick: string; joinedAt: number; consentAt?: number; lang?: string; ruby?: boolean; startDate?: string; }
-export interface Rule { id: string; ja: string; why: string; tr: TrMap; checked: Record<string, boolean>; at: number; src?: string; page?: number; }
+// chAt：決まりを直した時刻（みんなで育てるマニュアル、23章2）。「わかった」がこれより前なら、もう一度読んでもらう
+export interface Rule { id: string; ja: string; why: string; tr: TrMap; checked: Record<string, boolean>; at: number; src?: string; page?: number; chAt?: number; }
 export interface Phrase { id: string; ja: string; tr: TrMap; from: "ja" | "mm"; src?: string; srcLang?: string; checked: Record<string, boolean>; at: number; page?: number; }
 export interface Question { id: string; ruleId: string; text: string; lang: string; ja: string; by: string; at: number; answerJa?: string; answerTr?: TrMap; answeredAt?: number; }
 export interface Consult { id: string; text: string; lang: string; ja: string; risk: string; anon: boolean; nick: string; at: number; status: "new" | "done"; cat?: string; crisis?: string; }
@@ -60,6 +62,7 @@ export const S = {
   lessonRes: [] as LessonResult[], ojt: [] as Ojt[], lessonTr: {} as Record<string, LessonText>,
   conds: [] as Condition[], condStats: [] as CondStat[], priv: null as Priv | null, interviews: [] as Interview[], accessLogs: [] as AccessLog[],
   support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[], places: [] as Place[], career: null as Career | null, briefSet: null as BriefSet | null, retired: [] as Retired[],
+  fixes: [] as Fix[], ways: [] as Way[], ruleHist: [] as RuleHist[],
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -132,6 +135,10 @@ export function watchTeam(): void {
   on("places", (v: Place[]) => { S.places = v; });
   // 設定（チームの人が読む。書くのは担当者）
   subs.push(onSnapshot(col("settings"), (s) => { const m: Record<string, unknown> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data(); }); S.briefSet = (m.brief as BriefSet) || null; S.support = (m.support as Support) || null; S.payOk = (m.payslip as PayOk) || null; S.career = (m.career as Career) || null; rer(); }, () => {}));
+  // みんなで育てるマニュアル（23章2）：直しは、出した本人と、リーダー・担当者が読む。宿のやり方はチーム全員
+  qOn<Fix>([lead ? query(col("fixes")) : query(col("fixes"), where("by", "==", S.uid))], (v) => { S.fixes = v; });
+  on("ways", (v: Way[]) => { S.ways = v; });
+  if (isStaffSide(S.role)) on("ruleHist", (v: RuleHist[]) => { S.ruleHist = v; });
   if (isStaffSide(S.role)) { on("troubles", (v: Trouble[]) => { S.troubles = v; }); on("flags", (v: Flag[]) => { S.flags = v; }); }
 }
 export const readOf = (instrId: string, uid = S.uid): InstrRead | undefined => S.instrReads.find((r) => r.instr === instrId && r.uid === uid);

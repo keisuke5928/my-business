@@ -14,6 +14,8 @@ import { taxCard, visaAlert, windowCards } from "./life";
 import { CATS, crisisKind, type CrisisKind } from "../lib/crisis";
 import consultCfg from "../../config/consult.json";
 import { mmReports } from "./report";
+import { fixButton } from "./fixes";
+import { ruleChanged } from "../lib/fixes";
 
 const open = new Set<string>();
 // 本人の言葉の訳がない決まりと言い方があれば、サーバーに足してもらう（言葉ごとに1回）
@@ -32,16 +34,18 @@ const checkedHere = (c: Record<string, boolean>) => isJa() || !!c[curLang()];
 export function mmRules(): HTMLElement {
   ensureFilled();
   const my = mine(), list = [...S.rules].reverse();
-  const fresh = list.filter((r) => !my[r.id]).length;
+  // 直された決まり（chAt が「わかった」より後）は、もう一度読んでもらう
+  const ok = (r: Rule) => !!my[r.id] && !ruleChanged(r.chAt, my[r.id]);
+  const fresh = list.filter((r) => !ok(r)).length;
   return h("div", { class: "view" }, staffLangBar(), mmInstrBanner(() => { S.tab = "today"; rerender(); }),
     h("section", { class: "hero" }, bi(t("welcome"), "lead"), fresh ? h("p", { class: "count" }, `${textBi(t("newMark"))} ${fresh}`) : null),
-    list.length ? h("ul", { class: "cards" }, list.map((r) => ruleItem(r, !!my[r.id]))) : h("p", { class: "empty" }, bi(t("noRules"))));
+    list.length ? h("ul", { class: "cards" }, list.map((r) => ruleItem(r, ok(r), ruleChanged(r.chAt, my[r.id])))) : h("p", { class: "empty" }, bi(t("noRules"))));
 }
-function ruleItem(r: Rule, done: boolean): HTMLElement {
+function ruleItem(r: Rule, done: boolean, changed = false): HTMLElement {
   const qs = S.questions.filter((q) => q.ruleId === r.id), text = trOf(r), why = trOf(r, "why");
   return h("li", { class: `card rule ${done ? "done" : "fresh"}`, "data-rule": r.id },
-    !done ? h("span", { class: "tag new" }, textBi(t("newMark"))) : null,
-    isJa() ? h("p", { class: "jbig" }, r.ja) : [text ? l1(text) : h("p", { class: "sub" }, textBi(t("translating"))), h("p", { class: "ja sub" }, r.ja)],
+    !done ? h("span", { class: "tag new" }, textBi(t(changed ? "changed" : "newMark"))) : null,
+    isJa() ? h("p", { class: "jbig" }, r.ja) : [text ? l1(text) : h("p", { class: "sub" }, textBi(t(SERVER ? "translating" : "wayJa"))), h("p", { class: text ? "ja sub" : "jbig" }, r.ja)],
     !checkedHere(r.checked) ? notChecked() : null,
     open.has(r.id) && r.why ? h("div", { class: "why" }, !isJa() && why ? h("p", { class: "l1", lang: curLang() }, why) : null, h("p", { class: "ja sub" }, r.why)) : null,
     qs.length ? h("ul", { class: "qa" }, qs.map((q) => { const a = q.answerTr?.[curLang()]?.text || (isJa() ? q.answerJa : "") || "";
@@ -52,7 +56,8 @@ function ruleItem(r: Rule, done: boolean): HTMLElement {
       r.why ? btnBi(t("why"), { class: "btn ghost", onclick: () => { open.has(r.id) ? open.delete(r.id) : open.add(r.id); rerender(); } }) : null,
       btnBi(t("ask"), { class: "btn ghost", "data-ask": r.id, onclick: () => askSheet(r) }),
       btnBi(t("show"), { class: "btn ghost", onclick: () => showSheet(r.ja, "ja", text, curLang()) })),
-    h("button", { class: "link small", onclick: () => flagUnclear("rule", r.id) }, textBi(t("unclear"))));
+    h("div", { class: "row wrap" }, fixButton(`rule:${r.id}`, null),
+      h("button", { class: "link small", onclick: () => flagUnclear("rule", r.id) }, textBi(t("unclear")))));
 }
 function askSheet(r: Rule): void {
   sheet((close) => {

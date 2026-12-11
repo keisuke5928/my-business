@@ -222,7 +222,19 @@
     "briefExtraJa": "This added note is in Japanese only. If you don't understand, please ask.",
     "briefToday": "Today",
     "briefTomorrow": "Tomorrow",
-    "briefNotEval": "These answers are not used to judge you."
+    "briefNotEval": "These answers are not used to judge you.",
+    "fixBtn": "Suggest a fix",
+    "fixWrong": "It's wrong",
+    "fixMissing": "Something is missing",
+    "fixUnclear": "Hard to understand",
+    "fixWhere": "Which part?",
+    "fixWhole": "The whole thing",
+    "fixStep": "Step",
+    "fixHint": "Please write in Japanese. To use your voice, press the microphone on the keyboard.",
+    "fixSent": "Sent. A leader will check it and add it to the manual.",
+    "innWays": "How this inn does it",
+    "changed": "Changed",
+    "wayJa": "Japanese only. If you don't understand, please ask."
   },
   "unchecked": [
     "cardGroups",
@@ -324,6 +336,18 @@
     "briefExtraJa",
     "briefToday",
     "briefTomorrow",
-    "briefNotEval"
+    "briefNotEval",
+    "fixBtn",
+    "fixWrong",
+    "fixMissing",
+    "fixUnclear",
+    "fixWhere",
+    "fixWhole",
+    "fixStep",
+    "fixHint",
+    "fixSent",
+    "innWays",
+    "changed",
+    "wayJa"
   ]
 }

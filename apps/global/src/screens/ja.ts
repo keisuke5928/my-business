@@ -14,6 +14,7 @@ import { rb, rbPairs } from "../i18n";
 import examples from "../../config/examples.json";
 import guide from "../../config/guide.json";
 import { SERVER } from "../plan";
+import { fixButton, ruleHistList, ruleNeedsAdmin } from "./fixes";
 
 // 言葉ごとの訳と、戻した日本語
 export const backBox = (tr: Record<string, Tr | { text: string; back?: string }>) => h("div", { class: "trans" },
@@ -45,7 +46,8 @@ function ruleItem(r: Rule, n: number): HTMLElement {
       r.src ? h("span", { class: "tag", title: r.src }, `マニュアル${r.page ? ` p.${r.page}` : ""}`) : null),
     h("div", { class: "row wrap" },
       first ? h("button", { class: "btn ghost", onclick: () => showSheet(r.tr[first].text, first, r.ja, "ja") }, "訳を見せる") : null,
-      h("button", { class: "btn ghost", onclick: () => ruleSheet(r) }, "直す"),
+      // みんなで育てるマニュアル（23章2）：日本人スタッフは直しを出し、リーダーか担当者が入れる
+      S.role === "ja" ? fixButton(`rule:${r.id}`, null) : h("button", { class: "btn ghost", "data-edit": r.id, onclick: () => ruleSheet(r) }, "直す"),
       h("button", { class: "btn ghost", "data-trouble": r.id, onclick: () => troubleSheet(r) }, "すれちがいを残す")));
 }
 function questionItem(q: Question): HTMLElement {
@@ -63,7 +65,8 @@ function questionItem(q: Question): HTMLElement {
     h("p", { class: "jbig" }, q.ja || "（訳せませんでした）"), h("p", { class: "sub", lang: q.lang }, q.text, q.lang ? `（${langName(q.lang)}）` : ""),
     danger ? h("p", { class: "warnbox" }, "この質問は、担当者が答えてください。AIは答えを作りません。") : null, ta, go);
 }
-function ruleSheet(edit?: Rule): void {
+// hint：スタッフが出した直し（入れるときに上に出す）。onSaved：保存できたら呼ぶ
+export function ruleSheet(edit?: Rule, opt: { hint?: string; onSaved?: () => void } = {}): void {
   sheet((close) => {
     const langs = teamLangs();
     const ja = h("textarea", { id: "rja", rows: "3", placeholder: "例：仕事が終わったら、終わったことを先輩に言う。", value: edit?.ja || "" });
@@ -73,8 +76,15 @@ function ruleSheet(edit?: Rule): void {
     const save = h("button", { class: "btn wide", id: "rsave", disabled: true, onclick: async () => {
       if (!res && SERVER) return; busy(save, true);
       if (!ja.value.trim()) { ja.focus(); busy(save, false); return; }
-      const d = { ja: ja.value.trim(), why: why.value.trim(), tr: res || (SERVER ? {} : edit?.tr || {}), checked: {}, at: edit?.at || Date.now(), by: S.uid };
-      try { edit ? await updateDoc(ref(`rules/${edit.id}`), d) : await addDoc(col("rules"), d); toast("保存しました"); close(); }
+      if (ruleNeedsAdmin(edit, ja.value)) { toast("アレルギーの決まりは、担当者が直してください"); busy(save, false); return; }
+      const now = Date.now(), changed = !!edit && (edit.ja !== ja.value.trim() || edit.why !== why.value.trim());
+      // 直したら chAt をつける（外国人スタッフに「変わりました」と出す）。前の形は ruleHist に残す
+      const d: Record<string, any> = { ja: ja.value.trim(), why: why.value.trim(), tr: res || (SERVER ? {} : changed ? {} : edit?.tr || {}), checked: {}, at: edit?.at || now, by: S.uid };
+      if (changed) d.chAt = now;
+      try {
+        if (edit && changed) await addDoc(col("ruleHist"), { rule: edit.id, ja: edit.ja, why: edit.why, by: S.uid, at: now });
+        edit ? await updateDoc(ref(`rules/${edit.id}`), d) : await addDoc(col("rules"), d); toast("保存しました"); opt.onSaved?.(); close();
+      }
       catch (e) { toast("保存できませんでした"); busy(save, false); }
     } }, "保存する") as HTMLButtonElement;
     if (!SERVER) save.disabled = false;
@@ -90,7 +100,12 @@ function ruleSheet(edit?: Rule): void {
       busy(tr, false);
     } }, `訳す（${langsLabel(langs)}）`) as HTMLButtonElement;
     // 無料の形：アプリの中では訳さない。日本語で保存し、訳は前もって作ったものを入れる（docs/global-app.md 22章）
-    return h("div", null, h("h2", null, edit ? "決まりを直す" : "決まりを足す"), h("p", { class: "sub" }, "1つの決まりに、1つのことだけ書きます。"), ja, why,
+    const hist = edit ? ruleHistList(edit, (a, b) => { ja.value = a; why.value = b; }) : null;
+    return h("div", null, h("h2", null, edit ? "決まりを直す" : "決まりを足す"),
+      opt.hint ? h("p", { class: "warnbox", id: "rhint" }, "スタッフの直し：", opt.hint) : null,
+      edit && ruleNeedsAdmin(edit, edit.ja) ? h("p", { class: "warnbox" }, "アレルギーの決まりです。担当者だけが直せます。") : null,
+      h("p", { class: "sub" }, "1つの決まりに、1つのことだけ書きます。"), ja, why,
+      edit ? h("p", { class: "sub" }, "直すと、外国人スタッフに「変わりました」と出て、もう一度「わかった」を押してもらいます。前の形は残ります。") : null, hist,
       SERVER ? tr : h("p", { class: "sub", id: "rnotr" }, "今の形では、アプリの中で訳しません。やさしい日本語で書いてください。"), out, save);
   });
 }

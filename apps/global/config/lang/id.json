@@ -222,7 +222,19 @@
     "briefExtraJa": "Catatan tambahan ini hanya dalam bahasa Jepang. Jika tidak mengerti, silakan bertanya.",
     "briefToday": "Hari ini",
     "briefTomorrow": "Besok",
-    "briefNotEval": "Jawaban ini tidak dipakai untuk menilai Anda."
+    "briefNotEval": "Jawaban ini tidak dipakai untuk menilai Anda.",
+    "fixBtn": "Usulkan perbaikan",
+    "fixWrong": "Salah",
+    "fixMissing": "Ada yang kurang",
+    "fixUnclear": "Sulit dipahami",
+    "fixWhere": "Bagian mana?",
+    "fixWhole": "Seluruhnya",
+    "fixStep": "Langkah",
+    "fixHint": "Tulis dalam bahasa Jepang. Untuk memakai suara, tekan mikrofon di keyboard.",
+    "fixSent": "Terkirim. Pemimpin akan memeriksa dan menambahkannya ke manual.",
+    "innWays": "Cara di penginapan ini",
+    "changed": "Sudah berubah",
+    "wayJa": "Hanya bahasa Jepang. Jika tidak mengerti, silakan tanya."
   },
   "unchecked": [
     "cardGroups",
@@ -324,6 +336,18 @@
     "briefExtraJa",
     "briefToday",
     "briefTomorrow",
-    "briefNotEval"
+    "briefNotEval",
+    "fixBtn",
+    "fixWrong",
+    "fixMissing",
+    "fixUnclear",
+    "fixWhere",
+    "fixWhole",
+    "fixStep",
+    "fixHint",
+    "fixSent",
+    "innWays",
+    "changed",
+    "wayJa"
   ]
 }

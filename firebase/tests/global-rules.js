@@ -52,7 +52,25 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("担当者は訳の中身は変えられない", D(await patch(`${t}/rules/r1`, "admin", { tr: {}, checked: {} })));
   ok("現場リーダーは決まりを足せる", A(await put(`${t}/rules/r5`, "lead", { ...rule, by: "ld1" })));
   ok("現場リーダーは「確認済み」にできない", D(await patch(`${t}/rules/r5`, "lead", { checked: { my: true } })));
-  ok("日本人スタッフが直すと、確認済みは外れる（残したまま直せない）", D(await patch(`${t}/rules/r1`, "ja", { ja: "直す", by: "ja1", checked: { my: true } })) && A(await patch(`${t}/rules/r1`, "ja", { ja: "直す", by: "ja1", checked: {} })));
+  ok("現場リーダーが直すと、確認済みは外れる（残したまま直せない）", D(await patch(`${t}/rules/r1`, "lead", { ja: "直す", by: "ld1", checked: { my: true } })) && A(await patch(`${t}/rules/r1`, "lead", { ja: "直す", by: "ld1", checked: {}, chAt: now })));
+  ok("日本人スタッフは決まりを直せない（直しを出す。23章2）", D(await patch(`${t}/rules/r1`, "ja", { ja: "直す2", by: "ja1", checked: {} })));
+  await put(`${t}/rules/ra`, "admin", { ...rule, ja: "卵のアレルギーの印を見る", by: "ad1" });
+  ok("アレルギーの決まりは担当者だけが直せる", D(await patch(`${t}/rules/ra`, "lead", { ja: "印を見る", by: "ld1", checked: {} })) && D(await patch(`${t}/rules/r5`, "lead", { ja: "そばの印を見る", by: "ld1", checked: {} }))
+    && A(await patch(`${t}/rules/ra`, "admin", { ja: "卵のアレルギーの印を必ず見る", by: "ad1", checked: {} })));
+  ok("前の形の記録：リーダーと担当者が書き、日本の側が読む。外国人スタッフは読めない", A(await put(`${t}/ruleHist/h1`, "lead", { rule: "r1", ja: "前の文", why: "", by: "ld1", at: now }))
+    && D(await put(`${t}/ruleHist/h2`, "ja", { rule: "r1", ja: "前の文", why: "", by: "ja1", at: now })) && A(await get(`${t}/ruleHist/h1`, "ja")) && D(await get(`${t}/ruleHist/h1`, "mm")));
+  // みんなで育てるマニュアル（23章2）
+  const fx = { target: "lesson:l07", step: 1, kind: "unclear", text: "敷布団の向きが分からない", by: "mm1", at: now, status: "new" };
+  ok("直し：外国人スタッフも出せる。ほかの人の名前では出せない。見送り済みでは出せない", A(await put(`${t}/fixes/f1`, "mm", fx)) && D(await put(`${t}/fixes/f2`, "mm", { ...fx, by: "mm2" })) && D(await put(`${t}/fixes/f3`, "mm", { ...fx, status: "in" })));
+  ok("直し：形のおかしいものは出せない", D(await put(`${t}/fixes/f4`, "mm", { ...fx, kind: "bad" })) && D(await put(`${t}/fixes/f5`, "mm", { ...fx, target: "room:101" })) && D(await put(`${t}/fixes/f6`, "mm", { ...fx, text: "" })) && D(await put(`${t}/fixes/f7`, "mm", { ...fx, photo: "x" })));
+  ok("直し：読めるのは本人とリーダー・担当者。ほかの外国人スタッフと日本人スタッフは読めない", A(await get(`${t}/fixes/f1`, "mm")) && A(await get(`${t}/fixes/f1`, "lead")) && A(await get(`${t}/fixes/f1`, "admin")) && D(await get(`${t}/fixes/f1`, "mm2")) && D(await get(`${t}/fixes/f1`, "ja")));
+  ok("直し：入れる・見送るはリーダーと担当者だけ。中身は変えられない", D(await patch(`${t}/fixes/f1`, "mm", { status: "in", doneBy: "mm1", doneAt: now })) && D(await patch(`${t}/fixes/f1`, "lead", { text: "変える" }))
+    && A(await patch(`${t}/fixes/f1`, "lead", { status: "in", doneBy: "ld1", doneAt: now })));
+  const wy = { lesson: "l07", step: 1, text: "この宿では、枕は窓のほうに置く。", by: "ld1", at: now, fix: "f1", from: "mm1" };
+  ok("宿のやり方：リーダーと担当者が入れる。外国人スタッフと日本人スタッフは入れられない。チームの人が読める", A(await put(`${t}/ways/w1`, "lead", wy)) && D(await put(`${t}/ways/w2`, "mm", { ...wy, by: "mm1" })) && D(await put(`${t}/ways/w3`, "ja", { ...wy, by: "ja1" })) && A(await get(`${t}/ways/w1`, "mm")));
+  ok("宿のやり方：配膳（l05）とアレルギーの話題は担当者だけ", D(await put(`${t}/ways/w4`, "lead", { ...wy, lesson: "l05" })) && D(await put(`${t}/ways/w5`, "lead", { ...wy, text: "えびの印の膳は先輩が運ぶ" })) && A(await put(`${t}/ways/w6`, "admin", { ...wy, lesson: "l05", by: "ad1" })));
+  ok("宿のやり方：消さずに元に戻す（off）。文は変えられない。消せない", A(await patch(`${t}/ways/w1`, "lead", { off: true, offBy: "ld1", offAt: now })) && D(await patch(`${t}/ways/w1`, "lead", { text: "変える" })) && D(await del(`${t}/ways/w1`, "admin"))
+    && D(await patch(`${t}/ways/w6`, "lead", { off: true, offBy: "ld1", offAt: now })));
   ok("チームの人は決まりを読める", A(await get(`${t}/rules/r1`, "mm")));
   ok("ほかのチームの人は読めない", D(await get(`${t}/rules/r1`, "other")) && D(await list(t, "rules", "other")));
   ok("チームを抜けた人は読めない", D(await get(`${t}/rules/r1`, "left")));

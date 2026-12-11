@@ -222,7 +222,19 @@
     "briefExtraJa": "ဒီထပ်ဖြည့်စာက ဂျပန်လိုပဲ ရှိပါတယ်။ နားမလည်ရင် မေးပါ။",
     "briefToday": "ဒီနေ့",
     "briefTomorrow": "မနက်ဖြန်",
-    "briefNotEval": "ဒီအဖြေတွေကို သင့်ကို အကဲဖြတ်ဖို့ မသုံးပါ။"
+    "briefNotEval": "ဒီအဖြေတွေကို သင့်ကို အကဲဖြတ်ဖို့ မသုံးပါ။",
+    "fixBtn": "ပြင်ဆင်ရန် အကြံပြုရန်",
+    "fixWrong": "မှားနေသည်",
+    "fixMissing": "လိုနေသည်",
+    "fixUnclear": "နားလည်ရခက်သည်",
+    "fixWhere": "ဘယ်အပိုင်းလဲ။",
+    "fixWhole": "အားလုံး",
+    "fixStep": "အဆင့်",
+    "fixHint": "ဂျပန်ဘာသာဖြင့် ရေးပါ။ အသံဖြင့် ထည့်လိုလျှင် ကီးဘုတ်ရှိ မိုက်ခရိုဖုန်းကို နှိပ်ပါ။",
+    "fixSent": "ပို့ပြီးပါပြီ။ ခေါင်းဆောင်က ကြည့်ပြီး လက်စွဲထဲ ထည့်ပါမည်။",
+    "innWays": "ဒီဟိုတယ်ရဲ့ လုပ်နည်း",
+    "changed": "ပြောင်းလဲထားသည်",
+    "wayJa": "ဂျပန်ဘာသာဖြင့်သာ ရှိသည်။ နားမလည်လျှင် မေးပါ။"
   },
   "unchecked": [
     "cardGroups",
@@ -324,6 +336,18 @@
     "briefExtraJa",
     "briefToday",
     "briefTomorrow",
-    "briefNotEval"
+    "briefNotEval",
+    "fixBtn",
+    "fixWrong",
+    "fixMissing",
+    "fixUnclear",
+    "fixWhere",
+    "fixWhole",
+    "fixStep",
+    "fixHint",
+    "fixSent",
+    "innWays",
+    "changed",
+    "wayJa"
   ]
 }

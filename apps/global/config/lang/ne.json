@@ -222,7 +222,19 @@
     "briefExtraJa": "यो थप टिप्पणी जापानी भाषामा मात्र छ। नबुझे सोध्नुहोस्।",
     "briefToday": "आज",
     "briefTomorrow": "भोलि",
-    "briefNotEval": "यी जवाफहरू तपाईंको मूल्याङ्कनमा प्रयोग हुँदैनन्।"
+    "briefNotEval": "यी जवाफहरू तपाईंको मूल्याङ्कनमा प्रयोग हुँदैनन्।",
+    "fixBtn": "सुधार सुझाउनुहोस्",
+    "fixWrong": "गलत छ",
+    "fixMissing": "केही छुटेको छ",
+    "fixUnclear": "बुझ्न गाह्रो छ",
+    "fixWhere": "कुन भाग?",
+    "fixWhole": "सबै",
+    "fixStep": "चरण",
+    "fixHint": "जापानी भाषामा लेख्नुहोस्। आवाजले लेख्न, किबोर्डको माइक थिच्नुहोस्।",
+    "fixSent": "पठाइयो। लिडरले हेरेर म्यानुअलमा थप्नुहुन्छ।",
+    "innWays": "यो होटलको तरिका",
+    "changed": "परिवर्तन भयो",
+    "wayJa": "जापानीमा मात्र छ। नबुझे सोध्नुहोस्।"
   },
   "unchecked": [
     "cardGroups",
@@ -324,6 +336,18 @@
     "briefExtraJa",
     "briefToday",
     "briefTomorrow",
-    "briefNotEval"
+    "briefNotEval",
+    "fixBtn",
+    "fixWrong",
+    "fixMissing",
+    "fixUnclear",
+    "fixWhere",
+    "fixWhole",
+    "fixStep",
+    "fixHint",
+    "fixSent",
+    "innWays",
+    "changed",
+    "wayJa"
   ]
 }

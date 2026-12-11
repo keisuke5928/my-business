@@ -16,6 +16,7 @@ import cfg from "../../config/lessons.json";
 import { ALL_LESSONS, PACK, innAdd, innAddTr, isInnLesson } from "../innPack";
 import { staffLangBar } from "./start";
 import { jaGuide } from "./ja";
+import { fixButton, lessonChanged, waysSection } from "./fixes";
 
 const LESSONS = ALL_LESSONS; // 宿ごとの教材（INN_PACK）があれば先に並ぶ
 const OJT_JA = ["", "見た", "いっしょにやった", "1人でできた"];
@@ -65,7 +66,7 @@ function listView(): HTMLElement {
       return h("li", null, h("button", { class: "card lesson", "data-lesson": x.id, onclick: () => { state.open = x.id; rerender(); window.scrollTo(0, 0); } },
         h("span", { class: "licon", "aria-hidden": "true" }, x.icon),
         h("span", { class: "ltext" }, tr ? h("span", { class: "l1", lang: viewLang() }, tr.title) : null, h("span", { class: tr ? "ja sub" : "ltitle" }, rb(x.title)),
-          h("span", { class: "row wrap" }, isInnLesson(x.id) ? h("span", { class: "tag", "data-inn": "1" }, `🏨 ${PACK.inn}`) : null, r ? catTag(r) : null,
+          h("span", { class: "row wrap" }, lessonChanged(x.id) ? h("span", { class: "tag new" }, textBi(t("changed"))) : null, isInnLesson(x.id) ? h("span", { class: "tag", "data-inn": "1" }, `🏨 ${PACK.inn}`) : null, r ? catTag(r) : null,
             o ? h("span", { class: `tag lv lv${o.level}` }, mm ? textBi(t(OJT_KEY[o.level])) : OJT_JA[o.level]) : null))));
     })),
     !mm ? jaGuide() : null,
@@ -98,12 +99,14 @@ function lessonView(l: LessonSrc): HTMLElement {
         btnBi(t("show"), { class: "btn ghost", onclick: () => showSheet(plain(l.phrase), "ja", tr?.phrase || "", lang) }))),
     innAdd(l.id) ? h("section", { class: "lsec inn", id: "innadd" }, h("h3", null, `🏨 ${PACK.inn}`),
       innAddTr(l.id, lang) && lang !== "ja" ? h("p", { class: "l1", lang }, innAddTr(l.id, lang)) : null, h("p", { class: innAddTr(l.id, lang) && lang !== "ja" ? "ja sub" : "" }, rb(innAdd(l.id)))) : null,
+    waysSection(l),
     l.note ? h("p", { class: "warnbox" }, tr?.note ? [h("span", { class: "l1", lang }, tr.note), h("br"), ] : null, rb(l.note)) : null,
     mm ? bi(t("lessonBasic"), "sub") : h("p", { class: "sub" }, rb(cfg.note)),
     r && mm ? h("p", { class: catOf(r) === "ok" ? "ok" : "warnbox", id: "mycat" }, bi(t(CAT_KEY[catOf(r)]))) : null,
     h("div", { class: "row wrap" },
       r ? catTag(r) : null,
-      o ? h("span", { class: `tag lv lv${o.level}` }, mm ? textBi(t(OJT_KEY[o.level])) : OJT_JA[o.level]) : null),
+      o ? h("span", { class: `tag lv lv${o.level}` }, mm ? textBi(t(OJT_KEY[o.level])) : OJT_JA[o.level]) : null,
+      S.role === "leader" || S.role === "admin" ? null : fixButton(`lesson:${l.id}`, l.steps)),
     btnBi(t("check"), { class: "btn wide", id: "lquiz", onclick: () => runCheck(l.quiz.map((q, i) => ({ ...q, tr: tr?.quiz[i] })), (x) => {
       // 1回目（日本語だけ）と2回目（本人の言葉）の答えを両方残す。日本の側は「どこだけ教えればいいか」を見る
       const d: Record<string, unknown> = { uid: S.uid, lesson: l.id, correct: x.correct, total: l.quiz.length, at: Date.now(), ja: x.ja, lang: x.own ? viewLang() : "ja", cat: x.cat };

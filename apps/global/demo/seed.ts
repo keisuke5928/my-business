@@ -33,5 +33,10 @@ export function seed(): void {
     const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time = `${pad(d.getHours())}:00`, hm = time.replace(/^0(\d)/, "$1");
     store.set(`teams/${TEAM}/instructions/demo-b1`, { ja: `${hm} 大浴場 お風呂の掃除`, easy: `${hm}　大浴場{だいよくじょう}　お風呂{ふろ}の 掃除{そうじ}`, level: "N4", tr: { my: { text: `${hm} · အများသုံး ရေချိုးကန် · ရေချိုးကန်ကို သန့်ရှင်းရေးလုပ်ရန်`, back: "" }, en: { text: `${hm} · Large bath · Clean the baths`, back: "" } }, quiz: [], danger: "", to: "all", by: "demo-admin", at: Date.now(), brief: { task: "bath", place: "大浴場{だいよくじょう}", time, day } });
     store.set(`teams/${TEAM}/instrReads/demo-b1_demo-mm2`, { instr: "demo-b1", uid: "demo-mm2", sender: "demo-admin", seenAt: Date.now(), unsureAt: Date.now() });
+  }  // 見本：みんなで育てるマニュアル（23章2）。外国人Bが出した直しが、リーダーと担当者の画面に1件届いている。掃除の教材には「この宿のやり方」が1つ入っている
+  if (!store.get(`teams/${TEAM}/fixes/demo-f1`)) {
+    store.set(`teams/${TEAM}/fixes/demo-f1`, { target: "lesson:l07", step: 1, kind: "unclear", text: "しきぶとんの むきが わかりません。あたまは どっちですか。", by: "demo-mm2", at: Date.now() - 3600000, status: "new" });
+    store.set(`teams/${TEAM}/ways/demo-w1`, { lesson: "l09", step: 1, text: "ごみは 部屋{へや}の 外{そと}の ワゴンに 入{い}れる。", by: "demo-leader", at: Date.now() - 86400000 });
   }
+
 }
