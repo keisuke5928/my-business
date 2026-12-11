@@ -44,13 +44,15 @@ export function adminTeam(): HTMLElement {
     h("section", { class: "card" }, h("h2", null, "決まりごとの「わかった」"),
       S.rules.length ? h("ol", { class: "bars" }, S.rules.map((r) => { const u = understoodCount(r.id); return h("li", null, h("span", { class: "lbl" }, r.ja), h("span", { class: "bar" }, h("i", { style: `width:${n ? (u / n) * 100 : 0}%` })), h("span", { class: "num" }, `${u}/${n}`)); }))
         : h("p", { class: "empty" }, "まだ決まりがありません。")),
-    h("section", { class: "card" }, h("h2", null, "すれちがいの記録"), h("p", { class: "sub" }, "決まりを足したり、直したりするときに使ってください。"),
-      S.troubles.length ? h("ol", { class: "plain" }, [...S.troubles].reverse().map((t) => h("li", null, h("b", null, S.rules.find((r) => r.id === t.ruleId)?.ja || "（決まり）"), h("br"), t.what, h("span", { class: "sub" }, `　${fmtDate(t.at)}`)))) : h("p", { class: "empty" }, "まだありません。")),
-    h("section", { class: "card", id: "codes" }, h("h2", null, "チームに入るコード"),
-      codes ? h("ol", { class: "plain" }, h("li", null, "外国人スタッフ：", h("code", { id: "code-mm" }, codes.mm)), h("li", null, "日本人スタッフ：", h("code", { id: "code-ja" }, codes.ja)), h("li", null, "現場リーダー：", h("code", { id: "code-leader" }, codes.leader || "")), h("li", null, "担当者：", h("code", { id: "code-admin" }, codes.admin))) : h("p", null, "読み込んでいます…"),
-      h("p", { class: "sub" }, "コードを知っている人は、だれでもチームに入れます。辞めた人がいるときや、外にもれたときは、作り直してください。"),
-      h("button", { class: "btn ghost", onclick: () => { if (confirm("コードを作り直しますか？前のコードは使えなくなります。")) void loadCodes(true); } }, "コードを作り直す")),
-    adminAccess());
+    // ふだんは開かない記録と設定は、たたんでおく（開いてすぐ見たいのは、指示書と、迷っている人の知らせのため）
+    h("details", { class: "card", id: "adminmore" }, h("summary", null, "記録と設定（すれちがいの記録、チームに入るコード、見た記録）"),
+      h("section", { class: "more-sec" }, h("h2", null, "すれちがいの記録"), h("p", { class: "sub" }, "決まりを足したり、直したりするときに使ってください。"),
+        S.troubles.length ? h("ol", { class: "plain" }, [...S.troubles].reverse().map((t) => h("li", null, h("b", null, S.rules.find((r) => r.id === t.ruleId)?.ja || "（決まり）"), h("br"), t.what, h("span", { class: "sub" }, `　${fmtDate(t.at)}`)))) : h("p", { class: "empty" }, "まだありません。")),
+      h("section", { class: "more-sec", id: "codes" }, h("h2", null, "チームに入るコード"),
+        codes ? h("ol", { class: "plain" }, h("li", null, "外国人スタッフ：", h("code", { id: "code-mm" }, codes.mm)), h("li", null, "日本人スタッフ：", h("code", { id: "code-ja" }, codes.ja)), h("li", null, "現場リーダー：", h("code", { id: "code-leader" }, codes.leader || "")), h("li", null, "担当者：", h("code", { id: "code-admin" }, codes.admin))) : h("p", null, "読み込んでいます…"),
+        h("p", { class: "sub" }, "コードを知っている人は、だれでもチームに入れます。辞めた人がいるときや、外にもれたときは、作り直してください。"),
+        h("button", { class: "btn ghost", onclick: () => { if (confirm("コードを作り直しますか？前のコードは使えなくなります。")) void loadCodes(true); } }, "コードを作り直す")),
+      adminAccess("more-sec")));
 }
 
 let consultsLogged = "";

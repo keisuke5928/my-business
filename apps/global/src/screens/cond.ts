@@ -207,8 +207,9 @@ const CATJ: Record<string, string> = { work: "仕事", people: "職場の人", l
 const HRJ = ["終わった", "手伝って", "わからない", "遅れる", "問題があった", "物が足りない"];
 const lessonTitle = (id: string) => ALL_LESSONS.find((l) => l.id === id)?.title || id;
 const mo = (m: number | null) => (m === null ? "入社日なし" : `${m + 1}か月目`);
-export function adminRetired(): HTMLElement {
+export function adminRetired(): HTMLElement | null {
   const list = [...S.retired].sort((a, b) => b.at - a.at);
+  if (!list.length) return null; // まだいないときは出さない（「今日」の画面を短くするため）
   return h("section", { class: "card", id: "retired" }, h("h2", null, `退職者（${list.length}人）`),
     h("p", { class: "sub" }, "名前を外して残しています。辞めた時期や、つまずいたところを、次の受け入れに役立ててください。評価には使いません。"),
     list.length ? h("ul", { class: "cards" }, list.map((r) => h("li", null, h("button", { class: "card small rcard", "data-retired": r.id, onclick: () => retiredSheet(r) },
@@ -231,8 +232,8 @@ function retiredSheet(r: Retired): void {
 
 // ---------- 担当者：見た記録 ----------
 const WHAT: Record<string, string> = { condition: "名前つきのコンディション", interview: "スタッフの面談の記録", consults: "相談", retired: "退職者の記録" };
-export function adminAccess(): HTMLElement {
-  return h("section", { class: "card", id: "access" }, h("h2", null, "見た記録（新しい順）"),
+export function adminAccess(cls = "card"): HTMLElement {
+  return h("section", { class: cls, id: "access" }, h("h2", null, "見た記録（新しい順）"),
     h("p", { class: "sub" }, "相談、名前つきのコンディション、面談の記録、退職者の記録を、だれがいつ開いたか（退職にしたことも）の記録です。消せません。"),
     S.accessLogs.length ? h("ol", { class: "plain small" }, S.accessLogs.map((l) => h("li", null, `${fmtDate(l.at)} ${new Date(l.at).toTimeString().slice(0, 5)}　${S.members.find((x) => x.id === l.by)?.nick || "担当者"}が${l.what === "retire" ? `外国人スタッフを退職にしました（${l.target}）` : `「${WHAT[l.what] || l.what}」${l.what === "interview" ? `（${who(member(l.target))}）` : l.what === "condition" ? `（${l.target}）` : l.what === "retired" ? `（${S.retired.find((r) => r.id === l.target)?.label || ""}）` : ""}を開きました`}`)))
       : h("p", { class: "empty" }, "まだありません。"));

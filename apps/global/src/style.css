@@ -236,3 +236,6 @@ ul.ngs li::before{content:"× ";color:var(--warn);font-weight:700}
 .bchoices{display:flex;flex-wrap:wrap;gap:6px}
 .bchoices .btn.on{outline:2px solid var(--main);background:var(--main-soft)}
 .bq.bad .btn.on{outline-color:var(--warn)}
+/* 担当者の「今日」で、たたんだ「記録と設定」の中の区切り */
+.more-sec { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line, #e3e0d8); }
+.more-sec h2 { font-size: 1rem; }
