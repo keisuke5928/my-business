@@ -317,10 +317,15 @@ service cloud.firestore {
         allow read: if gIn(t) && (resource.data.uid == request.auth.uid || gRole(t, ['leader', 'admin']));
         allow create, update: if gIn(t) && request.resource.data.uid == request.auth.uid
           && rid == request.resource.data.lesson + '_' + request.auth.uid
-          && onlyKeys(['uid', 'lesson', 'correct', 'total', 'at'])
+          && onlyKeys(['uid', 'lesson', 'correct', 'total', 'at', 'ja', 'own', 'lang', 'cat'])
           && request.resource.data.lesson is string && request.resource.data.lesson.size() <= 10
           && request.resource.data.total is int && request.resource.data.total <= 5
-          && request.resource.data.correct is int && request.resource.data.correct >= 0 && request.resource.data.correct <= request.resource.data.total;
+          && request.resource.data.correct is int && request.resource.data.correct >= 0 && request.resource.data.correct <= request.resource.data.total
+          // 2回の確かめ：ja（日本語だけ）と own（本人の言葉）の答え、言葉、伝わったかの種類
+          && (!('ja' in request.resource.data) || (request.resource.data.ja is list && request.resource.data.ja.size() <= 5))
+          && (!('own' in request.resource.data) || (request.resource.data.own is list && request.resource.data.own.size() <= 5))
+          && (!('lang' in request.resource.data) || (request.resource.data.lang is string && request.resource.data.lang.size() <= 5))
+          && (!('cat' in request.resource.data) || request.resource.data.cat in ['ok', 'lang', 'work', 'again']);
       }
       // OJT（1見た、2いっしょにやった、3一人でできた）：現場リーダーと担当者が、外国人スタッフの分を書く。読めるのは本人、現場リーダー、担当者
       match /ojt/{rid} {

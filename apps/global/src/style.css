@@ -159,6 +159,10 @@ ol.choices li.right{color:var(--ok);font-weight:700}
 .btn.choice{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;min-height:48px}
 .btn.choice.right{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
 .btn.choice.wrong{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
+.btn.choice.dk{border-style:dashed}
+#toteach .stats{gap:12px}
+#toteach li{margin:8px 0}
+#toteach li p{margin:2px 0 0}
 .btn.choice:disabled{opacity:1}
 .stat{font-weight:700;color:var(--main)}
 .card.instr select,.field select{width:100%}

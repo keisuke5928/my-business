@@ -110,6 +110,8 @@ const A = (s) => s === 200, D = (s) => s === 403;
   // 教材（P0-2）
   ok("本人はクイズの結果を残せる", A(await put(`${t}/lessonResults/l01_mm1`, "mm", { uid: "mm1", lesson: "l01", correct: 2, total: 2, at: now })));
   ok("ほかの人の結果は残せない、数がおかしいものも残せない", D(await put(`${t}/lessonResults/l01_mm2`, "mm", { uid: "mm2", lesson: "l01", correct: 2, total: 2, at: now })) && D(await put(`${t}/lessonResults/l01_mm1`, "mm", { uid: "mm1", lesson: "l01", correct: 3, total: 2, at: now })));
+  ok("本人は2回の確かめ（日本語だけ、本人の言葉）の答えと種類を残せる", A(await put(`${t}/lessonResults/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", correct: 2, total: 2, at: now, ja: [-1, 0], own: [1, 0], lang: "my", cat: "lang" })));
+  ok("確かめの種類は決まったものだけ、答えの数も5つまで", D(await put(`${t}/lessonResults/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", correct: 2, total: 2, at: now, cat: "bad" })) && D(await put(`${t}/lessonResults/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", correct: 2, total: 2, at: now, ja: [0, 0, 0, 0, 0, 0] })) && D(await put(`${t}/lessonResults/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", correct: 2, total: 2, at: now, note: "x" })));
   ok("クイズの結果：本人、現場リーダー、担当者は読める", A(await get(`${t}/lessonResults/l01_mm1`, "mm")) && A(await get(`${t}/lessonResults/l01_mm1`, "lead")) && A(await get(`${t}/lessonResults/l01_mm1`, "admin")) && A(await list(t, "lessonResults", "mm", ["uid", "mm1"])));
   ok("クイズの結果：日本人スタッフとほかの外国人スタッフは読めない", D(await get(`${t}/lessonResults/l01_mm1`, "ja")) && D(await get(`${t}/lessonResults/l01_mm1`, "mm2")) && D(await list(t, "lessonResults", "mm2")));
   ok("現場リーダーはOJTを記録できる", A(await put(`${t}/ojt/l01_mm1`, "lead", { uid: "mm1", lesson: "l01", level: 2, by: "ld1", at: now })));

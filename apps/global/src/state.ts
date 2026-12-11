@@ -24,7 +24,8 @@ export interface Instruction { id: string; ja: string; easy: string; level: stri
 // 指示を読んだ記録。id は「指示のid_本人のuid」。sender は送った人（現場リーダーが自分の指示の結果を見るため）
 export interface InstrRead { id: string; instr: string; uid: string; sender: string; seenAt?: number; okAt?: number; picks?: number[]; correct?: number; total?: number; }
 // 教材（P0-2）。id は「教材のid_本人のuid」。クイズの結果は本人が書く。OJT（1見た、2一緒にやった、3一人でできた）は現場リーダーと担当者が書く
-export interface LessonResult { id: string; uid: string; lesson: string; correct: number; total: number; at: number; }
+// ja：1回目（日本語だけ）の答え、own：2回目（本人の言葉）の答え（-1 は「わかりません」）。cat：伝わったか（lib/understand.ts）
+export interface LessonResult { id: string; uid: string; lesson: string; correct: number; total: number; at: number; ja?: number[]; own?: number[]; lang?: string; cat?: string }
 export interface Ojt { id: string; uid: string; lesson: string; level: 1 | 2 | 3; by: string; at: number; }
 export interface Streak { last: string; level: number; lowRun: number; }
 // 月1回のコンディション（P0-3）。本人だけが読める。担当者は人数（CondStat）だけ。名前つきは本人が同意したときだけ、サーバー（glbCondNamed）を通して見る

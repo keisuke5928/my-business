@@ -24,4 +24,7 @@ export function seed(): void {
   // 入社90日・1年目の流れが見えるように、見本の外国人スタッフに入社日を入れておく（Aは35日目、Bは300日目）
   const ago = (n: number) => new Date(Date.now() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10);
   for (const [uid, n] of [["demo-mm", 35], ["demo-mm2", 300]] as const) { const m = store.get(`teams/${TEAM}/members/${uid}`); if (m && !m.startDate) store.update(`teams/${TEAM}/members/${uid}`, { startDate: ago(n) }); }
+  // 見本：外国人Bの教材の確かめ（リーダーと担当者の「教えるところ」に出る）。外国人Aはまだ（自分で試せる）
+  const lr = (l: string, cat: string, correct: number) => { const p = `teams/${TEAM}/lessonResults/${l}_demo-mm2`; if (!store.get(p)) store.set(p, { uid: "demo-mm2", lesson: l, correct, total: 2, at: Date.now() - 86400000, lang: "my", cat }); };
+  lr("l01", "ok", 2); lr("l02", "ok", 2); lr("l03", "lang", 2); lr("l04", "work", 1); lr("l05", "ok", 2);
 }
