@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildChecks, cleanBrief, lateWarn, otherTimes, whatToAsk, wrongOf, type Brief, type BriefRead } from "../src/lib/brief";
+import { buildChecks, cleanBrief, lateWarn, otherTimes, outcomeOf, whatToAsk, wrongOf, type Brief, type BriefRead } from "../src/lib/brief";
 import cfg from "../config/brief.json";
 
 const b: Brief = { task: "bath", place: "大浴場", time: "09:00", day: "2026-12-12" };
@@ -67,4 +67,14 @@ describe("今日の指示書：形と知らせ", () => {
     for (const x of [...cfg.tasks, ...cfg.places]) { expect(x.tr.en).toBeTruthy(); expect(x.tr.my).toBeTruthy(); }
     expect(new Set(cfg.tasks.map((x) => x.id)).size).toBe(cfg.tasks.length);
   });
+});
+
+describe("今日の指示書：送った人に見せる結果", () => {
+  it("まだ", () => expect(outcomeOf(null).kind).toBe("none"));
+  it("「分からない」だけ", () => expect(outcomeOf({ instr: "i", unsureAt: 1 }).kind).toBe("unsure"));
+  it("1回目で全部正しい", () => expect(outcomeOf(full(1))).toEqual({ kind: "first", missed: [] }));
+  it("迷った所を出す（知らない名前は出さない）", () => expect(outcomeOf(full(1, false, { missed: ["place", "x"] }))).toEqual({ kind: "retry", missed: ["place"] }));
+  it("前の形（missed がない）でまちがえた記録も「選び直した」になる", () => expect(outcomeOf(full(1, false))).toEqual({ kind: "retry", missed: [] }));
+  it("問いを省いた了解", () => expect(outcomeOf(full(1, true, { asked: [] })).kind).toBe("skip"));
+  it("了解のあとは「分からない」より了解を出す", () => expect(outcomeOf(full(1, true, { unsureAt: 1 })).kind).toBe("first"));
 });

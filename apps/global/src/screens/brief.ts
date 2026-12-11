@@ -8,7 +8,7 @@ import { S, col, ref, mmMembers, readOf, rerender, teamLangs, type Instruction, 
 import { h, toast } from "../ui";
 import { busy, notChecked, speakJa, toastBi } from "../common";
 import { bi, btnBi, curLang, plain, rb, t, type Key } from "../i18n";
-import { buildChecks, cleanBrief, lateWarn, whatToAsk, wrongOf, type Brief, type BriefRead, type Field } from "../lib/brief";
+import { buildChecks, cleanBrief, lateWarn, outcomeOf, whatToAsk, wrongOf, type Brief, type BriefRead, type Field } from "../lib/brief";
 import { dangerKind } from "../lib/danger";
 
 const TASKS = new Map(cfg.tasks.map((x) => [x.id, x]));
@@ -91,16 +91,26 @@ export function briefSettings(): HTMLElement | null {
       h("input", { type: "checkbox", checked: always().includes(m.id), onchange: (e: Event) => { const on = (e.target as HTMLInputElement).checked; void save(teamPlaces(), on ? [...always(), m.id] : always().filter((x) => x !== m.id)); } }), " ", who(m.id))))) : h("p", { class: "empty" }, "外国人スタッフがまだいません。"));
 }
 
-// 送った指示書の、1人ずつの「了解」（開いただけでは印をつけない）
+// 送った指示書の、1人ずつの「了解」（開いただけでは印をつけない）と、どこで迷ったか（23章1の3の4）
+const FIELD_JA: Record<Field, string> = { time: "時間", place: "場所", task: "仕事" };
 export function briefSent(x: Instruction, canSee: boolean): HTMLElement[] {
   const b = cleanBrief(x.brief); if (!b) return [];
-  const rs = recipients(x), reads = rs.map((u) => readOf(x.id, u)), ok = reads.filter((r) => r?.okAt).length, unsure = reads.filter((r) => r?.unsureAt && !r.okAt).length;
+  const rs = recipients(x), outs = rs.map((u) => ({ u, r: readOf(x.id, u), o: outcomeOf(readOf(x.id, u)) }));
+  const ok = outs.filter((y) => y.r?.okAt).length, first = outs.filter((y) => y.o.kind === "first").length, unsure = outs.filter((y) => y.o.kind === "unsure").length;
+  const mark = (y: (typeof outs)[number]): (HTMLElement | string)[] => {
+    const at = y.r?.okAt ? `✓ ${atJa(y.r.okAt)}` : "";
+    if (y.o.kind === "first") return [h("span", { class: "tag ok" }, at), " 1回目で正しく答えた"];
+    if (y.o.kind === "retry") return [h("span", { class: "tag ok" }, at), " ", h("span", { class: "tag warn" }, y.o.missed.length ? `${y.o.missed.map((f) => FIELD_JA[f]).join("・")}で迷った` : "選び直した")];
+    if (y.o.kind === "skip") return [h("span", { class: "tag ok" }, at), " 慣れた仕事なので問いなし"];
+    if (y.o.kind === "unsure") return [h("span", { class: "tag danger" }, "分からない")];
+    return ["まだ"];
+  };
   return [
     h("p", null, h("span", { class: "tag" }, "指示書"), " ", rb(`${dayJa(b.day)} ${hm(b.time)}　${b.place}　${taskJa(b.task)}`)),
     x.extra ? h("p", { class: "sub" }, `書き足し：${x.extra}`) : null,
-    canSee ? h("p", { class: "stat" }, `了解 ${ok}/${rs.length}`, unsure ? `　分からない ${unsure}` : "") : h("p", { class: "sub" }, "送りました。結果は現場リーダーと担当者が見ます。"),
-    canSee && rs.length ? h("ol", { class: "plain" }, rs.map((u) => { const r = readOf(x.id, u);
-      return h("li", null, `${who(u)}：`, r?.okAt ? h("span", { class: "tag ok" }, `✓ ${atJa(r.okAt)}`) : r?.unsureAt ? h("span", { class: "tag danger" }, "分からない") : "まだ"); })) : null,
+    canSee ? h("p", { class: "stat" }, `了解 ${ok}/${rs.length}`, ok ? `　1回目で正しく答えた ${first}/${ok}` : "", unsure ? `　分からない ${unsure}` : "") : h("p", { class: "sub" }, "送りました。結果は現場リーダーと担当者が見ます。"),
+    canSee && rs.length ? h("ol", { class: "plain brief-res" }, outs.map((y) => h("li", null, `${who(y.u)}：`, ...mark(y)))) : null,
+    canSee && outs.some((y) => y.o.kind === "retry") ? h("p", { class: "sub" }, "迷った所は、指示の伝え方を見直すヒントです。人の評価には使いません。") : null,
   ].filter(Boolean) as HTMLElement[];
 }
 
@@ -170,7 +180,7 @@ export function mmBriefCard(x: Instruction): HTMLElement | null {
   const finish = async (btn: HTMLButtonElement) => {
     if (st.busy) return; st.busy = true; busy(btn, true);
     const first = st.first || [];
-    try { await saveRead(x, { okAt: Date.now(), asked: checks.map((c) => c.field), firstOk: first.length === 0, correct: checks.length - first.length, total: checks.length, task: b.task, place: b.place, time: b.time }); tries.delete(x.id); }
+    try { await saveRead(x, { okAt: Date.now(), asked: checks.map((c) => c.field), firstOk: first.length === 0, missed: first.map((i) => checks[i].field), correct: checks.length - first.length, total: checks.length, task: b.task, place: b.place, time: b.time }); tries.delete(x.id); }
     catch (e) { st.busy = false; toast("送れませんでした"); rerender(); }
   };
   const ok = btnBi(checks.length ? t("briefCheck") : t("briefOk"), { class: "btn", "data-bok": x.id, onclick: () => {

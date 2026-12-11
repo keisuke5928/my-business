@@ -9,7 +9,7 @@ export const SKIP_AFTER = 3;
 export const WARN_MIN = 30;
 export interface Brief { task: string; place: string; time: string; day: string; }
 // 本人の、前の指示書の記録（instrReads のうち、指示書の分）
-export interface BriefRead { instr: string; task?: string; place?: string; time?: string; okAt?: number; asked?: string[]; firstOk?: boolean; }
+export interface BriefRead { instr: string; task?: string; place?: string; time?: string; okAt?: number; asked?: string[]; firstOk?: boolean; missed?: string[]; unsureAt?: number; }
 
 export const isTime = (s: unknown): s is string => typeof s === "string" && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(s);
 export const isDay = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -38,6 +38,17 @@ export function whatToAsk(reads: BriefRead[], b: Brief, instrId: string, hasExtr
   if (prev.time !== b.time) out.push("time");
   if (prev.place !== b.place) out.push("place");
   return out;
+}
+
+// 送った人に見せる、1人ずつの結果（23章1の3の4「だれがどこで迷ったか」）。評価ではなく、指示の書き方を見直すため
+export type Outcome = { kind: "first" | "retry" | "skip" | "unsure" | "none"; missed: Field[] };
+export function outcomeOf(r: BriefRead | null | undefined): Outcome {
+  const missed = ((r?.missed || []) as string[]).filter((f): f is Field => (FIELDS as string[]).includes(f));
+  if (r?.okAt) {
+    if (!(r.asked || []).length) return { kind: "skip", missed: [] };
+    return r.firstOk === false || missed.length ? { kind: "retry", missed } : { kind: "first", missed: [] };
+  }
+  return { kind: r?.unsureAt ? "unsure" : "none", missed: [] };
 }
 
 // 指示ごとに決まる並び（描き直しても選択肢の順が変わらない）

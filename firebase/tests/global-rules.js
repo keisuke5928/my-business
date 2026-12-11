@@ -132,6 +132,7 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("指示書：書き足しは300字まで", D(await put(`${t}/instructions/b6`, "ja", { ...br, extra: "あ".repeat(301) })));
   ok("指示書：本人は「分からない」と、答えた問い、仕事・場所・時間を残せる", A(await put(`${t}/instrReads/b1_mm1`, "mm", { instr: "b1", uid: "mm1", sender: "ja1", unsureAt: now }))
     && A(await patch(`${t}/instrReads/b1_mm1`, "mm", { okAt: now, asked: ["time", "place", "task"], firstOk: true, correct: 3, total: 3, task: "bath", place: "大浴場", time: "09:00" })));
+  ok("指示書：1回目で迷った所（3つまで）を残せる。4つ以上はだめ", A(await patch(`${t}/instrReads/b1_mm1`, "mm", { firstOk: false, missed: ["place"] })) && D(await patch(`${t}/instrReads/b1_mm1`, "mm", { missed: ["a", "b", "c", "d"] })));
   ok("指示書：答えた問いは3つまで、印の形は決まり", D(await patch(`${t}/instrReads/b1_mm1`, "mm", { asked: ["a", "b", "c", "d"] })) && D(await patch(`${t}/instrReads/b1_mm1`, "mm", { firstOk: "yes" })));
   ok("指示書の設定：担当者と現場リーダーが書ける。日本人スタッフと外国人スタッフは書けない", A(await put(`${t}/settings/brief`, "admin", { places: ["2階の休憩室"], always: [], by: "ad1", at: now }))
     && A(await put(`${t}/settings/brief`, "lead", { places: [], always: ["mm1"], by: "ld1", at: now }))

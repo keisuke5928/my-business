@@ -27,7 +27,7 @@ export interface Instruction { id: string; ja: string; easy: string; level: stri
 // 今日の指示書（23章1）の設定。places：宿が足した場所の名前。always：確かめ問題をいつも出す人の uid
 export interface BriefSet { places?: string[]; always?: string[]; by?: string; at?: number; }
 // 指示を読んだ記録。id は「指示のid_本人のuid」。sender は送った人（現場リーダーが自分の指示の結果を見るため）
-export interface InstrRead { id: string; instr: string; uid: string; sender: string; seenAt?: number; okAt?: number; picks?: number[]; correct?: number; total?: number; unsureAt?: number; firstOk?: boolean; asked?: string[]; task?: string; place?: string; time?: string; }
+export interface InstrRead { id: string; instr: string; uid: string; sender: string; seenAt?: number; okAt?: number; picks?: number[]; correct?: number; total?: number; unsureAt?: number; firstOk?: boolean; asked?: string[]; missed?: string[]; task?: string; place?: string; time?: string; }
 // 教材（P0-2）。id は「教材のid_本人のuid」。クイズの結果は本人が書く。OJT（1見た、2一緒にやった、3一人でできた）は現場リーダーと担当者が書く
 // ja：1回目（日本語だけ）の答え、own：2回目（本人の言葉）の答え（-1 は「わかりません」）。cat：伝わったか（lib/understand.ts）
 export interface LessonResult { id: string; uid: string; lesson: string; correct: number; total: number; at: number; ja?: number[]; own?: number[]; lang?: string; cat?: string }

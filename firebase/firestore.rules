@@ -390,11 +390,12 @@ service cloud.firestore {
           || (gRole(t, ['leader']) && resource.data.sender == request.auth.uid));
         allow create, update: if gRole(t, ['mm']) && request.resource.data.uid == request.auth.uid
           && rid == request.resource.data.instr + '_' + request.auth.uid
-          && onlyKeys(['instr', 'uid', 'sender', 'seenAt', 'okAt', 'picks', 'correct', 'total', 'unsureAt', 'firstOk', 'asked', 'task', 'place', 'time'])
+          && onlyKeys(['instr', 'uid', 'sender', 'seenAt', 'okAt', 'picks', 'correct', 'total', 'unsureAt', 'firstOk', 'asked', 'missed', 'task', 'place', 'time'])
           // 今日の指示書：「分からない」を押した時刻、1回目で全部正しかったか、出した問い、その指示の仕事・場所・時間（次に問いを省けるか決めるため）
           && (!('unsureAt' in request.resource.data) || request.resource.data.unsureAt is int)
           && (!('firstOk' in request.resource.data) || request.resource.data.firstOk is bool)
           && (!('asked' in request.resource.data) || (request.resource.data.asked is list && request.resource.data.asked.size() <= 3))
+          && (!('missed' in request.resource.data) || (request.resource.data.missed is list && request.resource.data.missed.size() <= 3))
           && (!('task' in request.resource.data) || (request.resource.data.task is string && request.resource.data.task.size() <= 20))
           && (!('place' in request.resource.data) || (request.resource.data.place is string && request.resource.data.place.size() <= 60))
           && (!('time' in request.resource.data) || (request.resource.data.time is string && request.resource.data.time.size() <= 5))
