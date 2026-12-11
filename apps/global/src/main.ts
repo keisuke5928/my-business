@@ -31,6 +31,8 @@ const main = $("#main")!, nav = $("#nav")!;
 const TABSET: Record<Role, string[]> = { mm: ["rules", "learn", "talk", "life", "today"], ja: ["rules", "instr", "learn", "talk"], leader: ["today", "rules", "instr", "learn", "talk"], admin: ["team", "rules", "instr", "learn", "talk", ...(SERVER ? ["consults"] : []), "check"] };
 const ICON: Record<string, string> = { learn: "📘", life: "🏠", instr: "📣", rules: "📋", talk: "💬", today: "☀", guide: "💡", team: "☀", consults: "✉", check: "✓" };
 let lastKey = "", watchedUid = "", composing = false, pending = false, linking = false;
+// 外国人スタッフは、まだ「了解」していない指示があれば、開いたときに「今日」（指示）から始める。自分でタブを押したあとは動かさない
+let landedFor = "", tappedFor = "";
 addEventListener("compositionstart", () => { composing = true; }, true);
 addEventListener("compositionend", () => { composing = false; if (pending) { pending = false; render(); } }, true);
 
@@ -65,6 +67,7 @@ function body(): HTMLElement {
 }
 function render(): void {
   if (composing) { pending = true; return; }
+  if (S.role === "mm" && S.uid && landedFor !== S.uid && tappedFor !== S.uid && S.tab === "rules" && openInstrs().length) { landedFor = S.uid; S.tab = "today"; }
   // 本人の設定（別の端末で選んだ言葉）を、この端末にも合わせる
   if (S.role === "mm" && S.me?.lang && S.me.lang !== curLang()) setLang(S.me.lang, S.me.ruby ?? true);
   document.documentElement.lang = S.role === "mm" ? curLang() : "ja";
@@ -80,7 +83,7 @@ function render(): void {
     const badge = (t: string) => t === "learn" ? changedLessonCount() : t === "instr" ? briefAlertCount() : t === "today" && S.role === "mm" ? openInstrs().length + (condOpen() ? 1 : 0) + (visaAlert() ? 1 : 0) : t === "team" ? staffDue().reduce((a, x) => a + x.due.length, 0) + openReports().length + fixCount() : t === "today" && S.role === "leader" ? openReports().length + fixCount() : t === "rules" && S.role === "ja" ? S.questions.filter((q) => !q.answerJa).length + openReports().length : t === "rules" && S.role === "mm" ? S.rules.filter((x) => !S.understood[S.uid]?.[x.id] || ruleChanged(x.chAt, S.understood[S.uid]?.[x.id])).length : t === "consults" ? S.consults.filter((c) => c.status === "new").length : t === "rules" ? S.questions.filter((q) => !q.answerJa).length : 0;
     const MMTAB: Record<string, Key> = { life: "tabLife", learn: "tabLearn", rules: "tabRules", talk: "tabTalk", today: "tabToday" };
     tabs.forEach((k) => { const b = badge(k), mmLab = S.role === "mm" ? t(MMTAB[k]) : null;
-      nav.appendChild(h("button", { "data-tab": k, class: S.tab === k ? "on" : "", "aria-current": S.tab === k ? "page" : null, onclick: () => { S.tab = k; render(); } },
+      nav.appendChild(h("button", { "data-tab": k, class: S.tab === k ? "on" : "", "aria-current": S.tab === k ? "page" : null, onclick: () => { tappedFor = S.uid; S.tab = k; render(); } },
         h("span", { class: "ic" }, ICON[k]), mmLab && curLang() !== "ja" ? h("span", { class: "l1", lang: curLang() }, mmLab.l) : null,
         h("span", { class: "ja" }, mmLab ? mmLab.ja.replace(/\{[^}]*\}/g, "") : TABS_JA[k]), b ? h("i", { class: "badge" }, String(b)) : null)); });
   }
