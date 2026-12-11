@@ -2,6 +2,9 @@ dist/
 node_modules/
 firebase/public/
 firebase/config.json
+firebase/config.global.json
+*-key.json
+serviceAccount*.json
 firebase/functions/.env*
 firebase/*.log
 firebase/.firebase/
