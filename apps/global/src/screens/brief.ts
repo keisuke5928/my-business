@@ -114,6 +114,25 @@ export function briefSent(x: Instruction, canSee: boolean): HTMLElement[] {
   ].filter(Boolean) as HTMLElement[];
 }
 
+// 担当者の「今日」と現場リーダーの「今日やること」に出す、今日の指示書のまとめ（開いてすぐ理解度が見えるように）。
+// 現場リーダーは、自分が送った分だけ（ほかの人の分の結果は読めないため。25章1）
+export function briefToday(go: () => void): HTMLElement | null {
+  if (S.role !== "admin" && S.role !== "leader") return null;
+  const today = S.instrs.map((x) => ({ x, b: cleanBrief(x.brief) })).filter((y): y is { x: Instruction; b: Brief } => !!y.b && y.b.day === localDay() && (S.role === "admin" || y.x.by === S.uid))
+    .sort((a, z) => a.b.time.localeCompare(z.b.time));
+  const line = ({ x, b }: { x: Instruction; b: Brief }) => {
+    const outs = recipients(x).map((u) => outcomeOf(readOf(x.id, u))), ok = outs.filter((o) => ["first", "retry", "skip"].includes(o.kind)).length;
+    const missed = [...new Set(outs.flatMap((o) => o.missed))], unsure = outs.filter((o) => o.kind === "unsure").length;
+    return h("li", null, h("b", null, `${hm(b.time)}　`), rb(`${b.place}　${taskJa(b.task)}`), h("br"),
+      h("span", { class: ok === outs.length ? "tag ok" : "tag" }, `了解 ${ok}/${outs.length}`),
+      missed.length ? h("span", { class: "tag warn" }, `${missed.map((f) => FIELD_JA[f]).join("・")}で迷った人あり`) : null,
+      unsure ? h("span", { class: "tag danger" }, `分からない ${unsure}`) : null);
+  };
+  return h("section", { class: "card", id: "brieftoday" }, h("h2", null, "今日の指示書"),
+    today.length ? h("ul", { class: "plain" }, today.map(line)) : h("p", { class: "empty" }, "今日の指示書は、まだ送っていません。"),
+    h("button", { class: "btn ghost", id: "brieftodaygo", onclick: go }, today.length ? "くわしく見る・送る" : "今日の指示書を送る"));
+}
+
 // ---------- 知らせ（アプリを開いているあいだ。担当者と現場リーダー） ----------
 const SEEN = "glb-brief-seen", TOLD = "glb-brief-told";
 const loadSet = (k: string): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(k) || "[]")); } catch (e) { return new Set(); } };

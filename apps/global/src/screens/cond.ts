@@ -2,7 +2,7 @@
 //   外国人スタッフ：今月の4問（人数だけ。名前つきは本人が同意したときだけ）、はじめてから何日目か、面談の予定と記録
 //   担当者：今日やること、コンディションの人数と声かけ例、スタッフ（入社日、時期、面談）、見た記録
 //   現場リーダー：今日やること（指示、クイズ、OJT）。コンディションと面談は見ない
-import { briefAlerts } from "./brief";
+import { briefAlerts, briefToday } from "./brief";
 import { fixInbox } from "./fixes";
 import { addDoc, setDoc, updateDoc } from "firebase/firestore";
 import { call } from "../fb";
@@ -245,7 +245,7 @@ export function leaderToday(): HTMLElement {
   const L = ALL_LESSONS.length;
   const ojt = mmMembers().map((m) => ({ m, n: S.ojt.filter((o) => o.uid === m.id && o.level === 3).length })).sort((a, b) => a.n - b.n);
   const short = (s: string) => { const p = plain(s).replace(/\s+/g, " "); return p.length > 30 ? p.slice(0, 30) + "…" : p; };
-  return h("div", { class: "view" }, h("h1", null, "今日やること"), briefAlerts(), fixInbox(), staffReports(),
+  return h("div", { class: "view" }, h("h1", null, "今日やること"), briefAlerts(), briefToday(goTab("instr")), fixInbox(), staffReports(),
     h("section", { class: "card", id: "ltodo" }, h("h2", null, "指示"),
       unread.length || wrong.length ? h("ol", { class: "plain todo" },
         unread.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("instr") }, `「${short(x.i.easy || x.i.ja)}」まだ読んでいない人が ${x.n}人。直接、声をかけてください。`))),
