@@ -1,6 +1,8 @@
 // はじめの画面：コードを入れてチームに入る → はじめる前の同意。外国人スタッフは、ここで言葉を選ぶ。
 import { updateDoc } from "firebase/firestore";
 import { auth, call } from "../fb";
+import { SERVER } from "../plan";
+import { joinFree } from "../freeteam";
 import { S, ref, rerender } from "../state";
 import { h, toast } from "../ui";
 import { J, busy } from "../common";
@@ -18,7 +20,11 @@ export function joinScreen(onJoined: () => void): HTMLElement {
   const go = btnBi(t("join"), { class: "btn wide", id: "join", onclick: async () => {
     const c = code.value.trim().toUpperCase(); if (c.length < 6) { code.focus(); return; }
     busy(go as HTMLButtonElement, true);
-    try { await call("glbJoin", { code: c }); await auth.currentUser?.getIdToken(true); onJoined(); }
+    try {
+      if (SERVER) { await call("glbJoin", { code: c }); await auth.currentUser?.getIdToken(true); }
+      else await joinFree(S.uid, c);
+      onJoined();
+    }
     catch (e) { toast("コードが合いません。もう一度、確かめてください。"); busy(go as HTMLButtonElement, false); }
   } });
   return h("div", { class: "view narrow" }, staffLangBar(),

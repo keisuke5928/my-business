@@ -10,6 +10,7 @@ import { busy, speakJa, toastBi } from "../common";
 import { runQuiz } from "../quiz";
 import { bi, btnBi, curLang, plain, rb, rbPairs, t, textBi } from "../i18n";
 import { backBox, langsLabel } from "./ja";
+import { SERVER } from "../plan";
 
 const RISK: Record<string, string> = { allergy: "アレルギー", body: "けが・体調", money: "お金", guest: "お客様とのトラブル", harass: "ハラスメント", disaster: "災害" };
 const NOT_EVAL = "クイズは、指示が伝わったかを確かめるためのものです。人の評価や処分には使いません。";
@@ -34,10 +35,10 @@ export function staffInstr(): HTMLElement {
     draft.busy = true; busy(go, true);
     try { draft.out = await convert(s, langs, draft.level); } catch (e) { draft.out = null; toast("変換できませんでした。もう一度、押してください。"); }
     draft.busy = false; rerender();
-  } }, draft.busy ? "変換しています…" : "やさしい日本語と訳にする") as HTMLButtonElement;
+  } }, draft.busy ? "変換しています…" : SERVER ? "やさしい日本語と訳にする" : "送る前に確かめる") as HTMLButtonElement;
   if (draft.busy) busy(go, true);
   return h("div", { class: "view" },
-    h("section", { class: "hero" }, h("h1", null, "指示を送る"), h("p", { class: "sub" }, `やさしい日本語、訳（${langsLabel(langs)}）、確かめるクイズを作ります。送る前に、中身を確かめてください。`)),
+    h("section", { class: "hero" }, h("h1", null, "指示を送る"), h("p", { class: "sub" }, SERVER ? `やさしい日本語、訳（${langsLabel(langs)}）、確かめるクイズを作ります。送る前に、中身を確かめてください。` : "今の形では、アプリの中で訳しません。短い、やさしい日本語で書いてください。数と時間を入れると伝わります。")),
     h("section", { class: "card" },
       h("label", { class: "field" }, h("span", null, "あて先"), to),
       h("label", { class: "field" }, h("span", null, "日本語のレベル"), lv),

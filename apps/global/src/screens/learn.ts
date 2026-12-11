@@ -6,6 +6,8 @@ import { call } from "../fb";
 import { S, mmMembers, ref, rerender, type LessonResult, type Ojt } from "../state";
 import { h, sheet, toast } from "../ui";
 import { notChecked, showSheet, speakJa, toastBi } from "../common";
+import { SERVER } from "../plan";
+import { bundledLessonTr } from "../lessonTr";
 import { bi, btnBi, curLang, plain, rb, t, textBi, type Key } from "../i18n";
 import { runCheck } from "../quiz";
 import { CAT_JA, CAT_MARK, CAT_NEXT, catOf, tally, type Cat } from "../lib/understand";
@@ -30,11 +32,11 @@ const viewLang = (): string => (S.role === "mm" ? curLang() : "ja");
 function trOfLesson(l: LessonSrc): LessonText | null {
   const lang = viewLang(); if (lang === "ja") return null;
   const d = S.lessonTr[`${l.id}_${lang}`] as (LessonText & { ver?: number }) | undefined;
-  return d && d.ver === l.ver ? d : null;
+  return d && d.ver === l.ver ? d : bundledLessonTr(l.id, lang, l.ver);
 }
 function ensureTr(l: LessonSrc): void {
   const lang = viewLang(), key = `${l.id}_${lang}`;
-  if (lang === "ja" || trOfLesson(l) || asked.has(key)) return;
+  if (lang === "ja" || trOfLesson(l) || asked.has(key) || !SERVER) return; // 無料の形では、前もって作った訳だけ
   asked.add(key);
   void call("glbLessonTr", { team: S.team, lesson: l.id, lang }).catch(() => { asked.delete(key); toastBi(t("aiFail")); });
 }

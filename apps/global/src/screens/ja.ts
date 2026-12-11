@@ -13,6 +13,7 @@ import { J, busy, showSheet, speakJa } from "../common";
 import { rb, rbPairs } from "../i18n";
 import examples from "../../config/examples.json";
 import guide from "../../config/guide.json";
+import { SERVER } from "../plan";
 
 // 言葉ごとの訳と、戻した日本語
 export const backBox = (tr: Record<string, Tr | { text: string; back?: string }>) => h("div", { class: "trans" },
@@ -70,11 +71,13 @@ function ruleSheet(edit?: Rule): void {
     const out = h("div", { id: "rout" });
     let res: TrMap | null = null;
     const save = h("button", { class: "btn wide", id: "rsave", disabled: true, onclick: async () => {
-      if (!res) return; busy(save, true);
-      const d = { ja: ja.value.trim(), why: why.value.trim(), tr: res, checked: {}, at: edit?.at || Date.now(), by: S.uid };
+      if (!res && SERVER) return; busy(save, true);
+      if (!ja.value.trim()) { ja.focus(); busy(save, false); return; }
+      const d = { ja: ja.value.trim(), why: why.value.trim(), tr: res || (SERVER ? {} : edit?.tr || {}), checked: {}, at: edit?.at || Date.now(), by: S.uid };
       try { edit ? await updateDoc(ref(`rules/${edit.id}`), d) : await addDoc(col("rules"), d); toast("保存しました"); close(); }
       catch (e) { toast("保存できませんでした"); busy(save, false); }
     } }, "保存する") as HTMLButtonElement;
+    if (!SERVER) save.disabled = false;
     const tr = h("button", { class: "btn", id: "rtrans", onclick: async () => {
       if (!ja.value.trim()) { ja.focus(); return; } busy(tr, true); out.textContent = "訳しています…";
       try {
@@ -86,7 +89,9 @@ function ruleSheet(edit?: Rule): void {
       } catch (e) { out.textContent = "訳せませんでした。もう一度、押してください。"; }
       busy(tr, false);
     } }, `訳す（${langsLabel(langs)}）`) as HTMLButtonElement;
-    return h("div", null, h("h2", null, edit ? "決まりを直す" : "決まりを足す"), h("p", { class: "sub" }, "1つの決まりに、1つのことだけ書きます。"), ja, why, tr, out, save);
+    // 無料の形：アプリの中では訳さない。日本語で保存し、訳は前もって作ったものを入れる（docs/global-app.md 22章）
+    return h("div", null, h("h2", null, edit ? "決まりを直す" : "決まりを足す"), h("p", { class: "sub" }, "1つの決まりに、1つのことだけ書きます。"), ja, why,
+      SERVER ? tr : h("p", { class: "sub", id: "rnotr" }, "今の形では、アプリの中で訳しません。やさしい日本語で書いてください。"), out, save);
   });
 }
 function troubleSheet(r: Rule): void {
@@ -124,11 +129,14 @@ export function jaTalk(): HTMLElement {
         h("button", { class: "btn ghost", id: "esave", onclick: async () => { await addDoc(col("phrases"), { from: "ja", ja: r.easy, tr: r.tr, checked: {}, by: S.uid, at: Date.now() }); talkDraft.result = null; talkDraft.text = ""; toast("会話帳に入れました"); } }, "会話帳に入れる"))); };
   if (talkDraft.busy) out.textContent = "直しています…"; else if (talkDraft.result) showEasy(talkDraft.result);
   const go = h("button", { class: "btn", id: "ego", onclick: async () => {
-    const s = ta.value.trim(); if (!s || talkDraft.busy) return; talkDraft.busy = true; busy(go, true); out.textContent = "直しています…";
+    const s = ta.value.trim(); if (!s || talkDraft.busy) return;
+    // 無料の形：アプリの中では直さない・訳さない。書いた日本語のまま会話帳に入れる
+    if (!SERVER) { try { await addDoc(col("phrases"), { from: "ja", ja: s, tr: {}, checked: {}, by: S.uid, at: Date.now() }); talkDraft.text = ""; toast("会話帳に入れました"); rerender(); } catch (e) { toast("保存できませんでした"); } return; }
+    talkDraft.busy = true; busy(go, true); out.textContent = "直しています…";
     try { talkDraft.result = await easy(s, langs); }
     catch (e) { talkDraft.result = null; toast("直せませんでした。もう一度、押してください。"); }
     talkDraft.busy = false; rerender();
-  } }, "やさしい日本語にする") as HTMLButtonElement;
+  } }, SERVER ? "やさしい日本語にする" : "会話帳に入れる") as HTMLButtonElement;
   if (talkDraft.busy) busy(go, true);
   const item = (p: Phrase) => { const first = p.srcLang || Object.keys(p.tr)[0]; const text = p.src && p.srcLang === first ? p.src : p.tr[first]?.text || "";
     return h("li", { class: "card phrase" }, h("p", { class: "jbig" }, p.ja), text ? h("p", { lang: first }, text) : null,

@@ -5,6 +5,7 @@ import { auth, call } from "../fb";
 import { S } from "../state";
 import { h, toast } from "../ui";
 import { busy } from "../common";
+import { SERVER } from "../plan";
 
 const MAIL = "glb-op-mail";
 export const wantsOperator = (): boolean => !__DEMO__ && location.hash === "#op";
@@ -34,6 +35,10 @@ function loginForm(): HTMLElement {
 }
 
 function createForm(): HTMLElement {
+  // 無料の形：チームはサーバーの関数でなく、運営者のパソコンの小さなプログラムで作る
+  if (!SERVER) return h("section", { class: "card stack" }, h("h2", null, "チームを作る"),
+    h("p", null, "今の形（無料）では、ここでは作れません。運営者のパソコンで、次のプログラムを動かします。"),
+    h("p", null, h("code", null, "firebase/functions-global/scripts/team-create.mjs")), h("p", { class: "sub" }, "使い方は、ファイルのはじめに書いてあります。"));
   const name = h("input", { id: "tname", maxlength: "40", placeholder: "チームの名前（例：〇〇旅館 客室係）" }) as HTMLInputElement;
   const out = h("div", { id: "tcodes" });
   const go = h("button", { class: "btn wide", id: "tmake", onclick: async () => {

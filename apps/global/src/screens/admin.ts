@@ -1,6 +1,8 @@
 // 担当者の画面：様子（わかった、気分、すれちがい、コード）、相談、訳の確認（言葉ごと）、AIの記録。
 import { deleteDoc, updateDoc } from "firebase/firestore";
 import { call } from "../fb";
+import { SERVER } from "../plan";
+import { codesFree } from "../freeteam";
 import { S, mmMembers, ref, rerender, understoodCount } from "../state";
 import { fmtDate, h, toast } from "../ui";
 import { J } from "../common";
@@ -15,7 +17,7 @@ const RISK: Record<string, string> = { allergy: "アレルギー", body: "けが
 let codes: Record<string, string> | null = null, loadingCodes = false;
 async function loadCodes(renew = false): Promise<void> {
   if (loadingCodes) return; loadingCodes = true;
-  try { codes = await call<unknown, Record<string, string>>("glbCodes", { team: S.team, renew }); } catch (e) { toast("コードを読めませんでした"); }
+  try { codes = SERVER ? await call<unknown, Record<string, string>>("glbCodes", { team: S.team, renew }) : await codesFree(S.team, renew); } catch (e) { toast("コードを読めませんでした"); }
   loadingCodes = false; rerender();
 }
 

@@ -2,6 +2,7 @@
 import { addDoc, setDoc } from "firebase/firestore";
 import { call } from "../fb";
 import { fill, x2ja } from "../ai";
+import { SERVER } from "../plan";
 import { S, col, mine, ref, rerender, type Phrase, type Rule } from "../state";
 import { h, sheet, toast } from "../ui";
 import { busy, flagUnclear, notChecked, showSheet, speakJa, toastBi } from "../common";
@@ -59,7 +60,7 @@ function askSheet(r: Rule): void {
     const send = btnBi(t("send"), { class: "btn wide", id: "qsend", onclick: async () => {
       const text = ta.value.trim(); if (!text) return; busy(send as HTMLButtonElement, true);
       let ja = isJa() ? text : "";
-      if (!ja) { toastBi(t("translating")); try { ja = (await x2ja(text)).ja; } catch (e) { toastBi(t("aiFail")); } }
+      if (!ja && SERVER) { toastBi(t("translating")); try { ja = (await x2ja(text)).ja; } catch (e) { toastBi(t("aiFail")); } }
       try { await addDoc(col("questions"), { ruleId: r.id, text, lang: curLang(), ja, by: S.uid, at: Date.now() }); toastBi(t("sent")); close(); }
       catch (e) { toast("送れませんでした"); busy(send as HTMLButtonElement, false); }
     } });
@@ -89,7 +90,7 @@ export function mmTalk(): HTMLElement {
   return h("div", { class: "view" }, staffLangBar(),
     h("h2", null, bi(t("myAsk"))), h("p", { class: "sub" }, textBi(t("tapShow"))),
     h("ul", { class: "cards" }, mineP.map((p) => item(p, true))),
-    h("div", { class: "card add" }, bi(t("addPhrase")), ta, add),
+    SERVER || isJa() ? h("div", { class: "card add" }, bi(t("addPhrase")), ta, add) : null,
     h("h2", null, bi(t("theyAsk"))), h("ul", { class: "cards" }, theirs.map((p) => item(p, false))));
 }
 
@@ -130,8 +131,9 @@ export function mmToday(): HTMLElement {
   const cats = h("div", { class: "cats", id: "ccats" }, tl("ccats").map((x, i) => btnBi(x, { class: `btn ghost small${ccat === CATS[i] ? " on" : ""}`, "data-ccat": CATS[i], "aria-pressed": ccat === CATS[i] ? "true" : "false", onclick: () => { ccat = ccat === CATS[i] ? "" : CATS[i]; draft = ta.value; rerender(); } })));
   const ids = ccat ? (consultCfg.cats as Record<string, string[]>)[ccat] || [] : [];
   const catWins = ccat && (ids.length || S.support?.name) ? h("div", { id: "catwins" }, h("p", { class: "sub" }, textBi(t("catWins"))), ...windowCards(ids)) : null;
-  return h("div", { class: "view" }, staffLangBar(), mmInstrs(), visaAlert(), mmReports(), mmCondCard(), mmStageCard(), taxCard(), mood,
-    h("section", { class: "card", id: "consult" }, h("h2", null, bi(t("consultTitle"))), bi(t("consultNote"), "sub"),
-      h("p", { class: "small" }, bi(t("catTitle"))), cats, catWins, ta, box, h("label", { class: "check" }, anon, bi(t("anon"))), send),
+  // 無料の形：気分と相談の送信はサーバーが要るので出さない。相談の種類ごとの窓口と、危ない言葉の窓口は出す（AIは使わない）
+  return h("div", { class: "view" }, staffLangBar(), mmInstrs(), visaAlert(), mmReports(), SERVER ? mmCondCard() : null, mmStageCard(), taxCard(), SERVER ? mood : null,
+    h("section", { class: "card", id: "consult" }, h("h2", null, bi(t("consultTitle"))), SERVER ? bi(t("consultNote"), "sub") : null,
+      h("p", { class: "small" }, bi(t("catTitle"))), cats, catWins, ...(SERVER ? [ta, box, h("label", { class: "check" }, anon, bi(t("anon"))), send] : [])),
     h("p", { class: "urgent" }, bi(t("urgent"))));
 }

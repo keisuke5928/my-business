@@ -10,12 +10,15 @@ import { h, sheet, toast } from "../ui";
 import { busy } from "../common";
 import { langName } from "../lib/ai";
 import { IMPORT, TOPIC_JA, type ImportItem, type ImportNote } from "../lib/manual";
+import { SERVER } from "../plan";
 
 interface Imp { id: string; name: string; title: string; items: ImportItem[]; notes: ImportNote[]; at: number }
 const pg = (p: number | null) => (p ? `p.${p}` : "ページ不明");
 
 export function manualButton(): HTMLElement | null {
   if (S.role !== "admin") return null;
+  // 無料の形：PDFの置き場所（Cloud Storage）とサーバーの関数が要るので出さない。決まりは手で足す
+  if (!SERVER) return null;
   return h("button", { class: "btn ghost wide", id: "manual", onclick: () => pickSheet() }, "今のマニュアル（PDF）から作る");
 }
 

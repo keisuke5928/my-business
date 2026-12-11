@@ -15,6 +15,7 @@ import program from "../../config/program.json";
 import rem from "../../config/reminders.json";
 import { staffReports } from "./report";
 import lessons from "../../config/lessons.json";
+import { SERVER } from "../plan";
 
 export const NOT_EVAL = program.notEval;
 const today = () => jstDay(Date.now());
@@ -28,7 +29,7 @@ export const logView = (what: string, target: string): void => { void addDoc(col
 
 // ---------- 外国人スタッフ ----------
 const draft = { uid: "", a: [0, 0, 0, 0], talk: false };
-export const condOpen = (): boolean => S.role === "mm" && !S.conds.some((c) => c.month === monthOf(Date.now()));
+export const condOpen = (): boolean => SERVER && S.role === "mm" && !S.conds.some((c) => c.month === monthOf(Date.now()));
 export function mmCondCard(): HTMLElement {
   if (draft.uid !== S.uid) { draft.uid = S.uid; draft.a = [0, 0, 0, 0]; draft.talk = false; }
   const done = S.conds.find((c) => c.month === monthOf(Date.now())), faces = tl("moods");
@@ -109,6 +110,7 @@ let named: { owner?: string; month: string; list: { uid: string; nick: string; t
 // 担当者の画面での、4問の短い呼び名（問いの文は lang/ja.json の condQs）
 const QJ = ["仕事", "体とねむり", "職場の人との関係", "生活（食事、住む所、お金）"], LV = ["", "よくない", "ふつう", "よい"];
 export function adminCond(): HTMLElement {
+  if (!SERVER) return h("div", null); // 無料の形：月1回のコンディションはサーバーが要るので出さない
   const month = monthOf(Date.now()), last = S.condStats.slice(-3).reverse(), cur = S.condStats.find((s) => s.month === month);
   const btn = h("button", { class: "btn ghost", id: "condnamed", onclick: async () => {
     if (!confirm("本人が「名前つきで見せていい」を選んだ人と、「話したい」を選んだ人だけが出ます。見た記録が残ります。開きますか？")) return;
@@ -169,7 +171,7 @@ export function staffSheet(m: Member, log = true): void {
         if (!isDate(date.value)) { toast("日付を入れてください"); return; }
         try { await addDoc(col("interviews"), { uid: m.id, step: Number(step.value), date: date.value, done: false, note: "", by: S.uid, at: Date.now() }); toast("予定に入れました"); reopen(); } catch (e) { toast("保存できませんでした"); } } }, "面談の予定に入れる"),
       h("p", { class: "sub" }, `面談の記録は、本人も読めます。現場リーダーと日本人スタッフは読めません。${NOT_EVAL}`),
-      h("button", { class: "btn ghost wide", id: "retire", onclick: () => { close(); retireSheet(m); } }, "退職にする"),
+      SERVER ? h("button", { class: "btn ghost wide", id: "retire", onclick: () => { close(); retireSheet(m); } }, "退職にする") : null,
       h("button", { class: "btn ghost wide", onclick: close }, "閉じる"));
   });
 }

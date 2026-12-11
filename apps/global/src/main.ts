@@ -7,6 +7,8 @@
 import "./style.css";
 import { onAuthStateChanged, signInAnonymously } from "firebase/auth";
 import { auth } from "./fb";
+import { SERVER } from "./plan";
+import { readTeamFree } from "./freeteam";
 import { S, setRerender, stopTeam, watchTeam, type Role } from "./state";
 import { $, h, toast } from "./ui";
 import { TABS_JA } from "./common";
@@ -23,7 +25,7 @@ import { openReports } from "./screens/report";
 import { finishEmailLink, isEmailLink, operatorView, wantsOperator } from "./screens/operator";
 
 const main = $("#main")!, nav = $("#nav")!;
-const TABSET: Record<Role, string[]> = { mm: ["rules", "learn", "talk", "life", "today"], ja: ["rules", "instr", "learn", "talk"], leader: ["today", "rules", "instr", "learn", "talk"], admin: ["team", "rules", "instr", "learn", "talk", "consults", "check"] };
+const TABSET: Record<Role, string[]> = { mm: ["rules", "learn", "talk", "life", "today"], ja: ["rules", "instr", "learn", "talk"], leader: ["today", "rules", "instr", "learn", "talk"], admin: ["team", "rules", "instr", "learn", "talk", ...(SERVER ? ["consults"] : []), "check"] };
 const ICON: Record<string, string> = { learn: "📘", life: "🏠", instr: "📣", rules: "📋", talk: "💬", today: "☀", guide: "💡", team: "☀", consults: "✉", check: "✓" };
 let lastKey = "", watchedUid = "", composing = false, pending = false, linking = false;
 addEventListener("compositionstart", () => { composing = true; }, true);
@@ -33,7 +35,9 @@ async function readClaims(force = false): Promise<void> {
   const u = auth.currentUser; if (!u) return;
   const c = (await u.getIdTokenResult(force)).claims as Record<string, unknown>;
   S.operator = c.role === "operator";
-  const team = typeof c.gteam === "string" ? c.gteam : "", role = (["mm", "ja", "leader", "admin"].includes(String(c.grole)) ? c.grole : null) as Role | null;
+  let team = typeof c.gteam === "string" ? c.gteam : "", role = (["mm", "ja", "leader", "admin"].includes(String(c.grole)) ? c.grole : null) as Role | null;
+  // 無料の形：チームと役割は、自分の印（glbUsers）と members の文書から読む
+  if (!SERVER) ({ team, role } = await readTeamFree(u.uid));
   if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.reports = []; S.visas = []; S.places = []; S.career = null; S.retired = []; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
   if (!team) S.loaded = true;
   render();

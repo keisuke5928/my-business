@@ -11,7 +11,7 @@ function token(uid, claims = {}) {
 }
 const T = {
   mm: token("mm1", { gteam: "t1", grole: "mm" }), mm2: token("mm2", { gteam: "t1", grole: "mm" }), ja: token("ja1", { gteam: "t1", grole: "ja" }), lead: token("ld1", { gteam: "t1", grole: "leader" }), admin: token("ad1", { gteam: "t1", grole: "admin" }),
-  other: token("x1", { gteam: "t2", grole: "admin" }), left: token("gone", { gteam: "t1", grole: "admin" }), op: token("op", { role: "operator" }), owner: "owner",
+  other: token("x1", { gteam: "t2", grole: "admin" }), nw: token("new1"), nw2: token("new2"), noclaim: token("ad1"), left: token("gone", { gteam: "t1", grole: "admin" }), op: token("op", { role: "operator" }), owner: "owner",
 };
 const val = (v) => Array.isArray(v) ? { arrayValue: { values: v.map(val) } } : typeof v === "number" ? { integerValue: String(v) } : typeof v === "boolean" ? { booleanValue: v } : v && typeof v === "object" ? { mapValue: { fields: fields(v) } } : { stringValue: String(v) };
 function fields(o) { return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, val(v)])); }
@@ -23,7 +23,7 @@ async function req(method, path, who, body, mask) {
 const get = (p, w) => req("GET", p, w), put = (p, w, b) => req("PATCH", p, w, b), patch = (p, w, b) => req("PATCH", p, w, b, Object.keys(b)), del = (p, w) => req("DELETE", p, w);
 async function list(parent, coll, who, eq) {
   const where = eq ? { fieldFilter: { field: { fieldPath: eq[0] }, op: "EQUAL", value: val(eq[1]) } } : undefined;
-  const r = await fetch(`${FS}/${parent}:runQuery`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${T[who]}` }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], where, limit: 5 } }) });
+  const r = await fetch(`${FS}${parent ? "/" + parent : ""}:runQuery`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${T[who]}` }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], where, limit: 5 } }) });
   return r.status;
 }
 const A = (s) => s === 200, D = (s) => s === 403;
@@ -183,6 +183,26 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("マニュアルから作った決まり（ファイルの名前とページ）を足せる", A(await put(`${t}/rules/m1`, "admin", { ...rule, tr: {}, by: "ad1", src: "客室マニュアル", page: 3 })));
   ok("ページは数だけ。名前は120字まで", D(await put(`${t}/rules/m2`, "admin", { ...rule, by: "ad1", src: "x", page: "3" })) && D(await put(`${t}/rules/m3`, "admin", { ...rule, by: "ad1", src: "x".repeat(121) })));
   ok("マニュアルから作った言い方（ページつき）を足せる", A(await put(`${t}/phrases/m1`, "admin", { from: "ja", ja: "いらっしゃいませ", tr: {}, checked: {}, by: "ad1", at: now, page: 1 })) && D(await put(`${t}/phrases/m2`, "admin", { from: "ja", ja: "a", tr: {}, checked: {}, by: "ad1", at: now, page: 0 })));
+  // 無料の形（サーバーの関数なし）：役割は members の文書で見る。コードで自分で入る（2026年12月12日）
+  ok("役割は members で見る（クレームがなくても、members があれば読める）", A(await get(`${t}/rules/r1`, "noclaim")));
+  await put("glbInvites/MMMM-1111", "owner", { team: "t1", role: "mm", at: now });
+  ok("コードは1つずつなら読める。一覧は読めない", A(await get("glbInvites/MMMM-1111", "nw")) && D(await list("", "glbInvites", "nw")));
+  const join = async (who, uid, code, role) => {
+    const w = (path, f) => ({ update: { name: `projects/${P}/databases/(default)/documents/${path}`, fields: fields(f) } });
+    const r = await fetch(`${FS}:commit`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${T[who]}` }, body: JSON.stringify({ writes: [w(`${t}/joins/${uid}`, { code, at: now }), w(`${t}/members/${uid}`, { role, nick: "", joinedAt: now })] }) });
+    return r.status;
+  };
+  ok("コードの役割とちがう役割では入れない", D(await join("nw", "new1", "MMMM-1111", "admin")));
+  ok("ほかの人の分は作れない", D(await join("nw", "new2", "MMMM-1111", "mm")));
+  ok("コードで、自分で入れる（コードの役割だけ）", A(await join("nw", "new1", "MMMM-1111", "mm")) && A(await get(`${t}/rules/r1`, "nw")));
+  ok("入ったときのコードは、だれも読めない", D(await get(`${t}/joins/new1`, "admin")) && D(await get(`${t}/joins/new1`, "nw")));
+  ok("ないコードでは入れない", D(await join("nw2", "new2", "ZZZZ-9999", "mm")));
+  ok("担当者はコードを作れる。担当者でない人は作れない", A(await put("glbInvites/NEWA-0001", "admin", { team: "t1", role: "ja", at: now })) && D(await put("glbInvites/NEWA-0002", "lead", { team: "t1", role: "ja", at: now })) && D(await put("glbInvites/NEWA-0003", "other", { team: "t1", role: "admin", at: now })));
+  ok("今のコードの一覧は担当者だけ", A(await put("glbCodes/t1", "admin", { mm: "MMMM-1111", ja: "NEWA-0001", leader: "NEWA-0001", admin: "ABCD-EFGH" })) && A(await get("glbCodes/t1", "admin")) && D(await get("glbCodes/t1", "lead")));
+  ok("担当者は自分のチームのコードを消せる", A(await del("glbInvites/NEWA-0001", "admin")) && D(await del("glbInvites/MMMM-1111", "other")));
+  ok("自分のチームの印は本人だけ", A(await put("glbUsers/new1", "nw", { team: "t1" })) && D(await get("glbUsers/new1", "nw2")) && D(await put("glbUsers/new1", "nw", { team: "t1", role: "admin" })));
+  ok("自分の members は消せる（ほかのチームに入り直すとき）。ほかの人のは消せない", D(await del(`${t}/members/mm2`, "nw")) && A(await del(`${t}/members/new1`, "nw")));
+
   // PDFの置き場所（Cloud Storage）：担当者が自分の場所にだけ、PDFだけを置ける。だれも読めない
   const ST = `${H}:9199/v0/b/${P}.appspot.com/o`;
   const up = async (who, path, type = "application/pdf") => (await fetch(`${ST}?name=${encodeURIComponent(path)}`, { method: "POST", headers: { "Content-Type": type, Authorization: `Bearer ${T[who]}` }, body: Buffer.from("%PDF-1.4 test") })).status;

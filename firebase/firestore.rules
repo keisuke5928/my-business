@@ -125,12 +125,18 @@ service cloud.firestore {
     }
 
     // ---------- 外国人スタッフ版（apps/global）----------
-    // 役割はカスタムクレームの gteam（チーム）と grole（mm：外国人スタッフ、ja：日本人スタッフ、leader：現場リーダー、admin：支配人・人事・教育担当）。
+    // 役割は teams/{t}/members/{uid} の role（mm：外国人スタッフ、ja：日本人スタッフ、leader：現場リーダー、admin：支配人・人事・教育担当）。
+    // 無料の形（サーバーの関数なし）でも動くように、カスタムクレームではなく members の文書で見る（2026年12月12日）。
     // チームを抜けた人は members がないので、何も読めない。運営者もチームの中身は読まない。
-    // コード（glbInvites、glbCodes）と回数（glbUsage）は、サーバーだけ。
+    // コード（glbInvites、glbCodes）は担当者が作る。コードの一覧は読めない（1つずつ、コードを知っている人だけ）。
     // 訳（tr）は言葉ごと。「確認済み」（checked）も言葉ごとで、付けられるのは担当者だけ。
-    function gIn(t) { return signedIn() && request.auth.token.get('gteam', '') == t && exists(/databases/$(database)/documents/teams/$(t)/members/$(request.auth.uid)); }
-    function gRole(t, roles) { return gIn(t) && request.auth.token.get('grole', '') in roles; }
+    function gMem(t) { return /databases/$(database)/documents/teams/$(t)/members/$(request.auth.uid); }
+    function gIn(t) { return signedIn() && exists(gMem(t)); }
+    function gRole(t, roles) { return gIn(t) && get(gMem(t)).data.role in roles; }
+    function gInv(c) { return get(/databases/$(database)/documents/glbInvites/$(c)).data; }
+    function gCodeOk(c) { return c is string && c.matches('^[A-Z0-9]{4}-[A-Z0-9]{4}$'); }
+    // コードで入る：joins に使ったコードを書き、同じ書き込みで members を作る。役割はコードの役割と同じだけ
+    function gJoinOk(t, uid) { let j = getAfter(/databases/$(database)/documents/teams/$(t)/joins/$(uid)).data; return uid == request.auth.uid && gCodeOk(j.code) && gInv(j.code).team == t && gInv(j.code).role == request.resource.data.role; }
     function gSide(t) { return gRole(t, ['ja', 'leader', 'admin']); }
     function mine() { return request.resource.data.by == request.auth.uid; }
     function gInstr(t, i) { return get(/databases/$(database)/documents/teams/$(t)/instructions/$(i)).data; }
@@ -139,17 +145,44 @@ service cloud.firestore {
     function noChecks() { return request.resource.data.checked is map && request.resource.data.checked.size() == 0; }
     function trOk() { return request.resource.data.tr is map && request.resource.data.tr.size() <= 12; }
     function srcOk() { let d = request.resource.data; return (!('src' in d) || (d.src is string && d.src.size() <= 120)) && (!('page' in d) || (d.page is int && d.page > 0 && d.page < 10000)); }
+    // コード：だれでも1つずつなら読める（入るときに確かめる）。一覧は読めない。作る・消すのはそのチームの担当者
+    match /glbInvites/{code} {
+      allow get: if signedIn() && gCodeOk(code);
+      allow create: if gCodeOk(code) && onlyKeys(['team', 'role', 'at']) && request.resource.data.role in ['mm', 'ja', 'leader', 'admin']
+        && request.resource.data.at is int && gRole(request.resource.data.team, ['admin']);
+      allow delete: if gRole(resource.data.team, ['admin']);
+    }
+    // チームの今のコード（役割ごと）：そのチームの担当者だけ
+    match /glbCodes/{team} {
+      allow read: if gRole(team, ['admin']);
+      allow write: if gRole(team, ['admin']) && onlyKeys(['mm', 'ja', 'leader', 'admin'])
+        && gCodeOk(request.resource.data.mm) && gCodeOk(request.resource.data.ja) && gCodeOk(request.resource.data.leader) && gCodeOk(request.resource.data.admin);
+    }
+    // 自分が入っているチーム：本人だけ
+    match /glbUsers/{uid} {
+      allow get, delete: if signedIn() && uid == request.auth.uid;
+      allow create, update: if signedIn() && uid == request.auth.uid && onlyKeys(['team']) && request.resource.data.team is string && request.resource.data.team.size() <= 40;
+    }
     match /teams/{t} {
       allow read: if gIn(t);
       match /members/{uid} {
         allow read: if gIn(t);
-        allow update: if (gIn(t) && uid == request.auth.uid && changed().hasOnly(['nick', 'consentAt', 'lang', 'ruby'])
+        allow create: if signedIn() && onlyKeys(['role', 'nick', 'joinedAt']) && request.resource.data.nick == '' && request.resource.data.joinedAt is int && gJoinOk(t, uid);
+        // 自分で抜ける（ほかのチームに入り直すとき）
+        allow delete: if signedIn() && uid == request.auth.uid;
+        allow update: if (signedIn() && changed().hasOnly(['role', 'joinedAt']) && gJoinOk(t, uid))
+          || (gIn(t) && uid == request.auth.uid && changed().hasOnly(['nick', 'consentAt', 'lang', 'ruby'])
           && request.resource.data.nick is string && request.resource.data.nick.size() <= 20
           && (!('lang' in request.resource.data) || (request.resource.data.lang is string && request.resource.data.lang.size() <= 5))
           && (!('ruby' in request.resource.data) || request.resource.data.ruby is bool))
           // 入社日（入社90日・1年目の流れ）：担当者が、外国人スタッフの分だけ入れる
           || (gRole(t, ['admin']) && resource.data.role == 'mm' && changed().hasOnly(['startDate'])
             && request.resource.data.startDate is string && request.resource.data.startDate.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$'));
+      }
+      // 入ったときのコード：本人が書くだけ。だれも読まない（担当者のコードがほかの人に見えないように）
+      match /joins/{uid} {
+        allow create, update: if signedIn() && uid == request.auth.uid && onlyKeys(['code', 'at']) && gCodeOk(request.resource.data.code)
+          && gInv(request.resource.data.code).team == t;
       }
       // 決まり：日本の側（日本人スタッフ、現場リーダー、担当者）が足す。直すと、確認済みは外れる
       match /rules/{id} {
