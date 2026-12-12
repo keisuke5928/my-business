@@ -112,6 +112,13 @@ export function briefSent(x: Instruction, canSee: boolean): HTMLElement[] {
 
 // 担当者の「今日」と現場リーダーの「今日やること」に出す、今日の指示書のまとめ（開いてすぐ理解度が見えるように）。
 // 現場リーダーは、自分が送った分だけ（ほかの人の分の結果は読めないため。25章1）
+// 今日の指示書の了解と「分からない」の合計（担当者の「今日」の数字に使う）
+export function briefStatsToday(): { ok: number; total: number; unsure: number } {
+  let ok = 0, total = 0, unsure = 0;
+  for (const x of S.instrs) { const b = cleanBrief(x.brief); if (!b || b.day !== localDay()) continue;
+    for (const u of recipients(x)) { const r = readOf(x.id, u); total++; if (r?.okAt) ok++; else if (r?.unsureAt) unsure++; } }
+  return { ok, total, unsure };
+}
 export function briefToday(go: () => void): HTMLElement | null {
   if (S.role !== "admin" && S.role !== "leader") return null;
   const today = S.instrs.map((x) => ({ x, b: cleanBrief(x.brief) })).filter((y): y is { x: Instruction; b: Brief } => !!y.b && y.b.day === localDay() && (S.role === "admin" || y.x.by === S.uid))

@@ -130,33 +130,31 @@ function toTeach(): HTMLElement {
   const names = (l: LessonSrc, c: Cat) => ms.filter((m) => { const r = resOf(l.id, m.id); return r && catOf(r) === c; }).map((m) => who(m.id)).join("、");
   const need = rows.filter((r) => r.n.lang + r.n.work + r.n.again > 0).sort((a, b) => (b.n.work * 2 + b.n.lang + b.n.again) - (a.n.work * 2 + a.n.lang + a.n.again));
   return h("section", { class: "card", id: "toteach" }, h("h2", null, "教えるところ"),
-    tip("同じ問いを、日本語だけと本人の言葉で2回たずねています。伝わった教材は、口で説明しなくて大丈夫です。下の教材だけ教えてください。"),
+    tip(h("p", null, "同じ問いを、日本語だけと本人の言葉で2回たずねています。伝わった教材は、口で説明しなくて大丈夫です。下の教材だけ教えてください。"),
+      h("ol", { class: "legend" }, (["work", "lang", "again"] as const).map((c) => h("li", null, `${CAT_MARK[c]} ${CAT_NEXT[c]}`))),
+      h("p", null, `説明を省けた時間の目安は、伝わった件数 × 1本 ${cfg.teachMin}分（仮の値）です。`), h("p", null, NOT_EVAL)),
     ms.length ? [
       h("div", { class: "row wrap stats" }, h("p", { class: "stat", id: "tt-ok" }, `伝わった ${okN}件`), h("p", { class: "stat", id: "tt-need" }, `教えるところ ${needN}件`),
         h("p", { class: "stat", id: "tt-min" }, `説明を省けた時間（目安） ${hours}時間`)),
-      tip(`目安は、伝わった件数 × 1本 ${cfg.teachMin}分（仮の値）で出しています。`),
       need.length ? h("ol", { class: "plain", id: "tt-list" }, need.map(({ l, n }) => h("li", { "data-teach": l.id },
         h("b", null, `${l.icon} ${plain(l.title)}`),
         ([["work", n.work], ["lang", n.lang], ["again", n.again]] as [Cat, number][]).filter(([, k]) => k).map(([c, k]) => h("p", { class: "small" }, `${CAT_MARK[c]} ${CAT_JA[c]} ${k}人：${names(l, c)}`)))))
         : h("p", { class: "ok" }, okN ? "いま、教えるところはありません。" : "まだ結果がありません。"),
       noneN ? h("p", { class: "sub", id: "tt-none" }, `まだ確かめていない ${noneN}件`) : null,
-      h("ol", { class: "legend" }, (["work", "lang", "again"] as const).map((c) => h("li", null, `${CAT_MARK[c]} ${CAT_NEXT[c]}`))),
-    ] : h("p", { class: "empty" }, "外国人スタッフは、まだいません。"),
-    tip(NOT_EVAL));
+    ] : h("p", { class: "empty" }, "外国人スタッフは、まだいません。"));
 }
 
 // ---------- スキルマップ（現場リーダー、担当者） ----------
 function skillMap(): HTMLElement {
   const ms = mmMembers();
   return h("section", { class: "card", id: "skillmap" }, h("h2", null, "スキルマップ"),
-    tip("マスを押すと、OJTを記録できます（見た → いっしょにやった → 1人でできた）。小さな印は確かめの結果です（✓ 伝わった、日 日本語が課題、仕 やり方が課題、？ もう一度）。"),
+    tip("マスを押すと、OJTを記録できます（見た → いっしょにやった → 1人でできた）。小さな印は確かめの結果です（✓ 伝わった、日 日本語が課題、仕 やり方が課題、？ もう一度）。", h("p", null, NOT_EVAL)),
     ms.length ? ms.map((m) => h("div", { class: "skill" }, h("p", { class: "sname" }, who(m.id),
       h("span", { class: "sub" }, `　1人でできた ${LESSONS.filter((l) => ojtOf(l.id, m.id)?.level === 3).length}/${LESSONS.length}`)),
       h("div", { class: "cells" }, LESSONS.map((l, i) => { const o = ojtOf(l.id, m.id), r = resOf(l.id, m.id);
         return h("button", { class: `cell lv${o?.level || 0}`, "data-cell": `${m.id}:${l.id}`, title: plain(l.title), "aria-label": `${who(m.id)} ${plain(l.title)} ${o ? OJT_JA[o.level] : "まだ"}`, onclick: () => ojtSheet(m.id, l) },
           h("span", null, String(i + 1)), r ? h("i", { "data-cat": catOf(r) }, CAT_MARK[catOf(r)]) : null); })))) : h("p", { class: "empty" }, "外国人スタッフは、まだいません。"),
-    h("ol", { class: "legend" }, LESSONS.map((l, i) => h("li", null, `${i + 1}. ${plain(l.title)}`))),
-    tip(NOT_EVAL));
+    h("details", null, h("summary", null, "番号と教材"), h("ol", { class: "legend" }, LESSONS.map((l, i) => h("li", null, `${i + 1}. ${plain(l.title)}`)))));
 }
 function ojtSheet(uid: string, l: LessonSrc): void {
   sheet((close) => {

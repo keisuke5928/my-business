@@ -1,5 +1,5 @@
 // 担当者の画面：様子（わかった、気分、すれちがい、コード）、相談、訳の確認（言葉ごと）、AIの記録。
-import { briefAlerts, briefToday } from "./brief";
+import { briefAlerts, briefStatsToday, briefToday } from "./brief";
 import { fixInbox } from "./fixes";
 import { deleteDoc, updateDoc } from "firebase/firestore";
 import { call } from "../fb";
@@ -28,13 +28,15 @@ export function adminTeam(): HTMLElement {
   const n = mmMembers().length, ja = S.members.filter((m) => m.role === "ja").length, leaders = S.members.filter((m) => m.role === "leader").length;
   const rate = S.rules.length && n ? Math.round((S.rules.reduce((a, r) => a + understoodCount(r.id), 0) / (S.rules.length * n)) * 100) : 0;
   const last7 = S.moods.slice(-7), alert = S.moods.length ? S.moods[S.moods.length - 1].alert : 0;
-  const newConsults = S.consults.filter((c) => c.status === "new").length;
+  const newConsults = S.consults.filter((c) => c.status === "new").length, bs = briefStatsToday();
   return h("div", { class: "view" },
     h("section", { class: "hero" }, h("h1", null, "今日"), h("p", { class: "sub" }, `外国人スタッフ ${n}人、日本人スタッフ ${ja}人、現場リーダー ${leaders}人`)),
-    h("div", { class: "kpis" },
-      h("div", { class: "kpi" }, h("b", null, `${rate}%`), h("span", null, "決まりの「わかった」")),
-      h("div", { class: "kpi" }, h("b", null, String(S.questions.filter((q) => !q.answerJa).length)), h("span", null, "答えを待つ質問")),
-      h("div", { class: "kpi" }, h("b", null, String(newConsults)), h("span", null, "新しい相談"))),
+    // 一番上は、今日の指示書が伝わったか（了解と「分からない」）。決まりと相談は、あるときだけ
+    h("div", { class: "kpis", id: "kpis" },
+      h("div", { class: "kpi" }, h("b", null, bs.total ? `${bs.ok}/${bs.total}` : "－"), h("span", null, "今日の指示書の了解")),
+      h("div", { class: bs.unsure ? "kpi hot" : "kpi" }, h("b", null, String(bs.unsure)), h("span", null, "「分からない」")),
+      S.rules.length ? h("div", { class: "kpi" }, h("b", null, `${rate}%`), h("span", null, "決まりの「わかった」")) : null,
+      SERVER ? h("div", { class: "kpi" }, h("b", null, String(newConsults)), h("span", null, "新しい相談")) : null),
     briefAlerts(), briefToday(() => { S.tab = "instr"; rerender(); }), fixInbox(), staffReports(), adminTodo(), adminCond(), adminStaff(), adminRetired(),
     alert ? h("p", { class: "warnbox", id: "moodalert" }, J.moodAlert.replace("{n}", String(alert))) : null,
     last7.length ? h("section", { class: "card" }, h("h2", null, "今日の気分（人数だけ）"),

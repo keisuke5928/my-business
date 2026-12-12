@@ -28,7 +28,7 @@ import { openReports } from "./screens/report";
 import { finishEmailLink, isEmailLink, operatorView, wantsOperator } from "./screens/operator";
 
 const main = $("#main")!, nav = $("#nav")!;
-const TABSET: Record<Role, string[]> = { mm: ["rules", "learn", "talk", "life", "today"], ja: ["rules", "instr", "learn", "talk"], leader: ["today", "rules", "instr", "learn", "talk"], admin: ["team", "rules", "instr", "learn", "talk", ...(SERVER ? ["consults"] : []), "check"] };
+const TABSET: Record<Role, string[]> = { mm: ["today", "learn", "rules", "talk", "life"], ja: ["rules", "instr", "learn", "talk"], leader: ["today", "rules", "instr", "learn", "talk"], admin: ["team", "rules", "instr", "learn", "talk", ...(SERVER ? ["consults"] : []), "check"] };
 const ICON: Record<string, string> = { learn: "📘", life: "🏠", instr: "📣", rules: "📋", talk: "💬", today: "☀", guide: "💡", team: "☀", consults: "✉", check: "✓" };
 let lastKey = "", watchedUid = "", composing = false, pending = false, linking = false;
 // 外国人スタッフは、まだ「了解」していない指示があれば、開いたときに「今日」（指示）から始める。自分でタブを押したあとは動かさない
