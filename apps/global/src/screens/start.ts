@@ -28,7 +28,7 @@ export function joinScreen(onJoined: () => void): HTMLElement {
     catch (e) { toast("コードが合いません。もう一度、確かめてください。"); busy(go as HTMLButtonElement, false); }
   } });
   return h("div", { class: "view narrow" }, staffLangBar(),
-    h("section", { class: "hero" }, h("h1", null, "宿のはじめて帳", h("small", null, "外国人スタッフ版")), bi(t("welcome"), "lead")),
+    h("section", { class: "hero" }, h("h1", null, "IPPO", h("small", null, "旅館・ホテルのスタッフ教育")), bi(t("welcome"), "lead")),
     h("label", { class: "field" }, bi(t("joinTitle")), code), go,
     h("ol", { class: "plain small" }, h("li", null, "コードは、職場の担当者からもらってください。"), h("li", null, "外国人スタッフ、日本人スタッフ、現場リーダー、担当者で、コードがちがいます。")));
 }

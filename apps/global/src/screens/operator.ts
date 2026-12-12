@@ -62,7 +62,7 @@ export function operatorView(): HTMLElement {
   const out = h("button", { class: "btn ghost", id: "oplogout", onclick: async () => { await signOut(auth); back(); } }, "ログアウト");
   const toStaff = h("button", { class: "btn ghost", id: "opleave", onclick: () => { history.replaceState(null, "", location.origin + location.pathname); dispatchEvent(new HashChangeEvent("hashchange")); } }, "スタッフの画面へ");
   return h("div", { class: "view narrow", id: "opview" },
-    h("section", { class: "hero" }, h("h1", null, "宿のはじめて帳", h("small", null, "外国人スタッフ版・運営者")),
+    h("section", { class: "hero" }, h("h1", null, "IPPO", h("small", null, "旅館・ホテルのスタッフ教育・運営者")),
       h("p", { class: "lead" }, "運営者だけが使います。")),
     !named ? loginForm() : S.operator ? createForm() : h("section", { class: "card" }, h("h2", { id: "opdenied" }, "運営者だけが使えます"), h("p", null, "このメールアドレスは、運営者として登録されていません。")),
     named ? out : null, toStaff);
