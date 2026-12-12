@@ -40,6 +40,13 @@ export function whatToAsk(reads: BriefRead[], b: Brief, instrId: string, hasExtr
   return out;
 }
 
+// その場所で選べる仕事（23章1の7の16）。ひな形の場所は tasks のとおり。宿が足した場所（ひな形にない）は全部
+export function tasksForPlace(place: string, places: { ja: string; tasks?: string[] }[], all: string[]): string[] {
+  const p = places.find((x) => x.ja === place);
+  if (!p || !Array.isArray(p.tasks)) return [...all];
+  return all.filter((t) => p.tasks!.includes(t));
+}
+
 // 送った人に見せる、1人ずつの結果（23章1の3の4「だれがどこで迷ったか」）。評価ではなく、指示の書き方を見直すため
 export type Outcome = { kind: "first" | "retry" | "skip" | "unsure" | "none"; missed: Field[] };
 export function outcomeOf(r: BriefRead | null | undefined): Outcome {

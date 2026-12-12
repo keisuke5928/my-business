@@ -22,7 +22,7 @@ async function req(method, path, who, body, mask) {
 }
 const get = (p, w) => req("GET", p, w), put = (p, w, b) => req("PATCH", p, w, b), patch = (p, w, b) => req("PATCH", p, w, b, Object.keys(b)), del = (p, w) => req("DELETE", p, w);
 async function list(parent, coll, who, eq) {
-  const where = eq ? { fieldFilter: { field: { fieldPath: eq[0] }, op: "EQUAL", value: val(eq[1]) } } : undefined;
+  const where = eq ? { fieldFilter: { field: { fieldPath: eq[0] }, op: eq[2] || "EQUAL", value: val(eq[1]) } } : undefined;
   const r = await fetch(`${FS}${parent ? "/" + parent : ""}:runQuery`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${T[who]}` }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], where, limit: 5 } }) });
   return r.status;
 }
@@ -112,6 +112,13 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("決まっていないレベルや項目は入れられない", D(await put(`${t}/instructions/i6`, "ja", { ...ins, level: "N1" })) && D(await put(`${t}/instructions/i7`, "ja", { ...ins, name: "山田" })));
   ok("全員あての指示は外国人スタッフが読める", A(await get(`${t}/instructions/i1`, "mm2")) && A(await list(t, "instructions", "mm2", ["to", "all"])));
   ok("1人あての指示は、ほかの外国人スタッフは読めない", A(await get(`${t}/instructions/i2`, "mm")) && D(await get(`${t}/instructions/i2`, "mm2")) && A(await list(t, "instructions", "mm", ["to", "mm1"])) && D(await list(t, "instructions", "mm2", ["to", "mm1"])));
+  ok("何人か選んだ指示（list）を送れる。2〜50人、toList なし・list 以外での toList はだめ", A(await put(`${t}/instructions/m1`, "ja", { ...ins, to: "list", toList: ["mm1", "mm2"] }))
+    && D(await put(`${t}/instructions/m2`, "ja", { ...ins, to: "list" })) && D(await put(`${t}/instructions/m3`, "ja", { ...ins, to: "list", toList: ["mm1"] }))
+    && D(await put(`${t}/instructions/m4`, "ja", { ...ins, to: "all", toList: ["mm1", "mm2"] })) && D(await put(`${t}/instructions/m5`, "ja", { ...ins, to: "list", toList: "mm1" })));
+  await put(`${t}/instructions/m6`, "ja", { ...ins, to: "list", toList: ["mm1", "ja1"] });
+  ok("何人か選んだ指示は、選ばれた外国人スタッフだけ読めて、本人の記録を残せる", A(await get(`${t}/instructions/m1`, "mm2")) && D(await get(`${t}/instructions/m6`, "mm2"))
+    && A(await list(t, "instructions", "mm2", ["toList", "mm2", "ARRAY_CONTAINS"])) && D(await list(t, "instructions", "mm2", ["toList", "mm1", "ARRAY_CONTAINS"]))
+    && A(await put(`${t}/instrReads/m1_mm2`, "mm2", { instr: "m1", uid: "mm2", sender: "ja1", seenAt: now })) && D(await put(`${t}/instrReads/m6_mm2`, "mm2", { instr: "m6", uid: "mm2", sender: "ja1", seenAt: now })));
   ok("外国人スタッフは指示を全部まとめては読めない", D(await list(t, "instructions", "mm")));
   ok("日本人スタッフは、ほかの人が送った指示を読めない", D(await get(`${t}/instructions/i2`, "ja")) && A(await get(`${t}/instructions/i1`, "ja")) && A(await list(t, "instructions", "ja", ["by", "ja1"])));
   ok("担当者は全部の指示を読める", A(await list(t, "instructions", "admin")));

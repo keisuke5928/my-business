@@ -23,7 +23,8 @@ export interface Trouble { id: string; ruleId: string; what: string; at: number;
 export interface Flag { id: string; kind: "rule" | "phrase"; target: string; lang?: string; at: number; }
 export interface AiLog { id: string; kind: string; input: string; output: string; langs: string[]; by: string; at: number; }
 // 指示：日本の側が送る。to は "all"（外国人スタッフ全員）か、1人の uid。easy はふりがなの印（漢字{よみ}）つき
-export interface Instruction { id: string; ja: string; easy: string; level: string; tr: Record<string, { text: string; back: string }>; quiz: QuizItem[]; danger: string; to: string; by: string; at: number; brief?: Brief; extra?: string; }
+export interface Instruction { id: string; ja: string; easy: string; level: string; tr: Record<string, { text: string; back: string }>; quiz: QuizItem[]; danger: string; to: string; by: string; at: number; brief?: Brief; extra?: string; toList?: string[]; }
+// あて先：to が "all"（外国人スタッフ全員）、1人の uid、または "list"（何人か選んだとき。toList に uid を入れる）
 // 今日の指示書（23章1）の設定。places：宿が足した場所の名前。always：確かめ問題をいつも出す人の uid
 export interface BriefSet { places?: string[]; always?: string[]; by?: string; at?: number; }
 // 指示を読んだ記録。id は「指示のid_本人のuid」。sender は送った人（現場リーダーが自分の指示の結果を見るため）
@@ -109,7 +110,7 @@ export function watchTeam(): void {
   const qOn = <X>(qs: ReturnType<typeof query>[], set: (v: X[]) => void) => { const got: X[][] = qs.map(() => []);
     qs.forEach((q, i) => subs.push(onSnapshot(q, (s) => { got[i] = rows<X>(s as never); set(got.flat().sort((a, b) => ((a as { at?: number }).at || 0) - ((b as { at?: number }).at || 0))); rer(); }, () => {}))); };
   const ic = col("instructions"), rc = col("instrReads");
-  if (S.role === "mm") { qOn<Instruction>([query(ic, where("to", "==", "all")), query(ic, where("to", "==", S.uid))], (v) => { S.instrs = v; }); qOn<InstrRead>([query(rc, where("uid", "==", S.uid))], (v) => { S.instrReads = v; }); }
+  if (S.role === "mm") { qOn<Instruction>([query(ic, where("to", "==", "all")), query(ic, where("to", "==", S.uid)), query(ic, where("toList", "array-contains", S.uid))], (v) => { S.instrs = v; }); qOn<InstrRead>([query(rc, where("uid", "==", S.uid))], (v) => { S.instrReads = v; }); }
   else if (S.role === "admin") { qOn<Instruction>([query(ic)], (v) => { S.instrs = v; }); qOn<InstrRead>([query(rc)], (v) => { S.instrReads = v; }); }
   else { qOn<Instruction>([query(ic, where("by", "==", S.uid))], (v) => { S.instrs = v; }); if (S.role === "leader") qOn<InstrRead>([query(rc, where("sender", "==", S.uid))], (v) => { S.instrReads = v; }); }
   // 教材：結果とOJTは、本人の分だけ（現場リーダーと担当者は全員分）。訳はチームで使い回す
@@ -141,6 +142,8 @@ export function watchTeam(): void {
   if (isStaffSide(S.role)) on("ruleHist", (v: RuleHist[]) => { S.ruleHist = v; });
   if (isStaffSide(S.role)) { on("troubles", (v: Trouble[]) => { S.troubles = v; }); on("flags", (v: Flag[]) => { S.flags = v; }); }
 }
+// 指示のあて先の外国人スタッフ（1人ずつに了解の印、確かめ問題、未了解の知らせがつく）
+export const recipientsOf = (x: { to: string; toList?: string[] }): string[] => (x.to === "all" ? mmMembers().map((m) => m.id) : x.to === "list" ? [...new Set((x.toList || []).filter((u) => typeof u === "string" && u))] : [x.to]);
 export const readOf = (instrId: string, uid = S.uid): InstrRead | undefined => S.instrReads.find((r) => r.instr === instrId && r.uid === uid);
 export const mine = () => S.understood[S.uid] || {};
 export const mmMembers = () => S.members.filter((m) => m.role === "mm");

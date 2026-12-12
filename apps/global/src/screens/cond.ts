@@ -6,7 +6,7 @@ import { briefAlerts, briefToday } from "./brief";
 import { fixInbox } from "./fixes";
 import { addDoc, setDoc, updateDoc } from "firebase/firestore";
 import { call } from "../fb";
-import { S, col, mmMembers, ref, rerender, readOf, type Member, type Retired } from "../state";
+import { S, col, mmMembers, recipientsOf, ref, rerender, readOf, type Member, type Retired } from "../state";
 import { REASONS, REASON_JA } from "../lib/retire";
 import { fmtDate, h, sheet, toast } from "../ui";
 import { busy, toastBi } from "../common";
@@ -104,7 +104,7 @@ export function adminTodo(): HTMLElement {
 // 送って1日たっても、あて先のだれかが読んでいない指示（by を指定すると、その人が送ったものだけ）
 function unreadInstrs(by: string | null) {
   const old = Date.now() - 86400000;
-  return S.instrs.filter((i) => (!by || i.by === by) && i.at < old).map((i) => ({ i, n: (i.to === "all" ? mmMembers() : mmMembers().filter((m) => m.id === i.to)).filter((m) => !readOf(i.id, m.id)?.seenAt).length })).filter((x) => x.n > 0);
+  return S.instrs.filter((i) => (!by || i.by === by) && i.at < old).map((i) => ({ i, n: recipientsOf(i).filter((u) => mmMembers().some((m) => m.id === u) && !readOf(i.id, u)?.seenAt).length })).filter((x) => x.n > 0);
 }
 
 // ---------- 担当者：コンディション（人数だけ） ----------

@@ -239,3 +239,10 @@ ul.ngs li::before{content:"× ";color:var(--warn);font-weight:700}
 /* 担当者の「今日」で、たたんだ「記録と設定」の中の区切り */
 .more-sec { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line, #e3e0d8); }
 .more-sec h2 { font-size: 1rem; }
+/* あて先を何人でも選ぶ欄（23章1の7の15） */
+.topick{border:1px solid var(--line, #ddd);border-radius:8px;padding:8px 12px;margin:0 0 12px}
+.topick legend{padding:0 4px;font-size:.9rem}
+.topick .tochk{padding:6px 0;align-items:center}
+.topick .tochk input{margin-top:0}
+.topick .tochk:first-of-type{border-bottom:1px dashed var(--line, #ddd);padding-bottom:8px;margin-bottom:2px}
+.sub.warn{color:var(--warn)}

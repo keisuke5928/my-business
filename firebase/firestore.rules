@@ -367,8 +367,11 @@ service cloud.firestore {
       // 指示：日本の側が送る。読めるのは、あて先の外国人スタッフ、送った人、担当者だけ（ほかの外国人スタッフや日本人スタッフは読めない）
       match /instructions/{id} {
         allow read: if gRole(t, ['admin']) || (gIn(t) && resource.data.by == request.auth.uid)
-          || (gRole(t, ['mm']) && (resource.data.to == 'all' || resource.data.to == request.auth.uid));
-        allow create: if gSide(t) && mine() && onlyKeys(['ja', 'easy', 'level', 'tr', 'quiz', 'danger', 'to', 'by', 'at', 'brief', 'extra']) && trOk()
+          || (gRole(t, ['mm']) && (resource.data.to == 'all' || resource.data.to == request.auth.uid || request.auth.uid in resource.data.get('toList', [])));
+        // あて先は "all"、1人の uid、または "list"（2〜50人を toList に入れる。23章1の7の15）
+        allow create: if gSide(t) && mine() && onlyKeys(['ja', 'easy', 'level', 'tr', 'quiz', 'danger', 'to', 'by', 'at', 'brief', 'extra', 'toList']) && trOk()
+          && (request.resource.data.to == 'list') == ('toList' in request.resource.data)
+          && (!('toList' in request.resource.data) || (request.resource.data.toList is list && request.resource.data.toList.size() >= 2 && request.resource.data.toList.size() <= 50))
           // 今日の指示書（23章1）：ひな形の時間・場所・仕事と、書き足しの日本語。確かめ問題は外国人スタッフの端末で作るので、quiz はつけない
           && (!('brief' in request.resource.data) || (request.resource.data.brief is map && request.resource.data.brief.keys().hasOnly(['task', 'place', 'time', 'day'])
             && request.resource.data.brief.task is string && request.resource.data.brief.task.size() > 0 && request.resource.data.brief.task.size() <= 20
@@ -400,7 +403,8 @@ service cloud.firestore {
           && (!('place' in request.resource.data) || (request.resource.data.place is string && request.resource.data.place.size() <= 60))
           && (!('time' in request.resource.data) || (request.resource.data.time is string && request.resource.data.time.size() <= 5))
           && gInstr(t, request.resource.data.instr).by == request.resource.data.sender
-          && gInstr(t, request.resource.data.instr).to in ['all', request.auth.uid];
+          && (gInstr(t, request.resource.data.instr).to in ['all', request.auth.uid]
+            || (gInstr(t, request.resource.data.instr).to == 'list' && request.auth.uid in gInstr(t, request.resource.data.instr).get('toList', [])));
       }
       // 教材のクイズの結果：本人が書く。読めるのは本人、現場リーダー、担当者（日本人スタッフやほかの外国人スタッフは読めない）
       match /lessonResults/{rid} {

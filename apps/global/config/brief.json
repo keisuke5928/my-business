@@ -1,5 +1,5 @@
 {
-  "_説明": "今日の指示書（23章1）のひな形。どの宿でも使える仕事と場所だけ。宿の場所は宿がアプリで足す（リポジトリには入れない）。en、my、vi、id、ne は AI の訳で、まだ人が確かめていない（checked が false）。",
+  "_説明": "今日の指示書（23章1）のひな形。どの宿でも使える仕事と場所だけ。宿の場所は宿がアプリで足す（リポジトリには入れない）。場所の tasks は、その場所で選べる仕事（23章1の7の16。宿が足した場所では全部の仕事を出す）。en、my、vi、id、ne は AI の訳で、まだ人が確かめていない（checked が false）。",
   "checked": false,
   "tasks": [
     { "id": "room", "ja": "客室{きゃくしつ}の 掃除{そうじ}", "tr": { "en": "Clean the guest rooms", "my": "ဧည့်သည်အခန်းများကို သန့်ရှင်းရေးလုပ်ရန်", "vi": "Dọn phòng của khách", "id": "Membersihkan kamar tamu", "ne": "पाहुनाको कोठा सफा गर्ने"  } },
@@ -16,14 +16,14 @@
     { "id": "greet", "ja": "お客様{きゃくさま}の お迎{むか}え", "tr": { "en": "Welcome arriving guests", "my": "ရောက်လာသော ဧည့်သည်များကို ကြိုဆိုရန်", "vi": "Đón khách", "id": "Menyambut tamu", "ne": "पाहुनालाई स्वागत गर्ने"  } }
   ],
   "places": [
-    { "ja": "フロント", "tr": { "en": "Front desk", "my": "ဧည့်ကြိုကောင်တာ", "vi": "Quầy lễ tân", "id": "Meja resepsionis", "ne": "रिसेप्सन"  } },
-    { "ja": "玄関{げんかん}", "tr": { "en": "Entrance", "my": "ဝင်ပေါက်", "vi": "Lối vào", "id": "Pintu masuk", "ne": "मूल ढोका"  } },
-    { "ja": "客室{きゃくしつ}", "tr": { "en": "Guest rooms", "my": "ဧည့်သည်အခန်း", "vi": "Phòng của khách", "id": "Kamar tamu", "ne": "पाहुनाको कोठा"  } },
-    { "ja": "大浴場{だいよくじょう}", "tr": { "en": "Large bath", "my": "အများသုံး ရေချိုးကန်", "vi": "Phòng tắm chung lớn", "id": "Pemandian umum", "ne": "ठूलो साझा स्नानघर"  } },
-    { "ja": "食事会場{しょくじかいじょう}", "tr": { "en": "Dining hall", "my": "စားသောက်ခန်းမ", "vi": "Phòng ăn", "id": "Ruang makan", "ne": "खाना खाने हल"  } },
-    { "ja": "厨房{ちゅうぼう}", "tr": { "en": "Kitchen", "my": "မီးဖိုချောင်", "vi": "Bếp", "id": "Dapur", "ne": "भान्सा"  } },
-    { "ja": "洗{あら}い場{ば}", "tr": { "en": "Dishwashing area", "my": "ပန်းကန်ဆေးသည့်နေရာ", "vi": "Khu rửa bát", "id": "Tempat cuci piring", "ne": "भाँडा धुने ठाउँ"  } },
-    { "ja": "リネン室{しつ}", "tr": { "en": "Linen room", "my": "အိပ်ရာခင်း သိုလှောင်ခန်း", "vi": "Phòng đồ vải", "id": "Ruang linen", "ne": "तन्ना र खोल राख्ने कोठा"  } },
-    { "ja": "事務所{じむしょ}", "tr": { "en": "Office", "my": "ရုံးခန်း", "vi": "Văn phòng", "id": "Kantor", "ne": "कार्यालय"  } }
+    { "ja": "フロント", "tr": { "en": "Front desk", "my": "ဧည့်ကြိုကောင်တာ", "vi": "Quầy lễ tân", "id": "Meja resepsionis", "ne": "रिसेप्सन"  }, "tasks": ["greet", "common"] },
+    { "ja": "玄関{げんかん}", "tr": { "en": "Entrance", "my": "ဝင်ပေါက်", "vi": "Lối vào", "id": "Pintu masuk", "ne": "मूल ढोका"  }, "tasks": ["greet", "common"] },
+    { "ja": "客室{きゃくしつ}", "tr": { "en": "Guest rooms", "my": "ဧည့်သည်အခန်း", "vi": "Phòng của khách", "id": "Kamar tamu", "ne": "पाहुनाको कोठा"  }, "tasks": ["room", "futonOn", "futonOff", "towel", "linen", "dinner", "clear"] },
+    { "ja": "大浴場{だいよくじょう}", "tr": { "en": "Large bath", "my": "အများသုံး ရေချိုးကန်", "vi": "Phòng tắm chung lớn", "id": "Pemandian umum", "ne": "ठूलो साझा स्नानघर"  }, "tasks": ["bath", "towel", "common"] },
+    { "ja": "食事会場{しょくじかいじょう}", "tr": { "en": "Dining hall", "my": "စားသောက်ခန်းမ", "vi": "Phòng ăn", "id": "Ruang makan", "ne": "खाना खाने हल"  }, "tasks": ["bfPrep", "dinner", "clear", "common"] },
+    { "ja": "厨房{ちゅうぼう}", "tr": { "en": "Kitchen", "my": "မီးဖိုချောင်", "vi": "Bếp", "id": "Dapur", "ne": "भान्सा"  }, "tasks": ["bfPrep", "wash", "clear"] },
+    { "ja": "洗{あら}い場{ば}", "tr": { "en": "Dishwashing area", "my": "ပန်းကန်ဆေးသည့်နေရာ", "vi": "Khu rửa bát", "id": "Tempat cuci piring", "ne": "भाँडा धुने ठाउँ"  }, "tasks": ["wash", "clear"] },
+    { "ja": "リネン室{しつ}", "tr": { "en": "Linen room", "my": "အိပ်ရာခင်း သိုလှောင်ခန်း", "vi": "Phòng đồ vải", "id": "Ruang linen", "ne": "तन्ना र खोल राख्ने कोठा"  }, "tasks": ["linen", "towel"] },
+    { "ja": "事務所{じむしょ}", "tr": { "en": "Office", "my": "ရုံးခန်း", "vi": "Văn phòng", "id": "Kantor", "ne": "कार्यालय"  }, "tasks": ["common"] }
   ]
 }

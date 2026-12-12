@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildChecks, cleanBrief, lateWarn, otherTimes, outcomeOf, whatToAsk, wrongOf, type Brief, type BriefRead } from "../src/lib/brief";
+import { buildChecks, cleanBrief, lateWarn, otherTimes, outcomeOf, tasksForPlace, whatToAsk, wrongOf, type Brief, type BriefRead } from "../src/lib/brief";
 import cfg from "../config/brief.json";
 
 const b: Brief = { task: "bath", place: "大浴場", time: "09:00", day: "2026-12-12" };
@@ -83,4 +83,14 @@ describe("今日の指示書：ひな形の訳", () => {
   const all = [...cfg.tasks, ...cfg.places] as { ja: string; tr: Record<string, string> }[];
   it("どの仕事と場所にも、5つの言葉の訳がある", () => { for (const x of all) for (const l of ["en", "my", "vi", "id", "ne"]) expect(x.tr[l], `${x.ja} ${l}`).toBeTruthy(); });
   it("ミャンマー語はミャンマー文字、ネパール語はデーバナーガリー文字", () => { for (const x of all) { expect(x.tr.my).toMatch(/[က-႟]/); expect(x.tr.ne).toMatch(/[ऀ-ॿ]/); } });
+});
+
+describe("場所に合う仕事だけ出す（23章1の7の16）", () => {
+  const ids = cfg.tasks.map((x) => x.id);
+  it("リネン室はリネンとタオルだけ", () => { expect(tasksForPlace("リネン室{しつ}", cfg.places, ids).sort()).toEqual(["linen", "towel"]); });
+  it("チームで足した場所は全部の仕事", () => { expect(tasksForPlace("別館", cfg.places, ids)).toEqual(ids); });
+  it("どの場所にも1つ以上の仕事があり、どの仕事もどこかの場所で選べる", () => {
+    for (const p of cfg.places) expect(tasksForPlace(p.ja, cfg.places, ids).length).toBeGreaterThan(0);
+    for (const id of ids) expect(cfg.places.some((p) => tasksForPlace(p.ja, cfg.places, ids).includes(id))).toBe(true);
+  });
 });

@@ -4,7 +4,9 @@ import { deleteDoc, doc, setDoc, addDoc } from "firebase/firestore";
 import { db } from "../fb";
 import { instr as convert } from "../ai";
 import { LEVELS, type Instr, type QuizItem } from "../lib/ai";
-import { S, col, mmMembers, ref, readOf, rerender, teamLangs, type Instruction } from "../state";
+import { S, col, mmMembers, recipientsOf, ref, readOf, rerender, teamLangs, type Instruction } from "../state";
+import { toFields, type ToSel } from "../lib/to";
+import { toLabelOf, toPicker, whoOf } from "./toPicker";
 import { fmtDate, h, toast } from "../ui";
 import { busy, speakJa, toastBi } from "../common";
 import { runQuiz } from "../quiz";
@@ -15,20 +17,17 @@ import { briefAlerts, briefForm, briefSent, briefSettings, mmBriefCard } from ".
 
 const RISK: Record<string, string> = { allergy: "アレルギー", body: "けが・体調", money: "お金", guest: "お客様とのトラブル", harass: "ハラスメント", disaster: "災害" };
 const NOT_EVAL = "クイズは、指示が伝わったかを確かめるためのものです。人の評価や処分には使いません。";
-const who = (uid: string): string => { const ms = mmMembers(), i = ms.findIndex((m) => m.id === uid); return i < 0 ? "（チームにいない人）" : ms[i].nick || `外国人スタッフ ${i + 1}`; };
-const toLabel = (to: string) => (to === "all" ? "外国人スタッフ全員" : who(to));
-const recipients = (x: Instruction) => (x.to === "all" ? mmMembers().map((m) => m.id) : [x.to]);
+const who = whoOf;
+const recipients = (x: Instruction) => recipientsOf(x);
 
 // ---------- 日本の側：指示を送る ----------
 // 書きかけは、画面が描き直されても残す。人が変わったら（同じ端末で別の人が入ったら）消す
-const draft: { uid: string; text: string; to: string; level: string; out: Instr | null; busy: boolean } = { uid: "", text: "", to: "all", level: "N4", out: null, busy: false };
+const draft: { uid: string; text: string; to: ToSel; level: string; out: Instr | null; busy: boolean } = { uid: "", text: "", to: { all: true, ids: [] }, level: "N4", out: null, busy: false };
 export function staffInstr(): HTMLElement {
-  if (draft.uid !== S.uid) Object.assign(draft, { uid: S.uid, text: "", to: "all", out: null, busy: false });
-  const langs = teamLangs(), ms = mmMembers();
+  if (draft.uid !== S.uid) Object.assign(draft, { uid: S.uid, text: "", to: { all: true, ids: [] }, out: null, busy: false });
+  const langs = teamLangs();
   const ta = h("textarea", { id: "itext", rows: "4", maxlength: "1000", placeholder: "例：手が空いたら、適当に3階のリネンをまとめといて", oninput: () => { draft.text = ta.value; } }) as HTMLTextAreaElement;
   ta.value = draft.text;
-  const to = h("select", { id: "ito", onchange: () => { draft.to = to.value; } }, h("option", { value: "all" }, "外国人スタッフ全員"), ms.map((m) => h("option", { value: m.id }, who(m.id)))) as HTMLSelectElement;
-  to.value = ms.some((m) => m.id === draft.to) ? draft.to : "all";
   const lv = h("select", { id: "ilevel", onchange: () => { draft.level = lv.value; } }, LEVELS.map((l) => h("option", { value: l }, l === "N5" ? "N5（ひらがな中心）" : l === "N4" ? "N4（ふつう）" : "N3（漢字が少し多い）"))) as HTMLSelectElement;
   lv.value = draft.level;
   const go = h("button", { class: "btn wide", id: "iconv", onclick: async () => {
@@ -43,7 +42,7 @@ export function staffInstr(): HTMLElement {
     briefAlerts(), briefForm(), briefSettings(),
     h("details", { class: "card", id: "freeinstr", open: draft.text || draft.out ? true : null }, h("summary", null, "自由に書いて送る（ひな形にない指示）"),
       h("p", { class: "sub" }, SERVER ? `やさしい日本語、訳（${langsLabel(langs)}）、確かめるクイズを作ります。送る前に、中身を確かめてください。` : "今の形では、アプリの中で訳しません。短い、やさしい日本語で書いてください。数と時間を入れると伝わります。"),
-      h("label", { class: "field" }, h("span", null, "あて先"), to),
+      toPicker("ito", draft.to, (v) => { draft.to = v; rerender(); }),
       h("label", { class: "field" }, h("span", null, "日本語のレベル"), lv),
       h("label", { class: "field" }, h("span", null, "指示（いつもの言い方で）"), ta), go),
     draft.out ? preview(draft.out) : null,
@@ -51,9 +50,11 @@ export function staffInstr(): HTMLElement {
     h("p", { class: "sub" }, NOT_EVAL));
 }
 function preview(o: Instr): HTMLElement {
-  const send = h("button", { class: "btn wide", id: "isend", onclick: async () => {
+  const toF = toFields(draft.to, mmMembers().map((m) => m.id));
+  const send = h("button", { class: "btn wide", id: "isend", disabled: toF ? null : true, onclick: async () => {
+    if (!toF) return;
     busy(send, true);
-    const d = { ja: draft.text.trim(), easy: rbPairs(o.easy, o.ruby), level: draft.level, tr: o.tr, quiz: o.quiz, danger: o.flags[0] || "", to: draft.to, by: S.uid, at: Date.now() };
+    const d = { ja: draft.text.trim(), easy: rbPairs(o.easy, o.ruby), level: draft.level, tr: o.tr, quiz: o.quiz, danger: o.flags[0] || "", ...toF, by: S.uid, at: Date.now() };
     // 送る前に書きかけを空にする（送っている間に次の指示を書き始めても、消さないため）。送れなかったら戻す
     const keep = { text: draft.text, out: draft.out }; draft.text = ""; draft.out = null;
     try { await addDoc(col("instructions"), d); toast("送りました"); rerender(); }
@@ -78,10 +79,10 @@ function sentList(): HTMLElement | null {
     h("ul", { class: "cards" }, list.map((x) => {
       const rs = recipients(x), reads = rs.map((u) => readOf(x.id, u)), seen = reads.filter((r) => r?.seenAt).length, ok = reads.filter((r) => r?.okAt).length;
       const qs = reads.filter((r) => r?.total), rate = qs.length ? Math.round((qs.reduce((a, r) => a + (r!.correct || 0), 0) / qs.reduce((a, r) => a + (r!.total || 0), 0)) * 100) : null;
-      if (x.brief) return h("li", { class: "card instr", "data-instr": x.id }, h("p", { class: "sub" }, `${fmtDate(x.at)}　${toLabel(x.to)}`), ...briefSent(x, canSee),
+      if (x.brief) return h("li", { class: "card instr", "data-instr": x.id }, h("p", { class: "sub" }, `${fmtDate(x.at)}　${toLabelOf(x)}`), ...briefSent(x, canSee),
         h("button", { class: "link small", onclick: async () => { if (!confirm("この指示書を取り消しますか？")) return; try { await deleteDoc(doc(db, "teams", S.team, "instructions", x.id)); } catch (e) { toast("取り消せませんでした"); } } }, "取り消す"));
       return h("li", { class: "card instr", "data-instr": x.id },
-        h("p", { class: "sub" }, `${fmtDate(x.at)}　${toLabel(x.to)}　${x.level}`),
+        h("p", { class: "sub" }, `${fmtDate(x.at)}　${toLabelOf(x)}　${x.level}`),
         h("p", null, rb(x.easy)),
         x.danger ? h("span", { class: "tag warn" }, `${RISK[x.danger] || x.danger}：直接伝える`) : null,
         canSee ? h("p", { class: "stat" }, `読んだ ${seen}/${rs.length}　わかった ${ok}/${rs.length}`, rate !== null ? `　クイズ ${rate}%` : "") : h("p", { class: "sub" }, "送りました。結果は現場リーダーと担当者が見ます。"),

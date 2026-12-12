@@ -4,11 +4,13 @@
 // 閉じたスマホに通知を送るにはサーバーと支払いの登録が要るので、まだ作らない（23章1の6の6）。
 import { addDoc, setDoc } from "firebase/firestore";
 import cfg from "../../config/brief.json";
-import { S, col, ref, mmMembers, readOf, rerender, teamLangs, type Instruction, type InstrRead } from "../state";
+import { S, col, ref, mmMembers, readOf, recipientsOf, rerender, teamLangs, type Instruction, type InstrRead } from "../state";
+import { toFields, type ToSel } from "../lib/to";
+import { toPicker, whoOf } from "./toPicker";
 import { h, toast } from "../ui";
 import { busy, notChecked, speakJa, toastBi } from "../common";
 import { bi, btnBi, curLang, plain, rb, t, type Key } from "../i18n";
-import { buildChecks, cleanBrief, lateWarn, outcomeOf, whatToAsk, wrongOf, type Brief, type BriefRead, type Field } from "../lib/brief";
+import { buildChecks, cleanBrief, lateWarn, outcomeOf, tasksForPlace, whatToAsk, wrongOf, type Brief, type BriefRead, type Field } from "../lib/brief";
 import { dangerKind } from "../lib/danger";
 
 const TASKS = new Map(cfg.tasks.map((x) => [x.id, x]));
@@ -27,17 +29,21 @@ export const hm = (s: string): string => s.replace(/^0(\d)/, "$1");
 const dayJa = (day: string): string => (day === localDay() ? "今日" : day === localDay(1) ? "明日" : `${Number(day.slice(5, 7))}月${Number(day.slice(8))}日`);
 export const briefLine = (b: Brief): string => `${dayJa(b.day)} ${hm(b.time)}　${plain(b.place)}　${plain(taskJa(b.task))}`;
 const TIMES = Array.from({ length: 38 }, (_, i) => `${pad(5 + Math.floor(i / 2))}:${i % 2 ? "30" : "00"}`);
-const who = (uid: string): string => { const ms = mmMembers(), i = ms.findIndex((m) => m.id === uid); return i < 0 ? "（チームにいない人）" : ms[i].nick || `外国人スタッフ ${i + 1}`; };
-const recipients = (x: Instruction) => (x.to === "all" ? mmMembers().map((m) => m.id) : [x.to]);
+const who = whoOf;
+const recipients = (x: Instruction) => recipientsOf(x);
+export const tasksAt = (place: string): string[] => tasksForPlace(place, cfg.places, TASK_IDS);
 const atJa = (ms: number) => { const d = new Date(ms); return `${d.getHours()}:${pad(d.getMinutes())}`; };
 
 // ---------- 日本の側：ひな形で送る ----------
-const draft = { uid: "", day: 0, time: "09:00", place: "", task: "", extra: "", to: "all", busy: false };
+const draft: { uid: string; day: number; time: string; place: string; task: string; extra: string; to: ToSel; busy: boolean } = { uid: "", day: 0, time: "09:00", place: "", task: "", extra: "", to: { all: true, ids: [] }, busy: false };
 export function briefForm(): HTMLElement {
-  if (draft.uid !== S.uid) Object.assign(draft, { uid: S.uid, day: 0, time: "09:00", place: "", task: "", extra: "", to: "all", busy: false });
+  if (draft.uid !== S.uid) Object.assign(draft, { uid: S.uid, day: 0, time: "09:00", place: "", task: "", extra: "", to: { all: true, ids: [] }, busy: false });
   const places = allPlaces(), ms = mmMembers();
   if (!places.includes(draft.place)) draft.place = places[0] || "";
-  if (!TASKS.has(draft.task)) draft.task = TASK_IDS[0];
+  // 場所に合う仕事だけ出す（23章1の7の16）。場所を変えて今の仕事が合わなくなったら、合う仕事に選び直す
+  const tasks = tasksAt(draft.place);
+  if (!tasks.includes(draft.task)) draft.task = tasks[0] || "";
+  const toF = toFields(draft.to, ms.map((m) => m.id));
   const sel = (id: string, opts: [string, string][], val: string, set: (v: string) => void) => {
     const s = h("select", { id, onchange: () => { set(s.value); rerender(); } }, opts.map(([v, l]) => h("option", { value: v }, l))) as HTMLSelectElement; s.value = val; return s;
   };
@@ -46,26 +52,28 @@ export function briefForm(): HTMLElement {
   const risk = dangerKind(draft.extra);
   const b: Brief = { day: localDay(draft.day), time: draft.time, place: draft.place, task: draft.task };
   const send = h("button", { class: "btn wide", id: "bsend", onclick: async () => {
-    if (draft.busy || !draft.place) return;
+    if (draft.busy || !draft.place || !draft.task || !toF) return;
     draft.busy = true; busy(send, true);
     const ex = draft.extra.trim(), langs = teamLangs().filter((l) => l !== "ja"), tr: Record<string, { text: string; back: string }> = {};
     for (const l of langs) { const p = placeTr(b.place, l) || plain(b.place), w = taskTr(b.task, l); if (w) tr[l] = { text: `${hm(b.time)} · ${p} · ${w}`, back: "" }; }
-    const d: Record<string, unknown> = { ja: `${briefLine(b)}${ex ? `\n${ex}` : ""}`, easy: `${hm(b.time)}　${b.place}　${taskJa(b.task)}`, level: "N4", tr, quiz: [], danger: dangerKind(ex) || "", to: draft.to, by: S.uid, at: Date.now(), brief: b };
+    const d: Record<string, unknown> = { ja: `${briefLine(b)}${ex ? `\n${ex}` : ""}`, easy: `${hm(b.time)}　${b.place}　${taskJa(b.task)}`, level: "N4", tr, quiz: [], danger: dangerKind(ex) || "", ...toF, by: S.uid, at: Date.now(), brief: b };
     if (ex) d.extra = ex;
     const keep = draft.extra; draft.extra = "";
     try { await addDoc(col("instructions"), d); toast("送りました"); } catch (e) { draft.extra = keep; toast("送れませんでした"); }
     draft.busy = false; rerender();
   } }, "この指示書を送る") as HTMLButtonElement;
   if (draft.busy) busy(send, true);
+  if (!toF || !draft.task) send.disabled = true;
   return h("section", { class: "card", id: "briefform" },
     h("h2", null, "今日の指示書"),
     h("p", { class: "sub" }, "時間、場所、仕事を選ぶだけで、外国人スタッフの言葉で届きます。スタッフは「何時・どこで・何を」に答えてから「了解」を押します。"),
-    h("label", { class: "field" }, h("span", null, "あて先"), sel("bto", [["all", "外国人スタッフ全員"], ...ms.map((m) => [m.id, who(m.id)] as [string, string])], ms.some((m) => m.id === draft.to) ? draft.to : "all", (v) => { draft.to = v; })),
+    toPicker("bto", draft.to, (v) => { draft.to = v; rerender(); }),
     h("div", { class: "row wrap" },
       h("label", { class: "field" }, h("span", null, "日"), sel("bday", [["0", "今日"], ["1", "明日"]], String(draft.day), (v) => { draft.day = Number(v); })),
       h("label", { class: "field" }, h("span", null, "時間"), sel("btime", TIMES.map((x) => [x, hm(x)]), draft.time, (v) => { draft.time = v; }))),
     h("label", { class: "field" }, h("span", null, "場所"), sel("bplace", places.map((p) => [p, plain(p)]), draft.place, (v) => { draft.place = v; })),
-    h("label", { class: "field" }, h("span", null, "仕事"), sel("btask", cfg.tasks.map((x) => [x.id, plain(x.ja)]), draft.task, (v) => { draft.task = v; })),
+    tasks.length ? h("label", { class: "field" }, h("span", null, "仕事"), sel("btask", tasks.map((id) => [id, plain(taskJa(id))]), draft.task, (v) => { draft.task = v; })) : null,
+    h("p", { class: "sub", id: "btaskhint" }, tasks.length ? "この場所に合う仕事だけ出ます。ない仕事は、下の「自由に書いて送る」から送れます。" : "この場所に合う仕事が、ひな形にありません。下の「自由に書いて送る」から送ってください。"),
     h("label", { class: "field" }, h("span", null, "書き足し（日本語。なくてよい）"), extra),
     h("p", { class: "sub" }, "書き足しは訳さずに日本語のまま届き、スタッフは音で聞けます（訳は有料のプランで使えるようにする予定）。書き足しがあると、確かめ問題は毎回出ます。"),
     risk ? h("div", { class: "warnbox" }, "アレルギーなど大事な話は、担当者が直接伝えてください。") : null,
