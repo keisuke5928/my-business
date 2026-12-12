@@ -12,7 +12,7 @@ import { busy, speakJa } from "../common";
 import { bi, btnBi, curLang, plain, rb, rbPairs, t, textBi } from "../i18n";
 import { backBox, langsLabel } from "./ja";
 import { SERVER } from "../plan";
-import { briefAlerts, briefForm, briefSent, briefSettings, mmBriefCard } from "./brief";
+import { briefAlerts, briefForm, briefSent, briefSettings, justSent, mmBriefCard } from "./brief";
 
 const RISK: Record<string, string> = { allergy: "アレルギー", body: "けが・体調", money: "お金", guest: "お客様とのトラブル", harass: "ハラスメント", disaster: "災害" };
 const NOT_EVAL = "「わかった」の印は、指示が届いたかを見るためのものです。人の評価や処分には使いません。";
@@ -76,7 +76,7 @@ function sentList(): HTMLElement | null {
   return h("section", null, h("h2", null, S.role === "admin" ? "送った指示（チーム全部）" : "送った指示"),
     h("ul", { class: "cards" }, list.map((x) => {
       const rs = recipients(x), reads = rs.map((u) => readOf(x.id, u)), seen = reads.filter((r) => r?.seenAt).length, ok = reads.filter((r) => r?.okAt).length;
-      if (x.brief) return h("li", { class: "card instr", "data-instr": x.id }, h("p", { class: "sub" }, `${fmtDate(x.at)}　${toLabelOf(x)}`), ...briefSent(x, canSee),
+      if (x.brief) return h("li", { class: x.id === justSent() ? "card instr justsent" : "card instr", "data-instr": x.id }, h("p", { class: "sub" }, `${fmtDate(x.at)}　${toLabelOf(x)}`), ...briefSent(x, canSee),
         h("button", { class: "link small", onclick: async () => { if (!confirm("この指示書を取り消しますか？")) return; try { await deleteDoc(doc(db, "teams", S.team, "instructions", x.id)); } catch (e) { toast("取り消せませんでした"); } } }, "取り消す"));
       return h("li", { class: "card instr", "data-instr": x.id },
         h("p", { class: "sub" }, `${fmtDate(x.at)}　${toLabelOf(x)}　${x.level}`),

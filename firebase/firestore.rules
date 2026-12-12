@@ -146,8 +146,33 @@ service cloud.firestore {
     function trOk() { return request.resource.data.tr is map && request.resource.data.tr.size() <= 12; }
     // アレルギーの話題（lib/danger.ts の allergy と同じ言葉）。みんなで育てるマニュアル（23章2）で、担当者だけが直せる
     function allergy(s) { return s.matches('.*(アレルギー|アレルゲン|卵|そば|蕎麦|えび|エビ|海老|かに|カニ|蟹|小麦|乳製品|落花生|ピーナッツ|除去食).*'); }
+    function itemOk() { let d = request.resource.data; return d.ja is string && d.ja.size() > 0 && d.ja.size() <= 30 && d.places is list && d.places.size() <= 40 && trOk(); }
     function srcOk() { let d = request.resource.data; return (!('src' in d) || (d.src is string && d.src.size() <= 120)) && (!('page' in d) || (d.page is int && d.page > 0 && d.page < 10000)); }
     // コード：だれでも1つずつなら読める（入るときに確かめる）。一覧は読めない。作る・消すのはそのチームの担当者
+    // 無料の形の運営者（24章）：書くのは運営者のパソコンの scripts/op-add.mjs だけ（アプリからは書けない）。読めるのは本人だけ
+    function isOp() { return signedIn() && (isOperator() || exists(/databases/$(database)/documents/glbOps/$(request.auth.uid))); }
+    match /glbOps/{uid} {
+      allow get: if signedIn() && uid == request.auth.uid;
+    }
+    // 施設ごとのまとめ（24章、25章）：名前は入れない。数だけ。読めるのは運営者だけ（運営者はチームの中身を読めない）。
+    // 書くのはその宿の担当者（数のキーだけ。名前とお試しはチームの文書と同じ値）。lastAt（最後に使った時刻）だけは、チームのだれでも直せる
+    function nowNear(x) { return x is int && x > request.time.toMillis() - 600000 && x < request.time.toMillis() + 600000; }
+    function cnt(x) { return x is int && x >= 0 && x <= 1000; }
+    function statsOk(t) {
+      let d = request.resource.data;
+      let tm = get(/databases/$(database)/documents/teams/$(t)).data;
+      return d.keys().hasOnly(['name', 'mm', 'ja', 'leader', 'admin', 'trialUntil', 'paid', 'lessonPct', 'okN', 'okTotal', 'unsure', 'lastAt', 'at'])
+        && d.keys().hasAll(['name', 'mm', 'ja', 'leader', 'admin', 'trialUntil', 'paid', 'lessonPct', 'okN', 'okTotal', 'unsure', 'lastAt', 'at'])
+        && d.name == tm.get('name', '') && d.trialUntil == tm.get('trialUntil', 0) && d.paid == tm.get('paid', false)
+        && cnt(d.mm) && cnt(d.ja) && cnt(d.leader) && cnt(d.admin) && d.lessonPct is int && d.lessonPct >= 0 && d.lessonPct <= 100
+        && d.okN is int && d.okN >= 0 && d.okTotal is int && d.okTotal >= d.okN && d.okTotal <= 100000 && d.unsure is int && d.unsure >= 0 && d.unsure <= 100000
+        && nowNear(d.lastAt) && nowNear(d.at);
+    }
+    match /glbStats/{t} {
+      allow read: if isOp();
+      allow create, update: if gRole(t, ['admin']) && statsOk(t);
+      allow update: if gIn(t) && changed().hasOnly(['lastAt']) && nowNear(request.resource.data.lastAt);
+    }
     match /glbInvites/{code} {
       allow get: if signedIn() && gCodeOk(code);
       allow create: if gCodeOk(code) && onlyKeys(['team', 'role', 'at']) && request.resource.data.role in ['mm', 'ja', 'leader', 'admin']
@@ -340,9 +365,11 @@ service cloud.firestore {
       match /settings/{id} {
         allow read: if gIn(t);
         // 今日の指示書の設定：宿が足した場所と、確かめ問題をいつも出す人。担当者と現場リーダーが書ける
+        // 前の形の「宿の場所」（places）を減らせるのは担当者だけ。新しく足す場所と仕事は briefItems（23章1の7の21）
         allow write: if id == 'brief' && gRole(t, ['admin', 'leader']) && mine() && onlyKeys(['places', 'always', 'by', 'at'])
           && request.resource.data.places is list && request.resource.data.places.size() <= 40
-          && request.resource.data.always is list && request.resource.data.always.size() <= 100 && request.resource.data.at is int;
+          && request.resource.data.always is list && request.resource.data.always.size() <= 100 && request.resource.data.at is int
+          && (gRole(t, ['admin']) || (resource == null ? request.resource.data.places.size() == 0 : request.resource.data.places == resource.data.places));
         allow write: if gRole(t, ['admin']) && mine() && (
           (id == 'support' && onlyKeys(['name', 'tel', 'url', 'note', 'by', 'at'])
             && request.resource.data.name is string && request.resource.data.name.size() <= 60
@@ -356,6 +383,21 @@ service cloud.firestore {
             && !request.resource.data.text.matches('[\\s\\S]*(転職|求人|人材紹介)[\\s\\S]*')
             && request.resource.data.url is string && request.resource.data.url.size() <= 300 && (request.resource.data.url == '' || request.resource.data.url.matches('^https://.*'))
             && request.resource.data.tr is map && request.resource.data.tr.size() <= 6 && request.resource.data.at is int));
+      }
+      // 指示書のプルダウンに宿が足す場所と仕事（23章1の7の21）。足すのは担当者と現場リーダー。直す・消す（off）は担当者だけ。
+      // アレルギーにかかわる言葉の項目は担当者だけ。places は仕事を出す場所（空なら全部）。訳（tr）はサーバーの形のときだけ入り、確認は担当者
+      match /briefItems/{id} {
+        allow read: if gIn(t);
+        allow create: if gRole(t, ['admin', 'leader']) && mine() && onlyKeys(['kind', 'ja', 'places', 'tr', 'checked', 'by', 'at'])
+          && request.resource.data.kind in ['place', 'task'] && itemOk() && noChecks() && request.resource.data.at is int
+          && (request.resource.data.kind == 'task' || request.resource.data.places.size() == 0)
+          && (gRole(t, ['admin']) || !allergy(request.resource.data.ja));
+        allow update: if gRole(t, ['admin']) && (
+          (mine() && changed().hasOnly(['ja', 'places', 'tr', 'checked', 'by', 'at']) && itemOk() && noChecks() && request.resource.data.at is int
+            && (resource.data.kind == 'task' || request.resource.data.places.size() == 0))
+          || (mine() && changed().hasOnly(['off', 'by', 'at']) && request.resource.data.off is bool && request.resource.data.at is int)
+          || changed().hasOnly(['checked']) && request.resource.data.checked is map);
+        allow delete: if gRole(t, ['admin']);
       }
       // 報連相（P1-5）：外国人スタッフが決まったボタンで送る（自由な文はない）。読むのは本人と日本の側。日本の側は「見た」だけ付けられる
       match /reports/{id} {

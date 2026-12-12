@@ -8,7 +8,8 @@ import "./style.css";
 import { onAuthStateChanged, signInAnonymously } from "firebase/auth";
 import { auth } from "./fb";
 import { SERVER } from "./plan";
-import { readTeamFree } from "./freeteam";
+import { isOpFree, readTeamFree } from "./freeteam";
+import { startOpSync } from "./opSync";
 import { S, setRerender, stopTeam, watchTeam, type Role } from "./state";
 import { $, h, toast } from "./ui";
 import { TABS_JA } from "./common";
@@ -39,11 +40,11 @@ addEventListener("compositionend", () => { composing = false; if (pending) { pen
 async function readClaims(force = false): Promise<void> {
   const u = auth.currentUser; if (!u) return;
   const c = (await u.getIdTokenResult(force)).claims as Record<string, unknown>;
-  S.operator = c.role === "operator";
+  S.operator = c.role === "operator" || (!SERVER && !u.isAnonymous && (await isOpFree(u.uid)));
   let team = typeof c.gteam === "string" ? c.gteam : "", role = (["mm", "ja", "leader", "admin"].includes(String(c.grole)) ? c.grole : null) as Role | null;
   // 無料の形：チームと役割は、自分の印（glbUsers）と members の文書から読む
   if (!SERVER) ({ team, role } = await readTeamFree(u.uid));
-  if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.reports = []; S.visas = []; S.places = []; S.career = null; S.retired = []; S.teamInfo = null; S.videos = []; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
+  if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.reports = []; S.visas = []; S.places = []; S.career = null; S.retired = []; S.teamInfo = null; S.videos = []; S.briefItems = []; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
   if (!team) S.loaded = true;
   render();
 }
@@ -90,6 +91,7 @@ function render(): void {
   if (__DEMO__) void import("../demo/bar").then((m) => m.demoBar());
 }
 setRerender(render);
+startOpSync();
 // 運営者のメールのリンクで開いたときは、名前のないログインをせずに、リンクでログインする
 if (isEmailLink()) { linking = true; void finishEmailLink().finally(() => { linking = false; void readClaims(true); }); }
 addEventListener("hashchange", () => render());

@@ -8,6 +8,7 @@ import { codesFree } from "../freeteam";
 import { S, mmMembers, ref, rerender, understoodCount } from "../state";
 import { fmtDate, h, toast, tip } from "../ui";
 import { J } from "../common";
+import { plain } from "../i18n";
 import { langName } from "../lib/ai";
 import { adminAccess, adminCond, adminStaff, adminTodo, logView, adminRetired } from "./cond";
 import { adminLifeSettings } from "./life";
@@ -91,10 +92,16 @@ export function adminCheck(): HTMLElement {
       await Promise.all(fl(x.id, x.lang).map((f) => deleteDoc(ref(`flags/${f.id}`)))); toast("確認済みにしました");
     } }, "確認済みにする"));
   const by = (k: Row["kind"]) => rows.filter((x) => x.kind === k);
+  // 指示書のプルダウンに宿が足した場所と仕事（23章1の7の21）。訳はサーバーの形のときだけある
+  const items = S.briefItems.filter((x) => !x.off).flatMap((x) => Object.entries(x.tr).filter(([c, v]) => v && !x.checked[c]).map(([c, v]) => ({ x, c, v })));
+  const itemRow = ({ x, c, v }: (typeof items)[number]) => h("li", { class: "card" }, h("span", { class: "tag" }, langName(c)), " ", h("span", { class: "tag" }, x.kind === "place" ? "場所" : "仕事"),
+    h("p", { class: "jbig" }, plain(x.ja)), h("p", { lang: c }, v),
+    h("button", { class: "btn", "data-check": `${x.id}:${c}`, onclick: async () => { try { await updateDoc(ref(`briefItems/${x.id}`), { checked: { ...x.checked, [c]: true } }); toast("確認済みにしました"); } catch (e) { toast("保存できませんでした"); } } }, "確認済みにする"));
   return h("div", { class: "view" }, h("h1", null, "訳の確認"),
     h("ol", { class: "plain small" }, h("li", null, "その言葉が分かる人に、訳を読んでもらってください。"), h("li", null, "意味が合っていたら「確認済みにする」を押します。ちがっていたら、日本人スタッフの画面で直します。"), h("li", null, "安全、衛生、お金、在留に関わる文は、確認済みになるまで、外国人スタッフの画面に注意が出ます。")),
     h("h2", null, `決まり ${by("rules").length}`), h("ul", { class: "cards" }, by("rules").map(item)),
     h("h2", null, `言い方 ${by("phrases").length}`), h("ul", { class: "cards" }, by("phrases").map(item)),
+    items.length ? [h("h2", null, `指示書の場所と仕事 ${items.length}`), h("ul", { class: "cards", id: "checkitems" }, items.map(itemRow))] : null,
     h("h2", null, "AIの記録（新しい順）"), tip("AIが作った訳と、やさしい日本語の記録です。"),
     S.aiLogs.length ? h("ul", { class: "cards" }, S.aiLogs.map((l) => h("li", { class: "card small" }, h("p", { class: "sub" }, `${fmtDate(l.at)}　${l.kind === "easy" ? "やさしい日本語" : l.kind === "manual" ? "マニュアルの読み取り" : "訳"}（${(l.langs || []).map(langName).join("、")}）`), h("p", null, l.input), h("details", null, h("summary", null, "AIの答え"), h("pre", { class: "log" }, l.output))))) : h("p", { class: "empty" }, "まだありません。"));
 }

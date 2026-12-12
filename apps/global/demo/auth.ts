@@ -22,3 +22,6 @@ export function demoSwitch(uid: string) {
   try { localStorage.setItem(KEY, uid); } catch (e) { /* なし */ }
   auth.currentUser = mk(uid); subs.forEach((f) => f(auth.currentUser)); return { user: auth.currentUser };
 }
+// 運営者のGoogleログイン（見本版では使わない）
+export class GoogleAuthProvider {}
+export async function signInWithPopup(..._a: unknown[]): Promise<never> { throw new Error("demo"); }

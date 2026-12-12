@@ -60,3 +60,10 @@ export async function codesFree(team: string, renew: boolean): Promise<Record<st
   await b.commit();
   return codes;
 }
+
+// 無料の形の運営者の印（24章）：glbOps/{uid} があるか。書くのは運営者のパソコンの小さなプログラム（scripts/op-add.mjs）だけ。
+// アプリからは書けない（決まりで止める）。読めるのは本人だけ
+export async function isOpFree(uid: string): Promise<boolean> {
+  const s = await getDoc(d(`glbOps/${uid}`)).catch(() => null);
+  return !!s?.exists();
+}

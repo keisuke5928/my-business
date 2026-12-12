@@ -294,3 +294,11 @@ details.vid>summary{display:inline-flex;align-items:center;gap:4px;cursor:pointe
 details.vid>summary::-webkit-details-marker{display:none}
 .vidbox iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:8px;background:#000}
 .vidtools{margin-top:8px}
+/* 指示書を送れたときの知らせ（入力は初めに戻す）。送った指示書は一覧で少しのあいだ目立たせる */
+.okbox{background:var(--ok-soft);color:var(--ok);border-radius:8px;padding:10px 12px;font-size:.95rem;margin-bottom:10px}
+.okbox .sub{color:var(--muted)}
+.card.justsent{outline:2px solid var(--ok);outline-offset:2px}
+.itemlist li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0}
+.itemlist .tag{font-size:.75rem}
+.chkgrid{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0}
+.chkgrid label{display:flex;gap:4px;align-items:center;font-size:.9rem}

@@ -10,6 +10,7 @@ import type { Fix, RuleHist, Way } from "./lib/fixes";
 import { db } from "./fb";
 import type { TeamInfo } from "./lib/trial";
 import type { Video } from "./lib/video";
+import type { BriefItem } from "./lib/brief";
 
 export type Role = "mm" | "ja" | "leader" | "admin";
 export type TrMap = Record<string, { text: string; why?: string; back?: string }>;
@@ -70,6 +71,7 @@ export const S = {
   teamInfo: null as TeamInfo | null,
   // 手本の動画（YouTube の限定公開のID。23章の機能候補⑤）
   videos: [] as Video[],
+  briefItems: [] as BriefItem[],
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -147,6 +149,7 @@ export function watchTeam(): void {
   qOn<Fix>([lead ? query(col("fixes")) : query(col("fixes"), where("by", "==", S.uid))], (v) => { S.fixes = v; });
   on("ways", (v: Way[]) => { S.ways = v; });
   on("videos", (v: Video[]) => { S.videos = v; });
+  on("briefItems", (v: BriefItem[]) => { S.briefItems = v; }, (d) => ({ ...(d as unknown as BriefItem), places: Array.isArray(d.places) ? (d.places as string[]) : [], tr: (d.tr as Record<string, string>) || {}, checked: (d.checked as Record<string, boolean>) || {} }));
   if (isStaffSide(S.role)) on("ruleHist", (v: RuleHist[]) => { S.ruleHist = v; });
   if (isStaffSide(S.role)) { on("troubles", (v: Trouble[]) => { S.troubles = v; }); on("flags", (v: Flag[]) => { S.flags = v; }); }
 }

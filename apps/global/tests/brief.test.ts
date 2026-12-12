@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanBrief, lateWarn, tasksForPlace, type Brief } from "../src/lib/brief";
+import { itemNameOk, tasksWithItems } from "../src/lib/brief";
 import cfg from "../config/brief.json";
 
 const b: Brief = { task: "bath", place: "大浴場", time: "09:00", day: "2026-12-12" };
@@ -42,4 +43,14 @@ describe("場所に合う仕事だけ出す（23章1の7の16）", () => {
     for (const p of cfg.places) expect(tasksForPlace(p.ja, cfg.places, ids).length).toBeGreaterThan(0);
     for (const id of ids) expect(cfg.places.some((p) => tasksForPlace(p.ja, cfg.places, ids).includes(id))).toBe(true);
   });
+});
+
+describe("宿が足した仕事（23章1の7の21）", () => {
+  const it0 = (id: string, places: string[], off = false) => ({ id, kind: "task" as const, ja: id, places, tr: {}, checked: {}, off, by: "x", at: 1 });
+  it("その場所に出す仕事と、全部の場所の仕事が先に出る。消したものは出ない", () => {
+    const items = [it0("a", ["リネン室"]), it0("b", []), it0("c", ["客室"]), it0("d", [], true), { ...it0("p", []), kind: "place" as const }];
+    expect(tasksWithItems("リネン室", ["linen", "towel"], items)).toEqual(["a", "b", "linen", "towel"]);
+    expect(tasksWithItems("客室", ["room"], items)).toEqual(["b", "c", "room"]);
+  });
+  it("名前は1〜30文字", () => { expect(itemNameOk("")).toBe(false); expect(itemNameOk("あ".repeat(31))).toBe(false); expect(itemNameOk("浴衣を たたむ")).toBe(true); });
 });

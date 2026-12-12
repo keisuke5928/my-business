@@ -27,3 +27,16 @@ const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 export function dueAt(b: Brief): number { const [y, mo, d] = b.day.split("-").map(Number); const m = toMin(b.time); return new Date(y, mo - 1, d, Math.floor(m / 60), m % 60).getTime(); }
 // 30分前から指示の時刻までに、まだ「了解」がない人がいるか（そのあとは出さない。時刻を過ぎたら現場で直接たしかめるため）
 export function lateWarn(b: Brief, now: number, notOk: number): boolean { const t = dueAt(b); return notOk > 0 && now >= t - WARN_MIN * 60000 && now < t; }
+
+// 宿が足した場所と仕事（23章1の7の21）。teams/{t}/briefItems/{id}。足すのは担当者と現場リーダー、直す・消すは担当者だけ。
+// 仕事の places は、その仕事を出す場所（空なら全部の場所）。消すときは off にする（前に送った指示書の名前が残るように）
+export interface BriefItem { id: string; kind: "place" | "task"; ja: string; places: string[]; tr: Record<string, string>; checked: Record<string, boolean>; off?: boolean; by: string; at: number; }
+export const ITEM_MAX = 30;
+export const activeItems = (items: BriefItem[], kind: BriefItem["kind"]): BriefItem[] => items.filter((x) => x.kind === kind && !x.off);
+// 名前の形：1〜30文字。お客様の名前や部屋番号は書かない（画面で伝える）
+export const itemNameOk = (s: string): boolean => s.trim().length > 0 && s.trim().length <= ITEM_MAX;
+// その場所で選べる仕事：宿が足した仕事（その場所に出すもの）を先に、そのあとにひな形の仕事
+export function tasksWithItems(place: string, base: string[], items: BriefItem[]): string[] {
+  const own = activeItems(items, "task").filter((x) => !x.places.length || x.places.includes(place)).map((x) => x.id);
+  return [...own, ...base.filter((id) => !own.includes(id))];
+}
