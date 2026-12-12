@@ -9,8 +9,8 @@ import { toFields, type ToSel } from "../lib/to";
 import { toPicker, whoOf } from "./toPicker";
 import { h, toast } from "../ui";
 import { busy, notChecked, speakJa, toastBi } from "../common";
-import { bi, btnBi, curLang, plain, rb, t, type Key } from "../i18n";
-import { buildChecks, cleanBrief, lateWarn, outcomeOf, tasksForPlace, whatToAsk, wrongOf, type Brief, type BriefRead, type Field } from "../lib/brief";
+import { bi, btnBi, curLang, plain, rb, t } from "../i18n";
+import { cleanBrief, lateWarn, tasksForPlace, type Brief } from "../lib/brief";
 import { dangerKind } from "../lib/danger";
 
 const TASKS = new Map(cfg.tasks.map((x) => [x.id, x]));
@@ -88,37 +88,25 @@ export function briefSettings(): HTMLElement | null {
     try { await setDoc(ref("settings/brief"), { places, always: alw, by: S.uid, at: Date.now() }); } catch (e) { toast("保存できませんでした"); }
   };
   const inp = h("input", { id: "bnewplace", maxlength: "30", placeholder: "例：2階の休憩室" }) as HTMLInputElement;
-  return h("details", { class: "card", id: "briefset" }, h("summary", null, "指示書の設定（場所の一覧、いつも確かめる人）"),
+  return h("details", { class: "card", id: "briefset" }, h("summary", null, "指示書の設定（場所の一覧）"),
     h("h3", null, "宿の場所"),
     h("p", { class: "sub" }, "宿にある場所の名前を足せます。どの宿にもある場所（フロント、客室など）は、はじめから入っています。お客様の名前や部屋番号は書かないでください。"),
     teamPlaces().length ? h("ul", { class: "plain" }, teamPlaces().map((p) => h("li", null, plain(p), " ", h("button", { class: "link small", onclick: () => void save(teamPlaces().filter((x) => x !== p), always()) }, "消す")))) : null,
-    h("div", { class: "row" }, inp, h("button", { class: "btn", onclick: () => { const v = inp.value.trim().slice(0, 30); if (!v || allPlaces().includes(v)) return; void save([...teamPlaces(), v], always()); } }, "足す")),
-    h("h3", null, "確かめ問題をいつも出す人"),
-    h("p", { class: "sub" }, "ふつうは、同じ仕事で3回続けて正しく答えたら問いを省きます。この人には、いつも出します。"),
-    mmMembers().length ? h("ul", { class: "plain" }, mmMembers().map((m) => h("li", null, h("label", null,
-      h("input", { type: "checkbox", checked: always().includes(m.id), onchange: (e: Event) => { const on = (e.target as HTMLInputElement).checked; void save(teamPlaces(), on ? [...always(), m.id] : always().filter((x) => x !== m.id)); } }), " ", who(m.id))))) : h("p", { class: "empty" }, "外国人スタッフがまだいません。"));
+    h("div", { class: "row" }, inp, h("button", { class: "btn", onclick: () => { const v = inp.value.trim().slice(0, 30); if (!v || allPlaces().includes(v)) return; void save([...teamPlaces(), v], always()); } }, "足す")));
 }
 
-// 送った指示書の、1人ずつの「了解」（開いただけでは印をつけない）と、どこで迷ったか（23章1の3の4）
-const FIELD_JA: Record<Field, string> = { time: "時間", place: "場所", task: "仕事" };
+// 送った指示書の、1人ずつの「了解」と時刻、「分からない」、まだ（開いただけでは印をつけない。答え合わせはしない。23章1の7の17）
 export function briefSent(x: Instruction, canSee: boolean): HTMLElement[] {
   const b = cleanBrief(x.brief); if (!b) return [];
-  const rs = recipients(x), outs = rs.map((u) => ({ u, r: readOf(x.id, u), o: outcomeOf(readOf(x.id, u)) }));
-  const ok = outs.filter((y) => y.r?.okAt).length, first = outs.filter((y) => y.o.kind === "first").length, unsure = outs.filter((y) => y.o.kind === "unsure").length;
-  const mark = (y: (typeof outs)[number]): (HTMLElement | string)[] => {
-    const at = y.r?.okAt ? `✓ ${atJa(y.r.okAt)}` : "";
-    if (y.o.kind === "first") return [h("span", { class: "tag ok" }, at), " 1回目で正しく答えた"];
-    if (y.o.kind === "retry") return [h("span", { class: "tag ok" }, at), " ", h("span", { class: "tag warn" }, y.o.missed.length ? `${y.o.missed.map((f) => FIELD_JA[f]).join("・")}で迷った` : "選び直した")];
-    if (y.o.kind === "skip") return [h("span", { class: "tag ok" }, at), " 慣れた仕事なので問いなし"];
-    if (y.o.kind === "unsure") return [h("span", { class: "tag danger" }, "分からない")];
-    return ["まだ"];
-  };
+  const rs = recipients(x), reads = rs.map((u) => ({ u, r: readOf(x.id, u) }));
+  const ok = reads.filter((y) => y.r?.okAt).length, unsure = reads.filter((y) => y.r?.unsureAt && !y.r.okAt).length;
+  const mark = (y: (typeof reads)[number]): (HTMLElement | string)[] =>
+    y.r?.okAt ? [h("span", { class: "tag ok" }, `✓ ${atJa(y.r.okAt)}`)] : y.r?.unsureAt ? [h("span", { class: "tag danger" }, "分からない")] : ["まだ"];
   return [
     h("p", null, h("span", { class: "tag" }, "指示書"), " ", rb(`${dayJa(b.day)} ${hm(b.time)}　${b.place}　${taskJa(b.task)}`)),
     x.extra ? h("p", { class: "sub" }, `書き足し：${x.extra}`) : null,
-    canSee ? h("p", { class: "stat" }, `了解 ${ok}/${rs.length}`, ok ? `　1回目で正しく答えた ${first}/${ok}` : "", unsure ? `　分からない ${unsure}` : "") : h("p", { class: "sub" }, "送りました。結果は現場リーダーと担当者が見ます。"),
-    canSee && rs.length ? h("ol", { class: "plain brief-res" }, outs.map((y) => h("li", null, `${who(y.u)}：`, ...mark(y)))) : null,
-    canSee && outs.some((y) => y.o.kind === "retry") ? h("p", { class: "sub" }, "迷った所は、指示の伝え方を見直すヒントです。人の評価には使いません。") : null,
+    canSee ? h("p", { class: "stat" }, `了解 ${ok}/${rs.length}`, unsure ? `　分からない ${unsure}` : "") : h("p", { class: "sub" }, "送りました。結果は現場リーダーと担当者が見ます。"),
+    canSee && rs.length ? h("ol", { class: "plain brief-res" }, reads.map((y) => h("li", null, `${who(y.u)}：`, ...mark(y)))) : null,
   ].filter(Boolean) as HTMLElement[];
 }
 
@@ -129,11 +117,9 @@ export function briefToday(go: () => void): HTMLElement | null {
   const today = S.instrs.map((x) => ({ x, b: cleanBrief(x.brief) })).filter((y): y is { x: Instruction; b: Brief } => !!y.b && y.b.day === localDay() && (S.role === "admin" || y.x.by === S.uid))
     .sort((a, z) => a.b.time.localeCompare(z.b.time));
   const line = ({ x, b }: { x: Instruction; b: Brief }) => {
-    const outs = recipients(x).map((u) => outcomeOf(readOf(x.id, u))), ok = outs.filter((o) => ["first", "retry", "skip"].includes(o.kind)).length;
-    const missed = [...new Set(outs.flatMap((o) => o.missed))], unsure = outs.filter((o) => o.kind === "unsure").length;
+    const outs = recipients(x).map((u) => readOf(x.id, u)), ok = outs.filter((r) => r?.okAt).length, unsure = outs.filter((r) => r?.unsureAt && !r.okAt).length;
     return h("li", null, h("b", null, `${hm(b.time)}　`), rb(`${b.place}　${taskJa(b.task)}`), h("br"),
       h("span", { class: ok === outs.length ? "tag ok" : "tag" }, `了解 ${ok}/${outs.length}`),
-      missed.length ? h("span", { class: "tag warn" }, `${missed.map((f) => FIELD_JA[f]).join("・")}で迷った人あり`) : null,
       unsure ? h("span", { class: "tag danger" }, `分からない ${unsure}`) : null);
   };
   return h("section", { class: "card", id: "brieftoday" }, h("h2", null, "今日の指示書"),
@@ -181,16 +167,14 @@ if (typeof window !== "undefined") setInterval(() => {
   if (S.instrs.some((x) => { const b = cleanBrief(x.brief); return !!b && lateWarn(b, now, 1) !== lateWarn(b, now - 60000, 1); })) rerender();
 }, 60000);
 
-// ---------- 外国人スタッフ：指示書を読んで、答えてから了解 ----------
-const QKEY: Record<Field, Key> = { time: "briefQtime", place: "briefQplace", task: "briefQtask" };
-const tries = new Map<string, { picks: (number | undefined)[]; wrong: number[]; first: number[] | null; busy: boolean }>();
+// ---------- 外国人スタッフ：指示書を見て「了解」を押す（答え合わせはしない。23章1の7の17） ----------
 const readRef = (id: string) => ref(`instrReads/${id}_${S.uid}`);
 const saveRead = (x: Instruction, d: Record<string, unknown>) => setDoc(readRef(x.id), { instr: x.id, uid: S.uid, sender: x.by, ...d }, { merge: true });
-const label = (f: Field, v: string): HTMLElement => {
+const label = (f: "place" | "task", v: string): HTMLElement => {
   const lang = curLang();
-  if (f === "time") return h("span", { class: "bi" }, h("span", { class: "l1" }, hm(v)));
   return bi({ l: f === "place" ? placeTr(v, lang) : taskTr(v, lang), ja: f === "place" ? v : taskJa(v) });
 };
+const sending = new Set<string>();
 export function mmBriefCard(x: Instruction): HTMLElement | null {
   const b = cleanBrief(x.brief); if (!b) return null;
   const r = readOf(x.id), lang = curLang(), day = b.day === localDay() ? t("briefToday") : b.day === localDay(1) ? t("briefTomorrow") : null;
@@ -201,34 +185,13 @@ export function mmBriefCard(x: Instruction): HTMLElement | null {
   const extra = x.extra ? h("div", { class: "hint" }, h("p", { lang: "ja" }, x.extra), h("button", { class: "btn ghost", "aria-label": "音", onclick: () => speakJa(x.extra!) }, "🔊"), bi(t("briefExtraJa"))) : null;
   const danger = x.danger ? h("p", { class: "warnbox" }, bi(t("instrDanger"))) : null;
   if (r?.okAt) return h("li", { class: "card instr brief done", "data-instr": x.id }, head, extra, danger, h("span", { class: "tag ok" }, bi(t("briefOkDone"))));
-  const fields = whatToAsk(S.instrReads as BriefRead[], b, x.id, !!x.extra, always().includes(S.uid));
-  const checks = buildChecks(b, fields, allPlaces(), TASK_IDS, x.id);
-  const st = tries.get(x.id) || { picks: [], wrong: [], first: null, busy: false }; tries.set(x.id, st);
-  const finish = async (btn: HTMLButtonElement) => {
-    if (st.busy) return; st.busy = true; busy(btn, true);
-    const first = st.first || [];
-    try { await saveRead(x, { okAt: Date.now(), asked: checks.map((c) => c.field), firstOk: first.length === 0, missed: first.map((i) => checks[i].field), correct: checks.length - first.length, total: checks.length, task: b.task, place: b.place, time: b.time }); tries.delete(x.id); }
-    catch (e) { st.busy = false; toast("送れませんでした"); rerender(); }
-  };
-  const ok = btnBi(checks.length ? t("briefCheck") : t("briefOk"), { class: "btn", "data-bok": x.id, onclick: () => {
-    if (!checks.length) return void finish(ok as HTMLButtonElement);
-    const wrong = wrongOf(checks, st.picks);
-    // 選んでいない問いがあるときは、まだ答え合わせをしない（1回目に数えない）
-    if (checks.some((_, i) => st.picks[i] === undefined)) { st.wrong = wrong; rerender(); return; }
-    if (!st.first) st.first = wrong;
-    st.wrong = wrong;
-    if (wrong.length) { rerender(); return; }
-    void finish(ok as HTMLButtonElement);
+  const ok = btnBi(t("briefOk"), { class: "btn", "data-bok": x.id, onclick: async () => {
+    if (sending.has(x.id)) return; sending.add(x.id); busy(ok, true);
+    try { await saveRead(x, { okAt: Date.now() }); } catch (e) { toast("送れませんでした"); busy(ok, false); }
+    sending.delete(x.id);
   } }) as HTMLButtonElement;
   const unsure = r?.unsureAt ? h("span", { class: "tag warn" }, bi(t("briefUnsureSent")))
     : btnBi(t("briefUnsure"), { class: "btn ghost", "data-bunsure": x.id, onclick: () => void saveRead(x, { unsureAt: Date.now() }).then(() => toastBi(t("briefUnsureSent"))).catch(() => toast("送れませんでした")) });
-  return h("li", { class: "card instr brief fresh", "data-instr": x.id }, head, extra, danger,
-    checks.length ? h("div", { class: "bchecks" }, h("p", { class: "sub" }, bi(t("briefAsk"))),
-      checks.map((c, i) => h("div", { class: `bq ${st.wrong.includes(i) ? "bad" : ""}`, "data-bq": c.field }, h("p", null, bi(t(QKEY[c.field]))),
-        h("div", { class: "bchoices" }, c.choices.map((v, j) => h("button", { class: `btn ghost ${st.picks[i] === j ? "on" : ""}`, "aria-pressed": st.picks[i] === j ? "true" : "false", "data-pick": `${i}-${j}`,
-          onclick: () => { st.picks[i] = j; st.wrong = st.wrong.filter((k) => k !== i); rerender(); } }, label(c.field, v)))))),
-      st.wrong.length ? h("p", { class: "warnbox", id: "bwrong" }, bi(t("briefWrong"))) : null,
-      h("p", { class: "sub" }, bi(t("briefNotEval")))) : null,
-    h("div", { class: "row wrap" }, ok, unsure));
+  return h("li", { class: "card instr brief fresh", "data-instr": x.id }, head, extra, danger, h("div", { class: "row wrap" }, ok, unsure));
 }
 export type { InstrRead };

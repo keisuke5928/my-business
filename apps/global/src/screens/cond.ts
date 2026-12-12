@@ -242,15 +242,13 @@ export function adminAccess(cls = "card"): HTMLElement {
 // ---------- 現場リーダー：今日やること ----------
 export function leaderToday(): HTMLElement {
   const unread = unreadInstrs(S.uid);
-  const wrong = S.instrs.filter((i) => i.by === S.uid && i.quiz.length).map((i) => ({ i, n: S.instrReads.filter((r) => r.instr === i.id && typeof r.total === "number" && (r.correct || 0) < r.total).length })).filter((x) => x.n);
   const L = ALL_LESSONS.length;
   const ojt = mmMembers().map((m) => ({ m, n: S.ojt.filter((o) => o.uid === m.id && o.level === 3).length })).sort((a, b) => a.n - b.n);
   const short = (s: string) => { const p = plain(s).replace(/\s+/g, " "); return p.length > 30 ? p.slice(0, 30) + "…" : p; };
   return h("div", { class: "view" }, h("h1", null, "今日やること"), briefAlerts(), briefToday(goTab("instr")), fixInbox(), staffReports(),
     h("section", { class: "card", id: "ltodo" }, h("h2", null, "指示"),
-      unread.length || wrong.length ? h("ol", { class: "plain todo" },
-        unread.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("instr") }, `「${short(x.i.easy || x.i.ja)}」まだ読んでいない人が ${x.n}人。直接、声をかけてください。`))),
-        wrong.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("instr") }, `「${short(x.i.easy || x.i.ja)}」クイズをまちがえた人が ${x.n}人。言い方を変えて、もう一度伝えてみてください。`))))
+      unread.length ? h("ol", { class: "plain todo" },
+        unread.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("instr") }, `「${short(x.i.easy || x.i.ja)}」まだ読んでいない人が ${x.n}人。直接、声をかけてください。`))))
         : h("p", { class: "empty" }, "読まれていない指示は、ありません。")),
     h("section", { class: "card" }, h("h2", null, "OJT（1人でできた教材の数）"),
       ojt.length ? h("ol", { class: "plain" }, ojt.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("learn") }, `${who(x.m)}：${x.n} / ${L}`)))) : h("p", { class: "empty" }, "まだ外国人スタッフがいません。")),
