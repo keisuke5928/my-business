@@ -48,6 +48,7 @@
     "anon": "Send without my name",
     "urgent": "In an emergency, tell someone nearby right away (call 119).",
     "joinTitle": "Enter the code from your workplace",
+    "trialFull": "This workplace is full for foreign staff right now. Please ask the person in charge",
     "join": "Join",
     "translating": "Translating",
     "aiFail": "Could not translate. It will be sent as it is.",

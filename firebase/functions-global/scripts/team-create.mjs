@@ -20,9 +20,11 @@ const ROLES = ["mm", "ja", "leader", "admin"];
 const team = randomBytes(8).toString("hex"), now = Date.now();
 const codes = Object.fromEntries(ROLES.map((r) => [r, code()]));
 const b = db.batch();
-b.set(db.doc(`teams/${team}`), { name, createdAt: now });
+// お試し：最初の30日（26章）。この間、外国人スタッフは3人まで。終わる7日前から、担当者の画面に「お試しの結果のまとめ」が出る。
+// 続けると決めたら、Firebase のコンソールで teams/<チーム> に paid: true（真偽値）を足す（自動で有料にはしない）
+b.set(db.doc(`teams/${team}`), { name, createdAt: now, trialUntil: now + 30 * 86400000 });
 for (const r of ROLES) b.set(db.doc(`glbInvites/${codes[r]}`), { team, role: r, at: now });
 b.set(db.doc(`glbCodes/${team}`), codes);
 await b.commit();
-console.log(`「${name}」を作りました（チーム ${team}）`);
+console.log(`「${name}」を作りました（チーム ${team}）。お試しは ${new Date(now + 30 * 86400000).toLocaleDateString("ja-JP")} まで`);
 console.log(`  担当者：${codes.admin}\n  現場リーダー：${codes.leader}\n  日本人スタッフ：${codes.ja}\n  外国人スタッフ：${codes.mm}`);

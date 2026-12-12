@@ -12,6 +12,8 @@ import { langName } from "../lib/ai";
 import { adminAccess, adminCond, adminStaff, adminTodo, logView, adminRetired } from "./cond";
 import { adminLifeSettings } from "./life";
 import { staffReports } from "./report";
+import { trialSummary } from "./trial";
+import { inTrial, TRIAL_MM } from "../lib/trial";
 
 const CATJA: Record<string, string> = { work: "仕事", people: "職場の人", life: "生活", money: "お金、税金", visa: "ビザ、在留", body: "体、こころ", other: "そのほか" };
 const CRISIS: Record<string, string> = { self: "死にたい気持ち", violence: "暴力", confine: "閉じ込め", papers: "パスポートや在留カード" };
@@ -37,6 +39,8 @@ export function adminTeam(): HTMLElement {
       h("div", { class: bs.unsure ? "kpi hot" : "kpi" }, h("b", null, String(bs.unsure)), h("span", null, "「分からない」")),
       S.rules.length ? h("div", { class: "kpi" }, h("b", null, `${rate}%`), h("span", null, "決まりの「わかった」")) : null,
       SERVER ? h("div", { class: "kpi" }, h("b", null, String(newConsults)), h("span", null, "新しい相談")) : null),
+    // お試しが終わる7日前から、結果のまとめ（26章）
+    trialSummary(),
     briefAlerts(), briefToday(() => { S.tab = "instr"; rerender(); }), fixInbox(), staffReports(), adminTodo(), adminCond(), adminStaff(), adminRetired(),
     alert ? h("p", { class: "warnbox", id: "moodalert" }, J.moodAlert.replace("{n}", String(alert))) : null,
     last7.length ? h("section", { class: "card" }, h("h2", null, "今日の気分（人数だけ）"),
@@ -52,6 +56,7 @@ export function adminTeam(): HTMLElement {
         S.troubles.length ? h("ol", { class: "plain" }, [...S.troubles].reverse().map((t) => h("li", null, h("b", null, S.rules.find((r) => r.id === t.ruleId)?.ja || "（決まり）"), h("br"), t.what, h("span", { class: "sub" }, `　${fmtDate(t.at)}`)))) : h("p", { class: "empty" }, "まだありません。")),
       h("section", { class: "more-sec", id: "codes" }, h("h2", null, "チームに入るコード"),
         codes ? h("ol", { class: "plain" }, h("li", null, "外国人スタッフ：", h("code", { id: "code-mm" }, codes.mm)), h("li", null, "日本人スタッフ：", h("code", { id: "code-ja" }, codes.ja)), h("li", null, "現場リーダー：", h("code", { id: "code-leader" }, codes.leader || "")), h("li", null, "担当者：", h("code", { id: "code-admin" }, codes.admin))) : h("p", null, "読み込んでいます…"),
+        inTrial(S.teamInfo) ? h("p", { class: "sub", id: "triallimit" }, `お試しのあいだ、外国人スタッフは${TRIAL_MM}人まで入れます（今 ${n}人）。`) : null,
         tip("コードを知っている人は、だれでもチームに入れます。辞めた人がいるときや、外にもれたときは、作り直してください。"),
         h("button", { class: "btn ghost", onclick: () => { if (confirm("コードを作り直しますか？前のコードは使えなくなります。")) void loadCodes(true); } }, "コードを作り直す")),
       adminAccess("more-sec")));

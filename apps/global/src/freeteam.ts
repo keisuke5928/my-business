@@ -1,8 +1,9 @@
 // 無料の形（サーバーの関数を使わない）で、チームに入る、自分のチームと役割を読む、コードを作る（2026年12月12日）。
 // 役割は teams/{t}/members/{uid} の role。決まり（firestore.rules）で、コードの役割と同じ役割でしか入れないようにしている。
-import { deleteDoc, doc, getDoc, writeBatch } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, writeBatch } from "firebase/firestore";
 import { db } from "./fb";
 import { makeCode, ROLES } from "./lib/team";
+import { inTrial, overTrialLimit, type TeamInfo } from "./lib/trial";
 import type { Role } from "./state";
 
 const d = (p: string) => doc(db, ...(p.split("/") as [string]));
@@ -31,6 +32,19 @@ export async function joinFree(uid: string, code: string): Promise<void> {
   else if (me.get("role") !== role) b.update(d(`teams/${team}/members/${uid}`), { role, joinedAt: now });
   b.set(d(`glbUsers/${uid}`), { team });
   await b.commit();
+  // お試し中は、外国人スタッフは3人まで（26章）。入る前はチームの人数を読めないので、入ってから数え、4人目より後なら抜ける。
+  // 決まり（firestore.rules）では人数を数えられないので、止めるのはアプリの中だけ（サーバーの形では glbJoin でも止める）
+  if (role === "mm") {
+    const info = (await getDoc(d(`teams/${team}`)).catch(() => null))?.data() as TeamInfo | undefined;
+    if (inTrial(info)) {
+      const ms = (await getDocs(collection(db, "teams", team, "members"))).docs.map((x) => ({ ...(x.data() as { role: string; joinedAt?: number }), id: x.id }));
+      if (overTrialLimit(ms, uid)) {
+        await deleteDoc(d(`teams/${team}/members/${uid}`)).catch(() => {});
+        await deleteDoc(d(`glbUsers/${uid}`)).catch(() => {});
+        throw new Error("trial-full");
+      }
+    }
+  }
 }
 
 // 担当者が、役割ごとのコードを読む。renew のとき（または、まだないとき）は作り直す。前のコードは使えなくなる

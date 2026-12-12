@@ -8,6 +8,7 @@ import type { Interview } from "./lib/program";
 import type { Brief } from "./lib/brief";
 import type { Fix, RuleHist, Way } from "./lib/fixes";
 import { db } from "./fb";
+import type { TeamInfo } from "./lib/trial";
 
 export type Role = "mm" | "ja" | "leader" | "admin";
 export type TrMap = Record<string, { text: string; why?: string; back?: string }>;
@@ -64,6 +65,8 @@ export const S = {
   conds: [] as Condition[], condStats: [] as CondStat[], priv: null as Priv | null, interviews: [] as Interview[], accessLogs: [] as AccessLog[],
   support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[], places: [] as Place[], career: null as Career | null, briefSet: null as BriefSet | null, retired: [] as Retired[],
   fixes: [] as Fix[], ways: [] as Way[], ruleHist: [] as RuleHist[],
+  // チームの文書（名前、お試しが終わる時刻 trialUntil、続けると決めた paid）。26章
+  teamInfo: null as TeamInfo | null,
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -94,6 +97,7 @@ export function watchTeam(): void {
   let first = 0;
   const done = () => { if (++first >= 2) S.loaded = true; rer(); };
   const on = <X>(path: string, set: (v: X[]) => void, f?: (d: Raw) => X) => subs.push(onSnapshot(col(path), (s) => { set(rows<X>(s as never, f)); rer(); }, () => rer()));
+  if (S.role === "admin") subs.push(onSnapshot(doc(db, "teams", S.team), (s) => { const d = s as unknown as { exists: () => boolean; data: () => TeamInfo }; S.teamInfo = d.exists() ? d.data() : null; rer(); }, () => {}));
   subs.push(onSnapshot(ref(`members/${S.uid}`), (s) => { const d = s as unknown as { exists: () => boolean; data: () => Member }; S.me = d.exists() ? { ...d.data(), id: S.uid } : null; done(); }, () => done()));
   subs.push(onSnapshot(col("rules"), (s) => { S.rules = rows(s as never, normRule); done(); }, () => done()));
   on("phrases", (v: Phrase[]) => { S.phrases = v; }, normPhrase);

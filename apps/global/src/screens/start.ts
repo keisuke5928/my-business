@@ -25,7 +25,11 @@ export function joinScreen(onJoined: () => void): HTMLElement {
       else await joinFree(S.uid, c);
       onJoined();
     }
-    catch (e) { toast("コードが合いません。もう一度、確かめてください。"); busy(go as HTMLButtonElement, false); }
+    catch (e) {
+      // お試し中で外国人スタッフが3人いるとき（26章）。サーバーの形では glbJoin が failed-precondition で返す
+      const full = String((e as Error)?.message || "").includes("trial-full") || (e as { code?: string })?.code === "functions/failed-precondition";
+      toast(full ? textBi(t("trialFull")) : "コードが合いません。もう一度、確かめてください。"); busy(go as HTMLButtonElement, false);
+    }
   } });
   return h("div", { class: "view narrow" }, staffLangBar(),
     h("section", { class: "hero" }, h("h1", null, "IPPO", h("small", null, "旅館・ホテルのスタッフ教育")), bi(t("welcome"), "lead")),
