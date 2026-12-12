@@ -17,6 +17,7 @@ import { ALL_LESSONS, PACK, innAdd, innAddTr, isInnLesson } from "../innPack";
 import { staffLangBar } from "./start";
 import { jaGuide } from "./ja";
 import { fixButton, lessonChanged, waysSection } from "./fixes";
+import { stepVideo, videoTools } from "./video";
 
 const LESSONS = ALL_LESSONS; // 宿ごとの教材（INN_PACK）があれば先に並ぶ
 const OJT_JA = ["", "見た", "いっしょにやった", "1人でできた"];
@@ -79,8 +80,10 @@ function lessonView(l: LessonSrc): HTMLElement {
   const lang = viewLang(), tr = trOfLesson(l), mm = S.role === "mm";
   const two = (key: Key, own: string | undefined, ja: string) => h("section", { class: "lsec" }, h("h3", null, mm ? bi(t(key)) : plain(t(key).ja)),
     own ? h("p", { class: "l1", lang }, own) : null, h("p", { class: own ? "ja sub" : "" }, rb(ja)));
+  // 手順には、貼ってあれば「手本の動画」を出す。リーダーと担当者には、動画を貼るボタン
   const list = (key: Key, own: string[] | undefined, ja: string[], cls: string) => h("section", { class: `lsec ${cls}` }, h("h3", null, mm ? bi(t(key)) : plain(t(key).ja)),
-    h(cls === "steps" ? "ol" : "ul", { class: cls }, ja.map((x, i) => h("li", null, own ? h("span", { class: "l1", lang }, own[i]) : null, h("span", { class: own ? "ja sub" : "" }, rb(x))))));
+    h(cls === "steps" ? "ol" : "ul", { class: cls }, ja.map((x, i) => h("li", null, own ? h("span", { class: "l1", lang }, own[i]) : null, h("span", { class: own ? "ja sub" : "" }, rb(x)), cls === "steps" ? stepVideo(l.id, i) : null))),
+    cls === "steps" ? videoTools(l) : null);
   const r = resOf(l.id), o = ojtOf(l.id);
   const back = mm ? btnBi(t("back"), { class: "btn ghost", id: "lback", onclick: () => { state.open = ""; rerender(); } }) : h("button", { class: "btn ghost", id: "lback", onclick: () => { state.open = ""; rerender(); } }, "← 一覧にもどる");
   return h("div", { class: "view", "data-open": l.id }, mm ? staffLangBar() : null, back,

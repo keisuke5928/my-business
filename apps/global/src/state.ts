@@ -9,6 +9,7 @@ import type { Brief } from "./lib/brief";
 import type { Fix, RuleHist, Way } from "./lib/fixes";
 import { db } from "./fb";
 import type { TeamInfo } from "./lib/trial";
+import type { Video } from "./lib/video";
 
 export type Role = "mm" | "ja" | "leader" | "admin";
 export type TrMap = Record<string, { text: string; why?: string; back?: string }>;
@@ -67,6 +68,8 @@ export const S = {
   fixes: [] as Fix[], ways: [] as Way[], ruleHist: [] as RuleHist[],
   // チームの文書（名前、お試しが終わる時刻 trialUntil、続けると決めた paid）。26章
   teamInfo: null as TeamInfo | null,
+  // 手本の動画（YouTube の限定公開のID。23章の機能候補⑤）
+  videos: [] as Video[],
 };
 let rer: () => void = () => {};
 export const setRerender = (f: () => void): void => { rer = f; };
@@ -143,6 +146,7 @@ export function watchTeam(): void {
   // みんなで育てるマニュアル（23章2）：直しは、出した本人と、リーダー・担当者が読む。宿のやり方はチーム全員
   qOn<Fix>([lead ? query(col("fixes")) : query(col("fixes"), where("by", "==", S.uid))], (v) => { S.fixes = v; });
   on("ways", (v: Way[]) => { S.ways = v; });
+  on("videos", (v: Video[]) => { S.videos = v; });
   if (isStaffSide(S.role)) on("ruleHist", (v: RuleHist[]) => { S.ruleHist = v; });
   if (isStaffSide(S.role)) { on("troubles", (v: Trouble[]) => { S.troubles = v; }); on("flags", (v: Flag[]) => { S.flags = v; }); }
 }

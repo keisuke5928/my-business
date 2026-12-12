@@ -71,6 +71,10 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("宿のやり方：配膳（l05）とアレルギーの話題は担当者だけ", D(await put(`${t}/ways/w4`, "lead", { ...wy, lesson: "l05" })) && D(await put(`${t}/ways/w5`, "lead", { ...wy, text: "えびの印の膳は先輩が運ぶ" })) && A(await put(`${t}/ways/w6`, "admin", { ...wy, lesson: "l05", by: "ad1" })));
   ok("宿のやり方：消さずに元に戻す（off）。文は変えられない。消せない", A(await patch(`${t}/ways/w1`, "lead", { off: true, offBy: "ld1", offAt: now })) && D(await patch(`${t}/ways/w1`, "lead", { text: "変える" })) && D(await del(`${t}/ways/w1`, "admin"))
     && D(await patch(`${t}/ways/w6`, "lead", { off: true, offBy: "ld1", offAt: now })));
+  const vd = { lesson: "l07", step: 1, yt: "dQw4w9WgXcQ", by: "ld1", at: now };
+  ok("手本の動画：リーダーと担当者が貼る。外国人スタッフは貼れない。チームの人が読める", A(await put(`${t}/videos/l07_1`, "lead", vd)) && D(await put(`${t}/videos/l07_2`, "mm", { ...vd, step: 2, by: "mm1" })) && A(await get(`${t}/videos/l07_1`, "mm")));
+  ok("手本の動画：IDは11文字だけ。URLやほかの項目は入らない。id は教材_手順", D(await put(`${t}/videos/l07_3`, "lead", { ...vd, step: 3, yt: "https://evil.example/x" })) && D(await put(`${t}/videos/l07_4`, "lead", { ...vd, step: 4, url: "x" })) && D(await put(`${t}/videos/l07_9`, "lead", { ...vd, step: 5 })));
+  ok("手本の動画：配膳（l05）は担当者だけ。外すのはリーダーと担当者", D(await put(`${t}/videos/l05_0`, "lead", { ...vd, lesson: "l05", step: 0 })) && A(await put(`${t}/videos/l05_0`, "admin", { ...vd, lesson: "l05", step: 0, by: "ad1" })) && D(await del(`${t}/videos/l07_1`, "mm")) && A(await del(`${t}/videos/l07_1`, "lead")));
   ok("チームの人は決まりを読める", A(await get(`${t}/rules/r1`, "mm")));
   ok("ほかのチームの人は読めない", D(await get(`${t}/rules/r1`, "other")) && D(await list(t, "rules", "other")));
   ok("チームを抜けた人は読めない", D(await get(`${t}/rules/r1`, "left")));
