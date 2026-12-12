@@ -8,7 +8,7 @@ import { easy, ja2x } from "../ai";
 import { dangerKind } from "../lib/danger";
 import { langName, type Easy, type Tr } from "../lib/ai";
 import { S, col, mmMembers, ref, rerender, teamLangs, understoodCount, type Phrase, type Question, type Rule, type TrMap } from "../state";
-import { h, sheet, toast } from "../ui";
+import { h, sheet, toast, tip } from "../ui";
 import { J, busy, showSheet, speakJa } from "../common";
 import { rb, rbPairs } from "../i18n";
 import examples from "../../config/examples.json";
@@ -104,8 +104,8 @@ export function ruleSheet(edit?: Rule, opt: { hint?: string; onSaved?: () => voi
     return h("div", null, h("h2", null, edit ? "決まりを直す" : "決まりを足す"),
       opt.hint ? h("p", { class: "warnbox", id: "rhint" }, "スタッフの直し：", opt.hint) : null,
       edit && ruleNeedsAdmin(edit, edit.ja) ? h("p", { class: "warnbox" }, "アレルギーの決まりです。担当者だけが直せます。") : null,
-      h("p", { class: "sub" }, "1つの決まりに、1つのことだけ書きます。"), ja, why,
-      edit ? h("p", { class: "sub" }, "直すと、外国人スタッフに「変わりました」と出て、もう一度「わかった」を押してもらいます。前の形は残ります。") : null, hist,
+      tip("1つの決まりに、1つのことだけ書きます。"), ja, why,
+      edit ? tip("直すと、外国人スタッフに「変わりました」と出て、もう一度「わかった」を押してもらいます。前の形は残ります。") : null, hist,
       SERVER ? tr : h("p", { class: "sub", id: "rnotr" }, "今の形では、アプリの中で訳しません。やさしい日本語で書いてください。"), out, save);
   });
 }
@@ -158,14 +158,14 @@ export function jaTalk(): HTMLElement {
       h("div", { class: "row wrap" }, h("button", { class: "btn ghost", onclick: () => speakJa(p.ja) }, "🔊"), text ? h("button", { class: "btn ghost", onclick: () => showSheet(text, first, p.ja, "ja") }, "見せる") : null,
         uncheckedLangs(p.tr, p.checked).filter((c) => c !== p.srcLang).length ? h("span", { class: "tag warn" }, "訳は未確認") : null)); };
   return h("div", { class: "view" },
-    h("section", { class: "card" }, h("h2", null, "やさしい日本語にする"), h("p", { class: "sub" }, `いつもの言い方を書くと、伝わりやすい言い方と、訳（${langsLabel(langs)}）を出します。`), ta, go, out),
+    h("section", { class: "card" }, h("h2", null, "やさしい日本語にする"), tip(`いつもの言い方を書くと、伝わりやすい言い方と、訳（${langsLabel(langs)}）を出します。`), ta, go, out),
     h("h2", null, "自分が言うこと"), mine.length ? h("ul", { class: "cards" }, mine.map(item)) : h("p", { class: "empty" }, "まだありません。"),
     h("h2", null, "外国人スタッフが言うこと"), theirs.length ? h("ul", { class: "cards" }, theirs.map(item)) : h("p", { class: "empty" }, "まだありません。"));
 }
 
 // ---------- コツ ----------
 export function jaGuide(): HTMLElement {
-  return h("section", { class: "guide", id: "guide" }, h("h2", null, "伝え方のコツ"),
+  return h("details", { class: "guide card fold", id: "guide" }, h("summary", null, "伝え方のコツ"),
     h("ol", { class: "tips" }, guide.tips.map((x) => h("li", { class: "card" }, h("h3", null, x.t), h("p", null, x.d)))),
-    h("p", { class: "sub" }, "国ごとの習慣については、その言葉が分かる人に確かめてから足します。個人差があり、国籍で決めつけないようにします。"));
+    tip("国ごとの習慣については、その言葉が分かる人に確かめてから足します。個人差があり、国籍で決めつけないようにします。"));
 }

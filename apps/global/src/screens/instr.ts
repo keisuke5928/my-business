@@ -7,7 +7,7 @@ import { LEVELS, type Instr } from "../lib/ai";
 import { S, col, mmMembers, recipientsOf, ref, readOf, rerender, teamLangs, type Instruction } from "../state";
 import { toFields, type ToSel } from "../lib/to";
 import { toLabelOf, toPicker, whoOf } from "./toPicker";
-import { fmtDate, h, toast } from "../ui";
+import { fmtDate, h, toast, tip } from "../ui";
 import { busy, speakJa } from "../common";
 import { bi, btnBi, curLang, plain, rb, rbPairs, t, textBi } from "../i18n";
 import { backBox, langsLabel } from "./ja";
@@ -37,7 +37,7 @@ export function staffInstr(): HTMLElement {
   } }, draft.busy ? "変換しています…" : SERVER ? "やさしい日本語と訳にする" : "送る前に確かめる") as HTMLButtonElement;
   if (draft.busy) busy(go, true);
   return h("div", { class: "view" },
-    h("section", { class: "hero" }, h("h1", null, "指示を送る"), h("p", { class: "sub" }, "ふだんの指示は、指示書のひな形で送ってください。ひな形にない指示は、下の「自由に書いて送る」から送れます。")),
+    h("section", { class: "hero" }, h("h1", null, "指示を送る"), tip("ふだんの指示は、指示書のひな形で送ってください。ひな形にない指示は、下の「自由に書いて送る」から送れます。")),
     briefAlerts(), briefForm(), briefSettings(),
     h("details", { class: "card", id: "freeinstr", open: draft.text || draft.out ? true : null }, h("summary", null, "自由に書いて送る（ひな形にない指示）"),
       h("p", { class: "sub" }, SERVER ? `やさしい日本語と訳（${langsLabel(langs)}）を作ります。送る前に、中身を確かめてください。` : "今の形では、アプリの中で訳しません。短い、やさしい日本語で書いてください。数と時間を入れると伝わります。"),
@@ -46,7 +46,7 @@ export function staffInstr(): HTMLElement {
       h("label", { class: "field" }, h("span", null, "指示（いつもの言い方で）"), ta), go),
     draft.out ? preview(draft.out) : null,
     sentList(),
-    h("p", { class: "sub" }, NOT_EVAL));
+    tip(NOT_EVAL));
 }
 function preview(o: Instr): HTMLElement {
   const toF = toFields(draft.to, mmMembers().map((m) => m.id));
@@ -63,7 +63,7 @@ function preview(o: Instr): HTMLElement {
     h("h2", null, "送る前に確かめる"),
     o.flags.length ? h("div", { class: "warnbox", id: "idanger" }, h("b", null, `${o.flags.map((f) => RISK[f] || f).join("、")}の話です。`), "大事なことなので、担当者が直接伝えてください。") : null,
     o.ambiguous.length ? h("div", { class: "hint", id: "iamb" }, h("b", null, "あいまいな言葉があります"),
-      h("ol", null, o.ambiguous.map((a) => h("li", null, `「${a.word}」→ ${a.suggestion}`))), h("p", { class: "sub" }, "数や時間を書き足して、もう一度変換すると伝わりやすくなります。")) : null,
+      h("ol", null, o.ambiguous.map((a) => h("li", null, `「${a.word}」→ ${a.suggestion}`))), tip("数や時間を書き足して、もう一度変換すると伝わりやすくなります。")) : null,
     o.tone.length ? h("div", { class: "hint", id: "itone" }, h("b", null, "やわらかい言い方の例"), h("ol", null, o.tone.map((x) => h("li", null, `「${x.from}」→「${x.to}」`)))) : null,
     h("p", { class: "jbig", id: "ieasy" }, rb(rbPairs(o.easy, o.ruby))),
     h("button", { class: "btn ghost", onclick: () => speakJa(o.easy) }, "🔊 音"),

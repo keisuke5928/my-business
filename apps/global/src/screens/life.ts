@@ -7,7 +7,7 @@ import { PLACE_KINDS, S, col, ref, rerender, teamLangs, type Place } from "../st
 import { ja2x } from "../ai";
 import { ALL_LESSONS } from "../innPack";
 import { NO_JOB } from "../lib/program";
-import { h, toast } from "../ui";
+import { h, toast, tip, fold } from "../ui";
 import { busy, notChecked, showSheet, toastBi } from "../common";
 import { bi, curLang, t, textBi, tl, rb, type Bi } from "../i18n";
 import { jstDay } from "../lib/team";
@@ -54,11 +54,11 @@ function visaForm(): HTMLElement {
   const share = h("input", { type: "checkbox", id: "visashare", checked: !!p.visaShare }) as HTMLInputElement;
   const go = async (exp: string) => { try { await saveVisa(exp, share.checked); toastBi(t("sent")); } catch (e) { toast("保存できませんでした"); } };
   share.onchange = () => { void go(isDate(p.visaExp) ? p.visaExp! : ""); };
-  return h("section", { class: "card", id: "visa" }, h("h2", null, bi(t("visaTitle"))), h("p", { class: "sub" }, textBi(t("visaNote"))),
+  return fold("visa", bi(t("visaTitle")), !!S.priv?.visaExp, tip(bi(t("visaNote"))),
     h("div", { class: "row wrap" }, date,
       h("button", { class: "btn", id: "visasave", onclick: () => { if (!isDate(date.value)) { toast("日付を入れてください"); return; } void go(date.value); } }, textBi(t("visaSave"))),
       p.visaExp ? h("button", { class: "btn ghost", id: "visadel", onclick: () => { void go(""); } }, textBi(t("visaDel"))) : null),
-    h("label", { class: "check" }, share, bi(t("visaShare"))), h("p", { class: "sub" }, textBi(t("visaShareNote"))),
+    h("label", { class: "check" }, share, bi(t("visaShare"))), tip(bi(t("visaShareNote"))),
     h("a", { class: "link", href: rem.visaUrl, target: "_blank", rel: "noopener noreferrer" }, textBi(t("openPage"))));
 }
 
@@ -82,8 +82,8 @@ function guide(): HTMLElement {
   const kinds = tl("placeKinds");
   const groups = PLACE_KINDS.map((k, i) => ({ k, label: kinds[i], list: S.places.filter((p) => p.kind === k).sort((a, b) => a.name.localeCompare(b.name, "ja")) })).filter((g) => g.list.length);
   const last = S.places.reduce((a, p) => Math.max(a, p.at || 0), 0);
-  return h("section", { class: "card", id: "guide" }, h("h2", null, bi(t("guideTitle"))),
-    groups.length ? [h("p", { class: "sub" }, textBi(t("guideNote"))),
+  return fold("guide", bi(t("guideTitle")), false,
+    groups.length ? [tip(bi(t("guideNote"))),
       ...groups.map((g) => h("div", { class: "pgroup" }, h("h3", null, bi(g.label)),
         h("ul", { class: "cards" }, g.list.map((p) => { const u = safeUrl(p.url);
           return h("li", { class: "card small win", "data-place": p.id }, h("b", { lang: "ja" }, p.name),
@@ -95,7 +95,7 @@ function guide(): HTMLElement {
 }
 function pointCards(): HTMLElement {
   const lang = curLang(), names = tl("cardGroups"), ok = lang === "ja" || (cards.checkedLangs as Record<string, boolean>)[lang];
-  return h("section", { class: "card", id: "pcards" }, h("h2", null, bi(t("cardsTitle"))), h("p", { class: "sub" }, textBi(t("cardsNote"))),
+  return fold("pcards", bi(t("cardsTitle")), false, tip(bi(t("cardsNote"))),
     cards.groups.map((g, i) => h("details", { class: "pgroup", "data-cgroup": g.id }, h("summary", null, `${g.icon} `, bi(names[i])),
       h("ul", { class: "cards" }, g.items.map((x) => { const tr = lang === "ja" ? "" : (x.tr as Record<string, string>)[lang] || "";
         return h("li", null, h("button", { class: "card small pcard", "data-pcard": x.id, onclick: () => showSheet(x.ja, "ja", tr, lang) },
@@ -109,7 +109,7 @@ function career(): HTMLElement {
   const done = new Set(S.ojt.filter((o) => o.uid === S.uid && o.level === 3).map((o) => o.lesson)).size, total = ALL_LESSONS.length;
   const sk = t("careerSkill"), fill2 = (s: string) => s.replace("%n", String(done)).replace("%y", String(total));
   const tr = lang !== "ja" ? c?.tr?.[lang]?.text : "";
-  return h("section", { class: "card", id: "career" }, h("h2", null, bi(t("careerTitle"))),
+  return fold("career", bi(t("careerTitle")), false,
     h("p", { id: "careerskill" }, bi({ l: fill2(sk.l), ja: fill2(sk.ja) })),
     h("button", { class: "btn ghost", onclick: () => { S.tab = "learn"; rerender(); } }, textBi(t("careerSeeSkill"))),
     h("h3", null, bi(t("careerSys"))),
@@ -118,11 +118,11 @@ function career(): HTMLElement {
       url ? h("a", { class: "link", href: url, target: "_blank", rel: "noopener noreferrer" }, textBi(t("openPage"))) : null,
       h("p", { class: "sub" }, `${textBi(t("updated"))} ${ymd(c.at || 0)}`)]
       : h("p", { class: "empty", id: "careerwait" }, bi(t("careerWait"))),
-    h("p", { class: "sub" }, textBi(t("careerNote"))));
+    tip(bi(t("careerNote"))));
 }
 
 function windowList(): HTMLElement {
-  return h("section", { class: "card", id: "help" }, h("h2", null, bi(t("helpTitle"))), h("p", { class: "sub" }, textBi(t("helpNote"))),
+  return fold("help", bi(t("helpTitle")), false, tip(bi(t("helpNote"))),
     ...windowCards(undefined, true),
     h("p", { class: "sub" }, `${textBi(t("winCheck"))}　${textBi(t("updated"))} ${windows.updated}`));
 }
@@ -130,8 +130,8 @@ function windowList(): HTMLElement {
 export function mmLife(): HTMLElement {
   const lang = curLang(), trOk = lang === "ja" || (pay.checkedLangs as Record<string, boolean>)[lang];
   return h("div", { class: "view" }, staffLangBar(), visaAlert(), taxCard(true),
-    h("section", { class: "card", id: "payslip" }, h("h2", null, bi(t("payTitle"))),
-      payReady() ? [h("p", { class: "sub" }, textBi(t("payNote"))),
+    fold("payslip", bi(t("payTitle")), false,
+      payReady() ? [tip(bi(t("payNote"))),
         h("ul", { class: "terms" }, TERMS.map((x) => h("li", { "data-term": x.id }, h("p", { class: "jbig", lang: "ja" }, x.ja),
           lang !== "ja" && x.tr[lang] ? h("p", { lang }, x.tr[lang]) : null, h("p", { class: "ja sub" }, rb(x.easy))))),
         !trOk ? notChecked() : null,
@@ -186,21 +186,21 @@ export function adminLifeSettings(): HTMLElement {
     busy(csave as HTMLButtonElement, false);
   } }, "保存して訳す");
   return h("div", { id: "lifeset" },
-    h("section", { class: "card", id: "careerset" }, h("h2", null, "キャリアの説明（外国人スタッフの「生活」）"),
+    h("details", { class: "card fold", id: "careerset" }, h("summary", null, "キャリアの説明（外国人スタッフの「生活」）"),
       h("ol", { class: "plain small" }, h("li", null, "宿の中で次に目指せること（仕事、役割）と、在留資格や試験の説明を、やさしい日本語で書いてください。"), h("li", null, "転職や、ほかの会社、求人の紹介は書かないでください（保存できません）。"), h("li", null, "制度は変わります。公的なページで確かめてから書いてください。保存した日が「最終更新」として出ます。"), h("li", null, "保存すると、チームの外国人スタッフの言葉にAIが訳します。訳は「未確認」と出ます。")),
       S.career?.at ? h("p", { class: "sub", id: "carat" }, `最終更新 ${ymd(S.career.at)}`) : null, ct, cu, csave),
-    h("section", { class: "card", id: "guideset" }, h("h2", null, "地域生活ガイド（外国人スタッフの「生活」）"),
+    h("details", { class: "card fold", id: "guideset" }, h("summary", null, "地域生活ガイド（外国人スタッフの「生活」）"),
       h("ol", { class: "plain small" }, h("li", null, "病院、役所、店、駅、銀行や郵便局など、公共の場所や、だれでも使える店をのせてください。"), h("li", null, "電話番号と時間は、のせる前に確かめてください。最後にのせた日が「最終更新」として出ます。"), h("li", null, "病院の文は、指さしカード（決まった文）を使います。どの病院がよいかや、病気のことは書かないでください。")),
       places.length ? h("ul", { class: "cards" }, places.map((p) => h("li", { class: "card small row wrap", "data-plrow": p.id }, h("span", null, h("b", null, p.name), `（${KJ[PLACE_KINDS.indexOf(p.kind as never)] || p.kind}）`),
         h("button", { class: "btn ghost", "data-pldel": p.id, onclick: async () => { if (!confirm(`「${p.name}」を消しますか？`)) return; try { await deleteDoc(ref(`places/${p.id}`)); } catch (e) { toast("消せませんでした"); } } }, "消す")))) : h("p", { class: "empty" }, "まだありません。"),
       pk, pn, pt, ph, pn2, pu, padd),
-    h("section", { class: "card" }, h("h2", null, "給与明細ガイド（外国人スタッフの「生活」）"),
+    h("details", { class: "card fold" }, h("summary", null, "給与明細ガイド（外国人スタッフの「生活」）"),
       h("ol", { class: "plain small" }, h("li", null, "AIは使いません。言葉の意味だけを出し、金額は計算しません。"), h("li", null, "宿の明細と言葉がちがうことがあります。中身を読んで、よければ「確かめました」を押してください。押すまで、外国人スタッフには「担当者に聞いてください」と出ます。"), h("li", null, `最終更新 ${pay.updated}（版 ${pay.ver}）。訳は、その言葉が分かる人が確かめるまで「未確認」と出ます。`)),
       h("details", null, h("summary", null, `中身を読む（${TERMS.length}こ）`), h("ol", { class: "plain" }, TERMS.map((x) => h("li", null, h("b", null, x.ja), "：", rb(x.easy))))),
       ok ? h("p", { class: "ok", id: "payok" }, pay.checked ? "確認ずみ（運営者）" : `確かめました（${new Date(S.payOk!.at || 0).toLocaleDateString("ja-JP")}）`)
         : h("button", { class: "btn", id: "payapprove", onclick: async () => { if (!confirm("中身を読んで、宿の明細と合っていることを確かめましたか？")) return; try { await setDoc(ref("settings/payslip"), { ver: pay.ver, by: S.uid, at: Date.now() }); toast("外国人スタッフに出しました"); } catch (e) { toast("保存できませんでした"); } } }, "中身を確かめました（外国人スタッフに出す）")),
-    h("section", { class: "card" }, h("h2", null, "くわしい相談の窓口"),
-      h("p", { class: "sub" }, "ビザ、税金、労働の個別の話は、公的な窓口と、宿が登録した登録支援機関に聞くように案内します。人材会社は入れないでください。相談の中身は、アプリから外に送りません。"),
+    h("details", { class: "card fold" }, h("summary", null, "くわしい相談の窓口"),
+      tip("ビザ、税金、労働の個別の話は、公的な窓口と、宿が登録した登録支援機関に聞くように案内します。人材会社は入れないでください。相談の中身は、アプリから外に送りません。"),
       h("label", { class: "field" }, h("span", null, "登録支援機関の名前"), name), h("label", { class: "field" }, h("span", null, "電話"), tel),
       h("label", { class: "field" }, h("span", null, "ページ"), url), h("label", { class: "field" }, h("span", null, "メモ"), note), save,
       h("p", { class: "sub" }, `公的な窓口（${windows.items.length}つ）は設定ファイルにあります。確かめた日：${windows.updated}`)));

@@ -4,7 +4,7 @@
 import { deleteDoc, setDoc } from "firebase/firestore";
 import { call } from "../fb";
 import { S, mmMembers, ref, rerender, type LessonResult, type Ojt } from "../state";
-import { h, sheet, toast } from "../ui";
+import { h, sheet, toast, tip } from "../ui";
 import { notChecked, showSheet, speakJa, toastBi } from "../common";
 import { SERVER } from "../plan";
 import { bundledLessonTr } from "../lessonTr";
@@ -55,10 +55,10 @@ function listView(): HTMLElement {
   const done3 = LESSONS.filter((l) => ojtOf(l.id)?.level === 3).length, quizOk = LESSONS.filter((l) => { const r = resOf(l.id); return r && r.correct === r.total; }).length;
   return h("div", { class: "view" }, mm ? staffLangBar() : null,
     h("section", { class: "hero" }, mm ? h("h1", null, bi(t("learnTitle"))) : h("h1", null, "教材"),
-      mm ? bi(t("lessonBasic"), "sub") : h("p", { class: "sub" }, rb(cfg.note)),
+      tip(mm ? bi(t("lessonBasic")) : rb(cfg.note)),
       !mm && !cfg.checked ? h("p", { class: "tag warn" }, "中身は確認中です。宿のやり方に合わせて使ってください。") : null),
     mm ? h("section", { class: "card", id: "myskills" }, h("h2", null, bi(t("mySkills"))),
-      h("p", { class: "stat" }, `${textBi(t("ojt3"))}：${done3} / ${LESSONS.length}`), h("p", { class: "stat" }, `${textBi(t("check"))} ✓：${quizOk} / ${LESSONS.length}`)) : null,
+      h("ol", { class: "bars prog" }, ([[t("ojt3"), done3], [t("check"), quizOk]] as const).map(([k, n]) => h("li", null, h("span", { class: "lbl" }, bi(k)), h("span", { class: "bar" }, h("i", { style: `width:${(n / LESSONS.length) * 100}%` })), h("span", { class: "num" }, `${n}/${LESSONS.length}`))))) : null,
     lead ? toTeach() : null,
     lead ? skillMap() : null,
     h("ul", { class: "cards lessons" }, LESSONS.map((x) => {
@@ -70,7 +70,7 @@ function listView(): HTMLElement {
             o ? h("span", { class: `tag lv lv${o.level}` }, mm ? textBi(t(OJT_KEY[o.level])) : OJT_JA[o.level]) : null))));
     })),
     !mm ? jaGuide() : null,
-    h("p", { class: "sub" }, mm ? "" : NOT_EVAL));
+    mm ? null : tip(NOT_EVAL));
 }
 
 // ---------- 1本 ----------
@@ -101,7 +101,7 @@ function lessonView(l: LessonSrc): HTMLElement {
       innAddTr(l.id, lang) && lang !== "ja" ? h("p", { class: "l1", lang }, innAddTr(l.id, lang)) : null, h("p", { class: innAddTr(l.id, lang) && lang !== "ja" ? "ja sub" : "" }, rb(innAdd(l.id)))) : null,
     waysSection(l),
     l.note ? h("p", { class: "warnbox" }, tr?.note ? [h("span", { class: "l1", lang }, tr.note), h("br"), ] : null, rb(l.note)) : null,
-    mm ? bi(t("lessonBasic"), "sub") : h("p", { class: "sub" }, rb(cfg.note)),
+    tip(mm ? bi(t("lessonBasic")) : rb(cfg.note)),
     r && mm ? h("p", { class: catOf(r) === "ok" ? "ok" : "warnbox", id: "mycat" }, bi(t(CAT_KEY[catOf(r)]))) : null,
     h("div", { class: "row wrap" },
       r ? catTag(r) : null,
@@ -130,33 +130,33 @@ function toTeach(): HTMLElement {
   const names = (l: LessonSrc, c: Cat) => ms.filter((m) => { const r = resOf(l.id, m.id); return r && catOf(r) === c; }).map((m) => who(m.id)).join("、");
   const need = rows.filter((r) => r.n.lang + r.n.work + r.n.again > 0).sort((a, b) => (b.n.work * 2 + b.n.lang + b.n.again) - (a.n.work * 2 + a.n.lang + a.n.again));
   return h("section", { class: "card", id: "toteach" }, h("h2", null, "教えるところ"),
-    h("p", { class: "sub" }, "同じ問いを、日本語だけと本人の言葉で2回たずねています。伝わった教材は、口で説明しなくて大丈夫です。下の教材だけ教えてください。"),
+    tip("同じ問いを、日本語だけと本人の言葉で2回たずねています。伝わった教材は、口で説明しなくて大丈夫です。下の教材だけ教えてください。"),
     ms.length ? [
       h("div", { class: "row wrap stats" }, h("p", { class: "stat", id: "tt-ok" }, `伝わった ${okN}件`), h("p", { class: "stat", id: "tt-need" }, `教えるところ ${needN}件`),
         h("p", { class: "stat", id: "tt-min" }, `説明を省けた時間（目安） ${hours}時間`)),
-      h("p", { class: "sub" }, `目安は、伝わった件数 × 1本 ${cfg.teachMin}分（仮の値）で出しています。`),
+      tip(`目安は、伝わった件数 × 1本 ${cfg.teachMin}分（仮の値）で出しています。`),
       need.length ? h("ol", { class: "plain", id: "tt-list" }, need.map(({ l, n }) => h("li", { "data-teach": l.id },
         h("b", null, `${l.icon} ${plain(l.title)}`),
         ([["work", n.work], ["lang", n.lang], ["again", n.again]] as [Cat, number][]).filter(([, k]) => k).map(([c, k]) => h("p", { class: "small" }, `${CAT_MARK[c]} ${CAT_JA[c]} ${k}人：${names(l, c)}`)))))
         : h("p", { class: "ok" }, okN ? "いま、教えるところはありません。" : "まだ結果がありません。"),
-      noneN ? h("p", { class: "sub", id: "tt-none" }, `まだ確かめていないもの ${noneN}件。アプリを渡して、教材の「${plain(t("check").ja)}」を押してもらってください。`) : null,
+      noneN ? h("p", { class: "sub", id: "tt-none" }, `まだ確かめていない ${noneN}件`) : null,
       h("ol", { class: "legend" }, (["work", "lang", "again"] as const).map((c) => h("li", null, `${CAT_MARK[c]} ${CAT_NEXT[c]}`))),
     ] : h("p", { class: "empty" }, "外国人スタッフは、まだいません。"),
-    h("p", { class: "sub" }, NOT_EVAL));
+    tip(NOT_EVAL));
 }
 
 // ---------- スキルマップ（現場リーダー、担当者） ----------
 function skillMap(): HTMLElement {
   const ms = mmMembers();
   return h("section", { class: "card", id: "skillmap" }, h("h2", null, "スキルマップ"),
-    h("p", { class: "sub" }, "マスを押すと、OJTを記録できます（見た → いっしょにやった → 1人でできた）。小さな印は確かめの結果です（✓ 伝わった、日 日本語が課題、仕 やり方が課題、？ もう一度）。"),
+    tip("マスを押すと、OJTを記録できます（見た → いっしょにやった → 1人でできた）。小さな印は確かめの結果です（✓ 伝わった、日 日本語が課題、仕 やり方が課題、？ もう一度）。"),
     ms.length ? ms.map((m) => h("div", { class: "skill" }, h("p", { class: "sname" }, who(m.id),
       h("span", { class: "sub" }, `　1人でできた ${LESSONS.filter((l) => ojtOf(l.id, m.id)?.level === 3).length}/${LESSONS.length}`)),
       h("div", { class: "cells" }, LESSONS.map((l, i) => { const o = ojtOf(l.id, m.id), r = resOf(l.id, m.id);
         return h("button", { class: `cell lv${o?.level || 0}`, "data-cell": `${m.id}:${l.id}`, title: plain(l.title), "aria-label": `${who(m.id)} ${plain(l.title)} ${o ? OJT_JA[o.level] : "まだ"}`, onclick: () => ojtSheet(m.id, l) },
           h("span", null, String(i + 1)), r ? h("i", { "data-cat": catOf(r) }, CAT_MARK[catOf(r)]) : null); })))) : h("p", { class: "empty" }, "外国人スタッフは、まだいません。"),
     h("ol", { class: "legend" }, LESSONS.map((l, i) => h("li", null, `${i + 1}. ${plain(l.title)}`))),
-    h("p", { class: "sub" }, NOT_EVAL));
+    tip(NOT_EVAL));
 }
 function ojtSheet(uid: string, l: LessonSrc): void {
   sheet((close) => {

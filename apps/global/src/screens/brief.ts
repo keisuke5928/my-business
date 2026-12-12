@@ -7,7 +7,7 @@ import cfg from "../../config/brief.json";
 import { S, col, ref, mmMembers, readOf, recipientsOf, rerender, teamLangs, type Instruction, type InstrRead } from "../state";
 import { toFields, type ToSel } from "../lib/to";
 import { toPicker, whoOf } from "./toPicker";
-import { h, toast } from "../ui";
+import { h, toast, tip } from "../ui";
 import { busy, notChecked, speakJa, toastBi } from "../common";
 import { bi, btnBi, curLang, plain, rb, t } from "../i18n";
 import { cleanBrief, lateWarn, tasksForPlace, type Brief } from "../lib/brief";
@@ -66,7 +66,7 @@ export function briefForm(): HTMLElement {
   if (!toF || !draft.task) send.disabled = true;
   return h("section", { class: "card", id: "briefform" },
     h("h2", null, "今日の指示書"),
-    h("p", { class: "sub" }, "時間、場所、仕事を選ぶだけで、外国人スタッフの言葉で届きます。スタッフは「何時・どこで・何を」に答えてから「了解」を押します。"),
+    tip("時間、場所、仕事を選ぶだけで、外国人スタッフの言葉で届きます。スタッフは「何時・どこで・何を」に答えてから「了解」を押します。"),
     toPicker("bto", draft.to, (v) => { draft.to = v; rerender(); }),
     h("div", { class: "row wrap" },
       h("label", { class: "field" }, h("span", null, "日"), sel("bday", [["0", "今日"], ["1", "明日"]], String(draft.day), (v) => { draft.day = Number(v); })),
@@ -75,7 +75,7 @@ export function briefForm(): HTMLElement {
     tasks.length ? h("label", { class: "field" }, h("span", null, "仕事"), sel("btask", tasks.map((id) => [id, plain(taskJa(id))]), draft.task, (v) => { draft.task = v; })) : null,
     h("p", { class: "sub", id: "btaskhint" }, tasks.length ? "この場所に合う仕事だけ出ます。ない仕事は、下の「自由に書いて送る」から送れます。" : "この場所に合う仕事が、ひな形にありません。下の「自由に書いて送る」から送ってください。"),
     h("label", { class: "field" }, h("span", null, "書き足し（日本語。なくてよい）"), extra),
-    h("p", { class: "sub" }, "書き足しは訳さずに日本語のまま届き、スタッフは音で聞けます（訳は有料のプランで使えるようにする予定）。書き足しがあると、確かめ問題は毎回出ます。"),
+    tip("書き足しは訳さずに日本語のまま届き、スタッフは音で聞けます（訳は有料のプランで使えるようにする予定）。書き足しがあると、確かめ問題は毎回出ます。"),
     risk ? h("div", { class: "warnbox" }, "アレルギーなど大事な話は、担当者が直接伝えてください。") : null,
     h("p", { class: "jbig", id: "bpreview" }, rb(`${dayJa(b.day)} ${hm(b.time)}　${b.place}　${taskJa(b.task)}`)),
     send);
@@ -90,7 +90,7 @@ export function briefSettings(): HTMLElement | null {
   const inp = h("input", { id: "bnewplace", maxlength: "30", placeholder: "例：2階の休憩室" }) as HTMLInputElement;
   return h("details", { class: "card", id: "briefset" }, h("summary", null, "指示書の設定（場所の一覧）"),
     h("h3", null, "宿の場所"),
-    h("p", { class: "sub" }, "宿にある場所の名前を足せます。どの宿にもある場所（フロント、客室など）は、はじめから入っています。お客様の名前や部屋番号は書かないでください。"),
+    tip("宿にある場所の名前を足せます。どの宿にもある場所（フロント、客室など）は、はじめから入っています。お客様の名前や部屋番号は書かないでください。"),
     teamPlaces().length ? h("ul", { class: "plain" }, teamPlaces().map((p) => h("li", null, plain(p), " ", h("button", { class: "link small", onclick: () => void save(teamPlaces().filter((x) => x !== p), always()) }, "消す")))) : null,
     h("div", { class: "row" }, inp, h("button", { class: "btn", onclick: () => { const v = inp.value.trim().slice(0, 30); if (!v || allPlaces().includes(v)) return; void save([...teamPlaces(), v], always()); } }, "足す")));
 }
@@ -105,7 +105,7 @@ export function briefSent(x: Instruction, canSee: boolean): HTMLElement[] {
   return [
     h("p", null, h("span", { class: "tag" }, "指示書"), " ", rb(`${dayJa(b.day)} ${hm(b.time)}　${b.place}　${taskJa(b.task)}`)),
     x.extra ? h("p", { class: "sub" }, `書き足し：${x.extra}`) : null,
-    canSee ? h("p", { class: "stat" }, `了解 ${ok}/${rs.length}`, unsure ? `　分からない ${unsure}` : "") : h("p", { class: "sub" }, "送りました。結果は現場リーダーと担当者が見ます。"),
+    canSee ? [h("p", { class: "stat" }, `了解 ${ok}/${rs.length}`, unsure ? `　分からない ${unsure}` : ""), h("span", { class: "bar okbar" }, h("i", { style: `width:${rs.length ? (ok / rs.length) * 100 : 0}%` }))] : h("p", { class: "sub" }, "送りました。結果は現場リーダーと担当者が見ます。"),
     canSee && rs.length ? h("ol", { class: "plain brief-res" }, reads.map((y) => h("li", null, `${who(y.u)}：`, ...mark(y)))) : null,
   ].filter(Boolean) as HTMLElement[];
 }
@@ -120,7 +120,8 @@ export function briefToday(go: () => void): HTMLElement | null {
     const outs = recipients(x).map((u) => readOf(x.id, u)), ok = outs.filter((r) => r?.okAt).length, unsure = outs.filter((r) => r?.unsureAt && !r.okAt).length;
     return h("li", null, h("b", null, `${hm(b.time)}　`), rb(`${b.place}　${taskJa(b.task)}`), h("br"),
       h("span", { class: ok === outs.length ? "tag ok" : "tag" }, `了解 ${ok}/${outs.length}`),
-      unsure ? h("span", { class: "tag danger" }, `分からない ${unsure}`) : null);
+      unsure ? h("span", { class: "tag danger" }, `分からない ${unsure}`) : null,
+      h("span", { class: "bar okbar" }, h("i", { style: `width:${outs.length ? (ok / outs.length) * 100 : 0}%` })));
   };
   return h("section", { class: "card", id: "brieftoday" }, h("h2", null, "今日の指示書"),
     today.length ? h("ul", { class: "plain" }, today.map(line)) : h("p", { class: "empty" }, "今日の指示書は、まだ送っていません。"),
@@ -185,13 +186,13 @@ export function mmBriefCard(x: Instruction): HTMLElement | null {
   const extra = x.extra ? h("div", { class: "hint" }, h("p", { lang: "ja" }, x.extra), h("button", { class: "btn ghost", "aria-label": "音", onclick: () => speakJa(x.extra!) }, "🔊"), bi(t("briefExtraJa"))) : null;
   const danger = x.danger ? h("p", { class: "warnbox" }, bi(t("instrDanger"))) : null;
   if (r?.okAt) return h("li", { class: "card instr brief done", "data-instr": x.id }, head, extra, danger, h("span", { class: "tag ok" }, bi(t("briefOkDone"))));
-  const ok = btnBi(t("briefOk"), { class: "btn", "data-bok": x.id, onclick: async () => {
+  const ok = btnBi(t("briefOk"), { class: "btn wide bigok", "data-bok": x.id, onclick: async () => {
     if (sending.has(x.id)) return; sending.add(x.id); busy(ok, true);
     try { await saveRead(x, { okAt: Date.now() }); } catch (e) { toast("送れませんでした"); busy(ok, false); }
     sending.delete(x.id);
   } }) as HTMLButtonElement;
   const unsure = r?.unsureAt ? h("span", { class: "tag warn" }, bi(t("briefUnsureSent")))
     : btnBi(t("briefUnsure"), { class: "btn ghost", "data-bunsure": x.id, onclick: () => void saveRead(x, { unsureAt: Date.now() }).then(() => toastBi(t("briefUnsureSent"))).catch(() => toast("送れませんでした")) });
-  return h("li", { class: "card instr brief fresh", "data-instr": x.id }, head, extra, danger, h("div", { class: "row wrap" }, ok, unsure));
+  return h("li", { class: "card instr brief fresh", "data-instr": x.id }, head, extra, danger, ok, h("div", { class: "row end" }, unsure));
 }
 export type { InstrRead };

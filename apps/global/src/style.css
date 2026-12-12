@@ -246,3 +246,44 @@ ul.ngs li::before{content:"× ";color:var(--warn);font-weight:700}
 .topick .tochk input{margin-top:0}
 .topick .tochk:first-of-type{border-bottom:1px dashed var(--line, #ddd);padding-bottom:8px;margin-bottom:2px}
 .sub.warn{color:var(--warn)}
+/* 「？」の補足。カードや見出しの右上に小さく置き、押したときだけ説明を出す */
+.card,.hero,.view,.more-sec{position:relative}
+.tip{position:relative;align-self:flex-end;width:max-content;margin-left:auto;z-index:3}
+.card>h2+.tip,.hero>h1+.tip,.view>h1+.tip,.more-sec>h2+.tip{position:absolute;top:10px;right:10px}
+.tip>summary{list-style:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:.8rem;font-weight:700}
+.tip>summary::-webkit-details-marker{display:none}
+.tip[open]>summary{background:var(--main);color:var(--surface);border-color:var(--main)}
+.tipbody{position:absolute;right:0;top:32px;width:min(300px,78vw);background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:10px 12px;font-size:.85rem;line-height:1.6;color:var(--ink);display:flex;flex-direction:column;gap:6px}
+.card:has(>h2+.tip)>h2,.hero:has(>h1+.tip)>h1,.view:has(>h1+.tip)>h1{padding-right:34px}
+.fold>summary{font-size:1.05rem;font-weight:700;color:var(--ink);list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"＋";color:var(--muted);font-weight:400}
+.fold[open]>summary::after{content:"－"}
+h2>.tip,h1>.tip{position:relative;display:inline-block;top:auto;right:auto;margin-left:6px;vertical-align:middle;font-weight:400}
+h2 .tipbody,h1 .tipbody{left:0;right:auto;font-size:.85rem}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-left:8px;vertical-align:middle}
+.view>.tip{position:relative;top:auto;right:auto;align-self:flex-end}
+/* 余白と文字の大きさ：カードの中を少し広く、見出しのすき間をそろえる */
+.card{padding:16px;gap:10px}
+.card>h2,.hero>h1{margin:0}
+.fold>summary{min-height:28px}
+.fold:not([open]){gap:0}
+/* 手順は、番号の丸と短い1行で（1行に1つの動き） */
+ol.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;counter-reset:st}
+ol.steps>li{counter-increment:st;display:grid;grid-template-columns:32px 1fr;column-gap:10px;align-items:start;background:var(--bg);border-radius:8px;padding:10px}
+ol.steps>li::before{content:counter(st);grid-row:span 2;width:28px;height:28px;border-radius:50%;background:var(--main);color:var(--surface);display:grid;place-items:center;font-weight:700;font-size:.9rem}
+ol.steps>li>*{grid-column:2}
+/* 了解は大きく1つ。分からないは右下に小さく */
+.bigok{min-height:56px;font-size:1.1rem}
+.row.end{justify-content:flex-end}
+/* 報連相のボタン：絵と言葉 */
+.hrs .hr{display:flex;align-items:center;gap:10px}
+.hric{font-size:1.5rem;flex:none}
+/* 進み具合の棒 */
+.bars.prog li{grid-template-columns:1fr 90px 44px}
+.okbar{display:block;height:8px;border-radius:4px;background:var(--main-soft);overflow:hidden}
+.okbar i{display:block;height:100%;background:var(--main)}
+.bars.prog .lbl{white-space:normal}
+#brieftoday li{margin-bottom:10px}
+#brieftoday li .tag{margin-right:6px}
+#brieftoday .okbar{margin-top:6px}

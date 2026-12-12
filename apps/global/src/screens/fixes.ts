@@ -5,7 +5,7 @@
 // 無料の形：訳はつけない（直しは日本語かやさしい日本語で書いてもらう）。写真の取り込みは作らない（有料のプランのとき）。
 import { addDoc, setDoc, updateDoc } from "firebase/firestore";
 import { S, col, ref, rerender, type Rule } from "../state";
-import { h, sheet, toast, fmtDate } from "../ui";
+import { h, sheet, toast, fmtDate, tip } from "../ui";
 import { busy, speakJa, toastBi } from "../common";
 import { bi, btnBi, plain, rb, t, textBi, type Key } from "../i18n";
 import { ALL_LESSONS } from "../innPack";
@@ -61,7 +61,7 @@ export function fixInbox(): HTMLElement | null {
   const list = openFixes(S.fixes);
   if (!list.length) return null;
   return h("section", { class: "card", id: "fixinbox" }, h("h2", null, `マニュアルへの直し ${list.length}件`),
-    h("p", { class: "sub" }, "スタッフが出した直しです。「入れる」と、すぐ全員のアプリに出ます。出した人の評価には使いません。"),
+    tip("スタッフが出した直しです。「入れる」と、すぐ全員のアプリに出ます。出した人の評価には使いません。"),
     h("ol", { class: "plain" }, list.map((f) => fixItem(f))));
 }
 function fixItem(f: Fix): HTMLElement {
@@ -106,7 +106,7 @@ export function wayAddSheet(lesson: string, f?: Fix): void {
     } }, "入れる") as HTMLButtonElement;
     return h("div", { id: "waysheet" }, h("h2", null, `この宿のやり方を足す：${plain(l.title)}`),
       f ? h("p", { class: "sub" }, `${nameOf(f.by)}さんの直し（${FIX_JA[f.kind]}）。やさしい日本語に直してから入れてください。`) : h("p", { class: "sub" }, "教材の本文は変えずに、教材の下に「この宿のやり方」として出ます。"),
-      where, ta, h("p", { class: "sub" }, "今の形では、アプリの中で訳しません。短い文の、やさしい日本語で書いてください。お客様の名前や部屋番号は書きません。"), warn, save);
+      where, ta, tip("今の形では、アプリの中で訳しません。短い文の、やさしい日本語で書いてください。お客様の名前や部屋番号は書きません。"), warn, save);
   });
 }
 // 外国人スタッフが、まだ「わかった」を押していないものがある教材

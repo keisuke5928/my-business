@@ -4,7 +4,7 @@ import { call } from "../fb";
 import { fill, x2ja } from "../ai";
 import { SERVER } from "../plan";
 import { S, col, mine, ref, rerender, type Phrase, type Rule } from "../state";
-import { h, sheet, toast } from "../ui";
+import { h, sheet, toast, tip, fold } from "../ui";
 import { busy, flagUnclear, notChecked, showSheet, speakJa, toastBi } from "../common";
 import { bi, btnBi, curLang, t, textBi, tl, trOf } from "../i18n";
 import { staffLangBar } from "./start";
@@ -93,7 +93,7 @@ export function mmTalk(): HTMLElement {
       h("div", { class: "row" }, h("button", { class: "icon", "aria-label": "音", onclick: (e: Event) => { e.stopPropagation(); speakJa(p.ja); } }, "🔊"), !checkedHere(p.checked) && p.srcLang !== curLang() ? notChecked() : null,
         h("button", { class: "link small", onclick: (e: Event) => { e.stopPropagation(); void flagUnclear("phrase", p.id); } }, textBi(t("unclear"))))); };
   return h("div", { class: "view" }, staffLangBar(),
-    h("h2", null, bi(t("myAsk"))), h("p", { class: "sub" }, textBi(t("tapShow"))),
+    h("h2", null, bi(t("myAsk")), tip(bi(t("tapShow")))),
     h("ul", { class: "cards" }, mineP.map((p) => item(p, true))),
     SERVER || isJa() ? h("div", { class: "card add" }, bi(t("addPhrase")), ta, add) : null,
     h("h2", null, bi(t("theyAsk"))), h("ul", { class: "cards" }, theirs.map((p) => item(p, false))));
@@ -117,7 +117,7 @@ export function mmToday(): HTMLElement {
       h("div", { class: "moods" }, tl("moods").map((m, i) => h("button", { class: `mood m${i + 1}`, "data-mood": String(3 - i), onclick: async () => {
         try { await call("glbCheckin", { team: S.team, level: 3 - i }); toastBi(t("moodThanks")); } catch (e) { toast("送れませんでした"); }
       } }, h("span", { class: "face" }, ["😊", "😐", "😞"][i]), bi(m)))),
-    h("p", { class: "sub" }, textBi(t("moodPrivacy"))));
+    tip(bi(t("moodPrivacy"))));
   const ta = h("textarea", { id: "ctext", rows: "5", lang: curLang(), placeholder: textBi(t("askPlaceholder")) }) as HTMLTextAreaElement;
   ta.value = draft;
   const anon = h("input", { type: "checkbox", id: "anon" }) as HTMLInputElement;
@@ -138,7 +138,7 @@ export function mmToday(): HTMLElement {
   const catWins = ccat && (ids.length || S.support?.name) ? h("div", { id: "catwins" }, h("p", { class: "sub" }, textBi(t("catWins"))), ...windowCards(ids)) : null;
   // 無料の形：気分と相談の送信はサーバーが要るので出さない。相談の種類ごとの窓口と、危ない言葉の窓口は出す（AIは使わない）
   return h("div", { class: "view" }, staffLangBar(), mmInstrs(), visaAlert(), mmReports(), SERVER ? mmCondCard() : null, mmStageCard(), taxCard(), SERVER ? mood : null,
-    h("section", { class: "card", id: "consult" }, h("h2", null, bi(t("consultTitle"))), SERVER ? bi(t("consultNote"), "sub") : null,
+    fold("consult", bi(t("consultTitle")), !!(draft || ccat || crisis), SERVER ? tip(bi(t("consultNote"))) : null,
       h("p", { class: "small" }, bi(t("catTitle"))), cats, catWins, ...(SERVER ? [ta, box, h("label", { class: "check" }, anon, bi(t("anon"))), send] : [])),
     h("p", { class: "urgent" }, bi(t("urgent"))));
 }
