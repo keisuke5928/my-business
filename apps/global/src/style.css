@@ -302,3 +302,9 @@ details.vid>summary::-webkit-details-marker{display:none}
 .itemlist .tag{font-size:.75rem}
 .chkgrid{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0}
 .chkgrid label{display:flex;gap:4px;align-items:center;font-size:.9rem}
+/* テスト用チームの役割の切り替え（testRole.ts） */
+.testbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 auto 10px;max-width:760px;padding:8px 10px;border:1px dashed var(--warn);border-radius:8px;background:var(--warn-soft);font-size:.85rem}
+.testbar .lab{color:var(--warn);font-weight:700}
+.testbar .roles{display:flex;flex-wrap:wrap;gap:6px}
+.testbar a{padding:4px 10px;border-radius:999px;border:1px solid var(--warn);color:var(--warn);text-decoration:none;background:var(--surface)}
+.testbar a.on{background:var(--warn);color:var(--surface);font-weight:700}

@@ -10,6 +10,7 @@ import { auth } from "./fb";
 import { SERVER } from "./plan";
 import { isOpFree, readTeamFree } from "./freeteam";
 import { startOpSync } from "./opSync";
+import { testAutoJoin, testBar } from "./testRole";
 import { S, setRerender, stopTeam, watchTeam, type Role } from "./state";
 import { $, h, toast } from "./ui";
 import { TABS_JA } from "./common";
@@ -44,6 +45,8 @@ async function readClaims(force = false): Promise<void> {
   let team = typeof c.gteam === "string" ? c.gteam : "", role = (["mm", "ja", "leader", "admin"].includes(String(c.grole)) ? c.grole : null) as Role | null;
   // 無料の形：チームと役割は、自分の印（glbUsers）と members の文書から読む
   if (!SERVER) ({ team, role } = await readTeamFree(u.uid));
+  // テスト用チームで役割を切り替えて開いたとき、まだ入っていなければ、覚えたコードで入る（testRole.ts）
+  if (!team && (await testAutoJoin())) return readClaims(true);
   if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.reports = []; S.visas = []; S.places = []; S.career = null; S.retired = []; S.teamInfo = null; S.videos = []; S.briefItems = []; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
   if (!team) S.loaded = true;
   render();
@@ -73,7 +76,7 @@ function render(): void {
   if (S.role === "mm" && S.me?.lang && S.me.lang !== curLang()) setLang(S.me.lang, S.me.ruby ?? true);
   document.documentElement.lang = S.role === "mm" ? curLang() : "ja";
   const a = document.activeElement as HTMLInputElement | null, fid = a && main.contains(a) && a.id ? a.id : "", val = fid ? a!.value : "";
-  main.textContent = ""; main.appendChild(body());
+  main.textContent = ""; const tb = linking || wantsOperator() ? null : testBar(); if (tb) main.appendChild(tb); main.appendChild(body());
   if (fid) { const el = document.getElementById(fid) as HTMLInputElement | null; if (el) { if (!el.value && val) el.value = val; el.focus(); } }
   const key = [S.uid, S.team, S.role, S.me?.consentAt ? 1 : 0, S.tab, wantsOperator() ? "op" : ""].join("/");
   if (key !== lastKey) { lastKey = key; main.querySelector(".view")?.classList.add("enter"); window.scrollTo(0, 0); }
@@ -95,6 +98,7 @@ startOpSync();
 // 運営者のメールのリンクで開いたときは、名前のないログインをせずに、リンクでログインする
 if (isEmailLink()) { linking = true; void finishEmailLink().finally(() => { linking = false; void readClaims(true); }); }
 addEventListener("hashchange", () => render());
+document.addEventListener("glb-test", () => render());
 onAuthStateChanged(auth, (u) => {
   if (!u && linking) return;
   if (!u) { void signInAnonymously(auth).catch(() => toast("つながりません。電波を確かめてください。")); return; }

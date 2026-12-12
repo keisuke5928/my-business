@@ -4,7 +4,7 @@
 // trialUntil は運営者がチームを作るときに入れる（scripts/team-create.mjs、glbTeamCreate）。前からあるチームには入っていない＝上限なし。
 export const DAY = 86400000;
 export const TRIAL_DAYS = 30, TRIAL_MM = 3, SUMMARY_DAYS = 7;
-export interface TeamInfo { name?: string; createdAt?: number; trialUntil?: number; paid?: boolean; }
+export interface TeamInfo { name?: string; createdAt?: number; trialUntil?: number; paid?: boolean; test?: boolean; }
 
 export const inTrial = (t: TeamInfo | null | undefined): t is TeamInfo & { trialUntil: number } =>
   !!t && typeof t.trialUntil === "number" && t.trialUntil > 0 && !t.paid;

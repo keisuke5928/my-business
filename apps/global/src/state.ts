@@ -102,7 +102,8 @@ export function watchTeam(): void {
   let first = 0;
   const done = () => { if (++first >= 2) S.loaded = true; rer(); };
   const on = <X>(path: string, set: (v: X[]) => void, f?: (d: Raw) => X) => subs.push(onSnapshot(col(path), (s) => { set(rows<X>(s as never, f)); rer(); }, () => rer()));
-  if (S.role === "admin") subs.push(onSnapshot(doc(db, "teams", S.team), (s) => { const d = s as unknown as { exists: () => boolean; data: () => TeamInfo }; S.teamInfo = d.exists() ? d.data() : null; rer(); }, () => {}));
+  // チームの文書（名前、お試し、テスト用の印）。みんな読める（決まりで gIn）
+  subs.push(onSnapshot(doc(db, "teams", S.team), (s) => { const d = s as unknown as { exists: () => boolean; data: () => TeamInfo }; S.teamInfo = d.exists() ? d.data() : null; rer(); }, () => {}));
   subs.push(onSnapshot(ref(`members/${S.uid}`), (s) => { const d = s as unknown as { exists: () => boolean; data: () => Member }; S.me = d.exists() ? { ...d.data(), id: S.uid } : null; done(); }, () => done()));
   subs.push(onSnapshot(col("rules"), (s) => { S.rules = rows(s as never, normRule); done(); }, () => done()));
   on("phrases", (v: Phrase[]) => { S.phrases = v; }, normPhrase);
