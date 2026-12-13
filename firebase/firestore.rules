@@ -362,6 +362,7 @@ service cloud.firestore {
           && request.resource.data.what in ['consults', 'interview', 'retired'] && request.resource.data.target is string && request.resource.data.target.size() <= 40;
       }
       // チームの設定（P0-4）：support＝宿が登録した登録支援機関、payslip＝担当者が確かめた給与明細ガイドの版。チームの人が読む。書くのは担当者
+      // pack＝宿ごとの教材（宿パック、27章の5）。チームの人が読む。アプリからは書けない（下に pack の書き方がないので）。入れるのは運営者のスクリプト team-pack.mjs（管理者の鍵）
       match /settings/{id} {
         allow read: if gIn(t);
         // 今日の指示書の設定：宿が足した場所と、確かめ問題をいつも出す人。担当者と現場リーダーが書ける

@@ -8,6 +8,7 @@ import type { Interview } from "./lib/program";
 import type { Brief } from "./lib/brief";
 import type { Fix, RuleHist, Way } from "./lib/fixes";
 import { db } from "./fb";
+import { setTeamPack } from "./innPack";
 import type { TeamInfo } from "./lib/trial";
 import type { Video } from "./lib/video";
 import type { BriefItem } from "./lib/brief";
@@ -95,7 +96,8 @@ const normPhrase = (d: Raw): Phrase => ({ ...(d as unknown as Phrase), tr: normT
 let subs: Unsubscribe[] = [];
 type Snap = { docs: { id: string; data: () => unknown }[] };
 const rows = <X>(s: Snap, f: (d: Raw) => X = (d) => d as X) => s.docs.map((d) => f({ ...(d.data() as Raw), id: d.id })).sort((a, b) => (((a as { at?: number }).at || 0) - ((b as { at?: number }).at || 0)));
-export function stopTeam(): void { subs.forEach((u) => u()); subs = []; }
+// チームを離れたら、宿パックも作ったときの形に戻す（ほかのチームの教材を出さない）
+export function stopTeam(): void { subs.forEach((u) => u()); subs = []; setTeamPack(null); }
 export function watchTeam(): void {
   stopTeam();
   if (!S.team || !S.role) return;
@@ -146,7 +148,7 @@ export function watchTeam(): void {
   qOn<Report>([S.role === "mm" ? query(col("reports"), where("by", "==", S.uid)) : query(col("reports"), where("at", ">=", Date.now() - 2 * 86400000))], (v) => { S.reports = v; });
   on("places", (v: Place[]) => { S.places = v; });
   // 設定（チームの人が読む。書くのは担当者）
-  subs.push(onSnapshot(col("settings"), (s) => { const m: Record<string, unknown> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data(); }); S.briefSet = (m.brief as BriefSet) || null; S.support = (m.support as Support) || null; S.payOk = (m.payslip as PayOk) || null; S.career = (m.career as Career) || null; rer(); }, () => {}));
+  subs.push(onSnapshot(col("settings"), (s) => { const m: Record<string, unknown> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data(); }); S.briefSet = (m.brief as BriefSet) || null; S.support = (m.support as Support) || null; S.payOk = (m.payslip as PayOk) || null; S.career = (m.career as Career) || null; setTeamPack(m.pack ?? null); rer(); }, () => {}));
   // みんなで育てるマニュアル（23章2）：直しは、出した本人と、リーダー・担当者が読む。宿のやり方はチーム全員
   qOn<Fix>([lead ? query(col("fixes")) : query(col("fixes"), where("by", "==", S.uid))], (v) => { S.fixes = v; });
   on("ways", (v: Way[]) => { S.ways = v; });

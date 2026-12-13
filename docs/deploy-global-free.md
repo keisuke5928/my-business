@@ -38,6 +38,7 @@ cd my-business/firebase/functions-global
 npm ci
 GOOGLE_APPLICATION_CREDENTIALS=$HOME/鍵.json node scripts/team-create.mjs "〇〇旅館 客室係"
 ```
+   宿ごとの教材（宿パック、docs/global-app.md 27章の5）も入れるときは、JSONファイルを Cloud Shell にアップロードしてから `--pack ~/ファイル名.json` を足す。あとから入れかえる・外すのは `node scripts/team-pack.mjs <チームのID> <ファイル | --remove>`。ファイルは使い終わったら消す（リポジトリには入れない）。
 3. 出てきた「担当者」のコードを、宿の担当者に渡す。ほかのコード（現場リーダー、日本人スタッフ、外国人スタッフ）は、担当者がアプリの「今日」の画面で見られます。作り直すこともできます。
 4. 使い終わった鍵は消してよい（もう一度要るときは、また作れます）。
 

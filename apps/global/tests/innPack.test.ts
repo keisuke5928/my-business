@@ -28,3 +28,27 @@ describe("宿ごとの差", () => {
     expect(normPack("x").adds).toEqual({});
   });
 });
+
+describe("チームの宿パック（teams/<チーム>/settings/pack）", () => {
+  it("読んだら宿の教材が先に並び、null で作ったときの形（ここでは空）に戻る", async () => {
+    const m = await import("../src/innPack");
+    expect(m.setTeamPack({ inn: "見本の宿", lessons: [lesson("inn-a")], adds: { l07: "この宿では" } })).toBe(true);
+    expect(m.PACK.inn).toBe("見本の宿");
+    expect(m.ALL_LESSONS.map((l) => l.id)).toEqual(["inn-a", ...base.lessons.map((l) => l.id)]);
+    expect(m.isInnLesson("inn-a")).toBe(true);
+    expect(m.innAdd("l07")).toBe("この宿では");
+    expect(m.setTeamPack({ inn: "見本の宿", lessons: [lesson("inn-a")], adds: { l07: "この宿では" } })).toBe(false);
+    expect(m.setTeamPack(null)).toBe(true);
+    expect(m.PACK.inn).toBe("");
+    expect(m.ALL_LESSONS.map((l) => l.id)).toEqual(base.lessons.map((l) => l.id));
+    expect(m.isInnLesson("inn-a")).toBe(false);
+  });
+  it("宿名か教材がないものは使わない", async () => {
+    const m = await import("../src/innPack");
+    m.setTeamPack({ inn: "", lessons: [lesson("inn-a")] });
+    expect(m.ALL_LESSONS.map((l) => l.id)).toEqual(base.lessons.map((l) => l.id));
+    m.setTeamPack({ inn: "x", lessons: [] });
+    expect(m.PACK.inn).toBe("");
+    m.setTeamPack(null);
+  });
+});
