@@ -22,7 +22,7 @@ export async function syncOpStats(now = Date.now()): Promise<void> {
   try {
     if (S.role === "admin") {
       if (!S.teamInfo) return; // チームの文書（名前、お試し）を読んでから
-      const s = makeStats({ name: S.teamInfo.name || "", trialUntil: S.teamInfo.trialUntil, paid: S.teamInfo.paid, members: S.members, lessons: ALL_LESSONS.length, latestOk: latestOk(), today: briefStatsToday() }, now);
+      const s = makeStats({ name: S.teamInfo.name || "", trialUntil: S.teamInfo.trialUntil, paid: S.teamInfo.paid, monitor: S.teamInfo.monitor, members: S.members, lessons: ALL_LESSONS.length, latestOk: latestOk(), today: briefStatsToday() }, now);
       if (last?.team === team && !needsPush(last.s, s)) return;
       await setDoc(ref, s); last = { team, s };
     } else {

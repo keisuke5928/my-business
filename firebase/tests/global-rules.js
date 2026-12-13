@@ -99,6 +99,7 @@ const A = (s) => s === 200, D = (s) => s === 403;
     && D(await put("glbStats/t1", "admin", { ...st, name: "別の名前" })) && D(await put("glbStats/t1", "admin", { ...st, paid: true }))
     && D(await put("glbStats/t1", "admin", { ...st, staff: ["mm1"] })) && D(await put("glbStats/t1", "admin", { ...st, nick: "山田" })) && D(await put("glbStats/t1", "admin", { ...st, lessonPct: 101 }))
     && D(await put("glbStats/t1", "admin", { ...st, at: now - 86400000 })));
+  ok("まとめ：モニターの印はチームの文書と同じ値だけ（印のないチームで true は書けない）", A(await put("glbStats/t1", "admin", { ...st, monitor: false })) && D(await put("glbStats/t1", "admin", { ...st, monitor: true })));
   ok("まとめ：担当者でない人は数を書けない。最後に使った時刻だけは、チームのだれでも直せる", D(await put("glbStats/t1", "lead", { ...st, mm: 7 })) && D(await patch("glbStats/t1", "mm", { mm: 9 }))
     && A(await patch("glbStats/t1", "mm", { lastAt: now })) && D(await patch("glbStats/t1", "other", { lastAt: now })) && D(await patch("glbStats/t1", "mm", { lastAt: now + 86400000 })));
   ok("まとめ：読めるのは運営者だけ（チームの人と、登録していない人は読めない）", A(await get("glbStats/t1", "opf")) && A(await list("", "glbStats", "opf")) && A(await get("glbStats/t1", "op"))

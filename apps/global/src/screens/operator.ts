@@ -85,6 +85,7 @@ async function loadStats(): Promise<void> {
 }
 const ago = (ms: number, now: number) => { if (!ms) return "－"; const d = Math.floor((now - ms) / DAY); return d <= 0 ? "今日" : d === 1 ? "昨日" : `${d}日前`; };
 function trialText(x: OpStats, now: number): string {
+  if (x.monitor) return "モニター（期限なし・無料）";
   if (x.paid) return "続けている（有料）";
   if (!x.trialUntil) return "お試しの期限なし";
   const left = Math.ceil((x.trialUntil - now) / DAY);

@@ -2,9 +2,10 @@
 // 終わる約1週間前から、担当者（支配人）の画面に「お試しの結果のまとめ」を出す（23章1の7の20）。
 // チームの文書 teams/{t} の trialUntil（お試しが終わる時刻）があり、paid（続けると決めた）でなければ、お試し中。
 // trialUntil は運営者がチームを作るときに入れる（scripts/team-create.mjs、glbTeamCreate）。前からあるチームには入っていない＝上限なし。
+// モニターのチーム（ずっと無料。team-create.mjs --monitor、26章の11）は trialUntil を入れず monitor: true。お試し中ではないので、期限、まとめ、3人の上限は出ない。
 export const DAY = 86400000;
 export const TRIAL_DAYS = 30, TRIAL_MM = 3, SUMMARY_DAYS = 7;
-export interface TeamInfo { name?: string; createdAt?: number; trialUntil?: number; paid?: boolean; test?: boolean; }
+export interface TeamInfo { name?: string; createdAt?: number; trialUntil?: number; paid?: boolean; monitor?: boolean; test?: boolean; }
 
 export const inTrial = (t: TeamInfo | null | undefined): t is TeamInfo & { trialUntil: number } =>
   !!t && typeof t.trialUntil === "number" && t.trialUntil > 0 && !t.paid;

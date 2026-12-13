@@ -22,3 +22,10 @@ describe("運営者のまとめ（名前なし）", () => {
     expect([x, y].sort(opOrder).map((z) => z.id)).toEqual(["y", "x"]);
   });
 });
+
+describe("モニターの印", () => {
+  it("チームの文書の monitor をそのまま入れる。なければ false", () => {
+    expect(makeStats({ ...src, monitor: true }, 1).monitor).toBe(true);
+    expect(makeStats(src, 1).monitor).toBe(false);
+  });
+});

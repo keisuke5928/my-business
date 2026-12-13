@@ -161,9 +161,11 @@ service cloud.firestore {
     function statsOk(t) {
       let d = request.resource.data;
       let tm = get(/databases/$(database)/documents/teams/$(t)).data;
-      return d.keys().hasOnly(['name', 'mm', 'ja', 'leader', 'admin', 'trialUntil', 'paid', 'lessonPct', 'okN', 'okTotal', 'unsure', 'lastAt', 'at'])
+      return d.keys().hasOnly(['name', 'mm', 'ja', 'leader', 'admin', 'trialUntil', 'paid', 'monitor', 'lessonPct', 'okN', 'okTotal', 'unsure', 'lastAt', 'at'])
         && d.keys().hasAll(['name', 'mm', 'ja', 'leader', 'admin', 'trialUntil', 'paid', 'lessonPct', 'okN', 'okTotal', 'unsure', 'lastAt', 'at'])
         && d.name == tm.get('name', '') && d.trialUntil == tm.get('trialUntil', 0) && d.paid == tm.get('paid', false)
+        // monitor（モニターの印、26章の11）は前の版のアプリが書かないので、あるときだけチームの文書と同じ値か確かめる
+        && (!('monitor' in d) || d.monitor == tm.get('monitor', false))
         && cnt(d.mm) && cnt(d.ja) && cnt(d.leader) && cnt(d.admin) && d.lessonPct is int && d.lessonPct >= 0 && d.lessonPct <= 100
         && d.okN is int && d.okN >= 0 && d.okTotal is int && d.okTotal >= d.okN && d.okTotal <= 100000 && d.unsure is int && d.unsure >= 0 && d.unsure <= 100000
         && nowNear(d.lastAt) && nowNear(d.at);
