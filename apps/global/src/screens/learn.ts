@@ -1,6 +1,8 @@
 // 教材（P0-2）。どの宿でも使える基本の10本（config/lessons.json）、確かめるクイズ、OJT（見た → いっしょにやった → 1人でできた）、スキルマップ。
 // 外国人スタッフは本人の言葉の訳（はじめて開いたときにサーバーが作る）と、やさしい日本語で読む。
 // クイズとOJTは、教えるためのもの。人の評価や処分には使わない（画面にも出す）。
+import { lessonShort } from "../lib/lessonShort";
+import { staffLine } from "./staffLine";
 import { deleteDoc, setDoc } from "firebase/firestore";
 import { call } from "../fb";
 import { S, mmMembers, ref, rerender, type LessonResult, type Ojt } from "../state";
@@ -153,10 +155,10 @@ function skillMap(): HTMLElement {
   return h("section", { class: "card", id: "skillmap" }, h("h2", null, "スキルマップ"),
     tip("マスを押すと、OJTを記録できます（見た → いっしょにやった → 1人でできた）。小さな印は確かめの結果です（✓ 伝わった、日 日本語が課題、仕 やり方が課題、？ もう一度）。", h("p", null, NOT_EVAL)),
     ms.length ? ms.map((m) => h("div", { class: "skill" }, h("p", { class: "sname" }, who(m.id),
-      h("span", { class: "sub" }, `　1人でできた ${LESSONS.filter((l) => ojtOf(l.id, m.id)?.level === 3).length}/${LESSONS.length}`)),
+      " ", staffLine(m.id)),
       h("div", { class: "cells" }, LESSONS.map((l, i) => { const o = ojtOf(l.id, m.id), r = resOf(l.id, m.id);
         return h("button", { class: `cell lv${o?.level || 0}`, "data-cell": `${m.id}:${l.id}`, title: plain(l.title), "aria-label": `${who(m.id)} ${plain(l.title)} ${o ? OJT_JA[o.level] : "まだ"}`, onclick: () => ojtSheet(m.id, l) },
-          h("span", null, String(i + 1)), r ? h("i", { "data-cat": catOf(r) }, CAT_MARK[catOf(r)]) : null); })))) : h("p", { class: "empty" }, "外国人スタッフは、まだいません。"),
+          h("span", { class: "cno" }, String(i + 1)), h("span", { class: "cname" }, lessonShort(l.id, l.title)), r ? h("i", { "data-cat": catOf(r) }, CAT_MARK[catOf(r)]) : null); })))) : h("p", { class: "empty" }, "外国人スタッフは、まだいません。"),
     h("details", null, h("summary", null, "番号と教材"), h("ol", { class: "legend" }, LESSONS.map((l, i) => h("li", null, `${i + 1}. ${plain(l.title)}`)))));
 }
 function ojtSheet(uid: string, l: LessonSrc): void {

@@ -1,5 +1,6 @@
 // 指示（P0-1）。日本の側が書いた指示を、やさしい日本語と訳にして送る。外国人スタッフは読んで「わかった」を押す。
 // 答え合わせ（クイズ）はしない（2026年12月12日、吉田さん。23章1の7の17）。印は「届いたか」を見るためで、人の評価には使わない（画面にも出す）。
+import { isOk } from "../lib/brief";
 import { deleteDoc, doc, setDoc, addDoc } from "firebase/firestore";
 import { db } from "../fb";
 import { instr as convert } from "../ai";
@@ -93,7 +94,7 @@ function sentList(): HTMLElement | null {
 const seenSent = new Set<string>();
 const readRef = (id: string) => ref(`instrReads/${id}_${S.uid}`);
 const saveRead = (x: Instruction, d: Record<string, unknown>) => setDoc(readRef(x.id), { instr: x.id, uid: S.uid, sender: x.by, ...d }, { merge: true });
-export const openInstrs = (): Instruction[] => S.instrs.filter((x) => !readOf(x.id)?.okAt);
+export const openInstrs = (): Instruction[] => S.instrs.filter((x) => !isOk(readOf(x.id)));
 export function mmInstrBanner(goToday: () => void): HTMLElement | null {
   const n = openInstrs().length; if (!n) return null;
   return h("button", { class: "card banner", id: "instrbanner", onclick: goToday }, h("span", { class: "count" }, String(n)), bi(t("instrNew")));

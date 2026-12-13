@@ -11,7 +11,7 @@ import { SERVER } from "./plan";
 import { isOpFree, readTeamFree } from "./freeteam";
 import { startOpSync } from "./opSync";
 import { testAutoJoin, testBar } from "./testRole";
-import { S, setRerender, stopTeam, watchTeam, type Role } from "./state";
+import { S, setRerender, stopTeam, teamLangs, watchTeam, type Role } from "./state";
 import { $, h, toast } from "./ui";
 import { TABS_JA } from "./common";
 import { curLang, setLang, t, type Key } from "./i18n";
@@ -34,7 +34,7 @@ const TABSET: Record<Role, string[]> = { mm: ["today", "learn", "rules", "talk",
 const ICON: Record<string, string> = { learn: "📘", life: "🏠", instr: "📣", rules: "📋", talk: "💬", today: "☀", guide: "💡", team: "☀", consults: "✉", check: "✓" };
 let lastKey = "", watchedUid = "", composing = false, pending = false, linking = false;
 // 外国人スタッフは、まだ「了解」していない指示があれば、開いたときに「今日」（指示）から始める。自分でタブを押したあとは動かさない
-let landedFor = "", tappedFor = "";
+let landedFor = "", tappedFor = "", langFor = "";
 addEventListener("compositionstart", () => { composing = true; }, true);
 addEventListener("compositionend", () => { composing = false; if (pending) { pending = false; render(); } }, true);
 
@@ -74,6 +74,8 @@ function render(): void {
   if (S.role === "mm" && S.uid && landedFor !== S.uid && tappedFor !== S.uid && S.tab === "rules" && openInstrs().length) { landedFor = S.uid; S.tab = "today"; }
   // 本人の設定（別の端末で選んだ言葉）を、この端末にも合わせる
   if (S.role === "mm" && S.me?.lang && S.me.lang !== curLang()) setLang(S.me.lang, S.me.ruby ?? true);
+  // まだ言葉を選んでいない外国人スタッフは、チームの言葉（ミャンマー語など）で開く。「にほんご」は上の帯で選べる（23章1の7の24）
+  else if (S.role === "mm" && S.me && !S.me.lang && langFor !== S.uid) { langFor = S.uid; const l = teamLangs()[0]; if (l && l !== curLang()) setLang(l); }
   document.documentElement.lang = S.role === "mm" ? curLang() : "ja";
   const a = document.activeElement as HTMLInputElement | null, fid = a && main.contains(a) && a.id ? a.id : "", val = fid ? a!.value : "";
   main.textContent = ""; const tb = linking || wantsOperator() ? null : testBar(); if (tb) main.appendChild(tb); main.appendChild(body());

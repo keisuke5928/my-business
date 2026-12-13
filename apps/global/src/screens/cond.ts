@@ -2,6 +2,7 @@
 //   外国人スタッフ：今月の4問（人数だけ。名前つきは本人が同意したときだけ）、はじめてから何日目か、面談の予定と記録
 //   担当者：今日やること、コンディションの人数と声かけ例、スタッフ（入社日、時期、面談）、見た記録
 //   現場リーダー：今日やること（指示、クイズ、OJT）。コンディションと面談は見ない
+import { staffLine } from "./staffLine";
 import { briefAlerts, briefToday } from "./brief";
 import { fixInbox } from "./fixes";
 import { addDoc, setDoc, updateDoc } from "firebase/firestore";
@@ -139,11 +140,11 @@ export function adminCond(): HTMLElement {
 // ---------- 担当者：スタッフ（入社日、時期、面談） ----------
 export function adminStaff(): HTMLElement {
   const d = today(), mm = mmMembers();
-  return h("section", { class: "card", id: "staff" }, h("h2", null, "スタッフ（入社90日・1年目）"),
+  return h("section", { class: "card", id: "staff" }, h("h2", null, "スタッフ（理解度、入社90日・1年目）"),
     tip("入社日を入れると、時期ごとにすることと、面談の時期が出ます。"),
     mm.length ? h("ul", { class: "cards" }, mm.map((m) => { const sd = isDate(m.startDate) ? m.startDate : "", k = sd ? stepIndex(sd, d) : -1, nx = nextInterview(S.interviews.filter((v) => v.uid === m.id), d);
       return h("li", { class: "card small staffrow", "data-staff": m.id, onclick: () => staffSheet(m) },
-        h("b", null, who(m)), h("span", { class: "sub" }, sd ? `入社 ${sd}　${dayNo(sd, d)}日目${k >= 0 ? `（${STEPS[k].title}）` : ""}` : "入社日なし"),
+        h("b", null, who(m)), staffLine(m.id), h("span", { class: "sub" }, sd ? `入社 ${sd}　${dayNo(sd, d)}日目${k >= 0 ? `（${STEPS[k].title}）` : ""}` : "入社日なし"),
         nx ? h("span", { class: "sub" }, `面談の予定 ${nx.date}`) : null); }))
       : h("p", { class: "empty" }, "まだ外国人スタッフがいません。"));
 }
@@ -160,7 +161,7 @@ export function staffSheet(m: Member, log = true): void {
       return h("li", { class: "card small" }, h("div", { class: "row wrap" }, h("b", null, `${stepTitle(v.step)}の面談`), h("span", { class: "sub" }, v.date), v.done ? h("span", { class: "tag ok" }, "終わった") : null),
         v.done ? (v.note ? h("p", null, v.note) : null) : [note, h("button", { class: "btn", "data-ivdone": v.id, onclick: async () => {
           try { await updateDoc(ref(`interviews/${v.id}`), { done: true, note: note.value.trim().slice(0, 2000), by: S.uid, at: Date.now() }); toast("記録しました"); reopen(); } catch (e) { toast("保存できませんでした"); } } }, "終わった（記録する）")]); };
-    return h("div", { id: "staffsheet" }, h("h2", null, who(m)),
+    return h("div", { id: "staffsheet" }, h("h2", null, who(m)), h("p", null, staffLine(m.id)), h("p", { class: "sub" }, "指示書は直近7日。1人でできたは教材のOJTの記録です。"),
       h("label", { class: "field" }, h("span", null, "入社日"), start),
       h("button", { class: "btn ghost", id: "savestart", onclick: async () => {
         if (!isDate(start.value)) { toast("日付を入れてください"); return; }
@@ -243,7 +244,6 @@ export function adminAccess(cls = "card"): HTMLElement {
 // ---------- 現場リーダー：今日やること ----------
 export function leaderToday(): HTMLElement {
   const unread = unreadInstrs(S.uid);
-  const L = ALL_LESSONS.length;
   const ojt = mmMembers().map((m) => ({ m, n: S.ojt.filter((o) => o.uid === m.id && o.level === 3).length })).sort((a, b) => a.n - b.n);
   const short = (s: string) => { const p = plain(s).replace(/\s+/g, " "); return p.length > 30 ? p.slice(0, 30) + "…" : p; };
   return h("div", { class: "view" }, h("h1", null, "今日やること"), briefAlerts(), briefToday(goTab("instr")), fixInbox(), staffReports(),
@@ -251,7 +251,7 @@ export function leaderToday(): HTMLElement {
       unread.length ? h("ol", { class: "plain todo" },
         unread.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("instr") }, `「${short(x.i.easy || x.i.ja)}」まだ読んでいない人が ${x.n}人。直接、声をかけてください。`))))
         : h("p", { class: "empty" }, "読まれていない指示は、ありません。")),
-    h("section", { class: "card" }, h("h2", null, "OJT（1人でできた教材の数）"),
-      ojt.length ? h("ol", { class: "plain" }, ojt.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("learn") }, `${who(x.m)}：${x.n} / ${L}`)))) : h("p", { class: "empty" }, "まだ外国人スタッフがいません。")),
+    h("section", { class: "card" }, h("h2", null, "スタッフの理解度（指示書は直近7日）"),
+      ojt.length ? h("ol", { class: "plain" }, ojt.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("learn") }, who(x.m)), " ", staffLine(x.m.id)))) : h("p", { class: "empty" }, "まだ外国人スタッフがいません。")),
     tip(`${NOT_EVAL}コンディション、相談、面談は、担当者だけが見ます。`));
 }

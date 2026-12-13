@@ -54,3 +54,26 @@ describe("宿が足した仕事（23章1の7の21）", () => {
   });
   it("名前は1〜30文字", () => { expect(itemNameOk("")).toBe(false); expect(itemNameOk("あ".repeat(31))).toBe(false); expect(itemNameOk("浴衣を たたむ")).toBe(true); });
 });
+
+import { isOk, isUnsure, nextSlot, placeAndTask } from "../src/lib/brief";
+describe("分からない・了解・時間の初期値・場所の重なり", () => {
+  it("了解のあとに押した「分からない」は、片づいていない", () => {
+    expect(isUnsure({ unsureAt: 5 })).toBe(true);
+    expect(isUnsure({ okAt: 10, unsureAt: 5 })).toBe(false);
+    expect(isUnsure({ okAt: 10, unsureAt: 20 })).toBe(true);
+    expect(isOk({ okAt: 10, unsureAt: 20 })).toBe(false);
+    expect(isOk({ okAt: 30, unsureAt: 20 })).toBe(true);
+    expect(isUnsure(undefined)).toBe(false);
+  });
+  it("時間は次の30分の区切り", () => {
+    expect(nextSlot(new Date(2026, 0, 1, 9, 0))).toBe("09:00");
+    expect(nextSlot(new Date(2026, 0, 1, 9, 1))).toBe("09:30");
+    expect(nextSlot(new Date(2026, 0, 1, 14, 40))).toBe("15:00");
+    expect(nextSlot(new Date(2026, 0, 1, 2, 0))).toBe("05:00");
+    expect(nextSlot(new Date(2026, 0, 1, 23, 50))).toBe("23:30");
+  });
+  it("仕事に場所の名前が入っていれば、場所を出さない", () => {
+    expect(placeAndTask("客室{きゃくしつ}", "客室{きゃくしつ}の 掃除{そうじ}")).toBe("客室{きゃくしつ}の 掃除{そうじ}");
+    expect(placeAndTask("フロント", "お客様{きゃくさま}の お迎{むか}え")).toBe("フロント　お客様{きゃくさま}の お迎{むか}え");
+  });
+});

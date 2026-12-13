@@ -40,3 +40,19 @@ export function tasksWithItems(place: string, base: string[], items: BriefItem[]
   const own = activeItems(items, "task").filter((x) => !x.places.length || x.places.includes(place)).map((x) => x.id);
   return [...own, ...base.filter((id) => !own.includes(id))];
 }
+
+// 「分からない」が、まだ片づいていないか。了解のあとに「やっぱり分からない」を押したときも数える（23章1の7の24）
+export const isUnsure = (r: { okAt?: number; unsureAt?: number } | undefined | null): boolean =>
+  !!r?.unsureAt && (!r.okAt || r.unsureAt > r.okAt);
+// 了解しているか（「やっぱり分からない」のあとは、もう一度「了解」を押すまで了解に数えない）
+export const isOk = (r: { okAt?: number; unsureAt?: number } | undefined | null): boolean => !!r?.okAt && !isUnsure(r);
+// 時間の初期値：今から次の30分の区切り（5:00〜23:30 の中に収める）
+export function nextSlot(now: Date): string {
+  const m = now.getHours() * 60 + now.getMinutes(), s = Math.min(Math.max(Math.ceil(m / 30) * 30, 5 * 60), 23 * 60 + 30);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${s % 60 ? "30" : "00"}`;
+}
+// 仕事の名前に場所の名前が入っているとき（「客室」と「客室の掃除」）は、場所を重ねて出さない
+export function placeAndTask(place: string, task: string): string {
+  const p = place.replace(/\{[^}]*\}/g, "").trim(), tk = task.replace(/\{[^}]*\}/g, "").replace(/\s+/g, "");
+  return p && tk.includes(p.replace(/\s+/g, "")) ? task : `${place}　${task}`;
+}
