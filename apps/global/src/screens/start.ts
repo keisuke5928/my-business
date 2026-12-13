@@ -1,6 +1,8 @@
 // はじめの画面：コードを入れてチームに入る → はじめる前の同意。外国人スタッフは、ここで言葉を選ぶ。
 import { updateDoc } from "firebase/firestore";
 import { auth, call } from "../fb";
+import { SERVER } from "../plan";
+import { joinFree } from "../freeteam";
 import { S, ref, rerender } from "../state";
 import { h, toast } from "../ui";
 import { J, busy } from "../common";
@@ -18,11 +20,19 @@ export function joinScreen(onJoined: () => void): HTMLElement {
   const go = btnBi(t("join"), { class: "btn wide", id: "join", onclick: async () => {
     const c = code.value.trim().toUpperCase(); if (c.length < 6) { code.focus(); return; }
     busy(go as HTMLButtonElement, true);
-    try { await call("glbJoin", { code: c }); await auth.currentUser?.getIdToken(true); onJoined(); }
-    catch (e) { toast("コードが合いません。もう一度、確かめてください。"); busy(go as HTMLButtonElement, false); }
+    try {
+      if (SERVER) { await call("glbJoin", { code: c }); await auth.currentUser?.getIdToken(true); }
+      else await joinFree(S.uid, c);
+      onJoined();
+    }
+    catch (e) {
+      // お試し中で外国人スタッフが3人いるとき（26章）。サーバーの形では glbJoin が failed-precondition で返す
+      const full = String((e as Error)?.message || "").includes("trial-full") || (e as { code?: string })?.code === "functions/failed-precondition";
+      toast(full ? textBi(t("trialFull")) : "コードが合いません。もう一度、確かめてください。"); busy(go as HTMLButtonElement, false);
+    }
   } });
   return h("div", { class: "view narrow" }, staffLangBar(),
-    h("section", { class: "hero" }, h("h1", null, "宿のはじめて帳", h("small", null, "外国人スタッフ版")), bi(t("welcome"), "lead")),
+    h("section", { class: "hero" }, h("h1", null, "IPPO", h("small", null, "旅館・ホテルのスタッフ教育")), bi(t("welcome"), "lead")),
     h("label", { class: "field" }, bi(t("joinTitle")), code), go,
     h("ol", { class: "plain small" }, h("li", null, "コードは、職場の担当者からもらってください。"), h("li", null, "外国人スタッフ、日本人スタッフ、現場リーダー、担当者で、コードがちがいます。")));
 }

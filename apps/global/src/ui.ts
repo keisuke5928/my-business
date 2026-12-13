@@ -43,3 +43,11 @@ export function notice(msg: string, onClose: () => void): void {
   n.append(h("span", null, msg), h("button", { class: "nclose", "aria-label": "閉じる", onclick: () => { n.hidden = true; onClose(); } }, "×"));
 }
 export const fmtDate = (ms: number): string => { if (!ms) return ""; const d = new Date(ms); return `${d.getMonth() + 1}月${d.getDate()}日`; };
+// 補足の説明は「？」の中にしまう。押したときだけ出る（文字を減らすため）
+export function tip(...kids: Child[]): HTMLElement {
+  return h("details", { class: "tip" }, h("summary", { "aria-label": "説明", title: "説明" }, "？"), h("div", { class: "tipbody" }, kids));
+}
+// たためるカード。見出しを押すと中身が出る（あまり使わないものはたたむ）
+export function fold(id: string, title: Child, open: boolean, ...kids: Child[]): HTMLElement {
+  return h("details", { class: "card fold", id, open }, h("summary", null, title), kids);
+}

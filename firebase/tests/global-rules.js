@@ -11,7 +11,7 @@ function token(uid, claims = {}) {
 }
 const T = {
   mm: token("mm1", { gteam: "t1", grole: "mm" }), mm2: token("mm2", { gteam: "t1", grole: "mm" }), ja: token("ja1", { gteam: "t1", grole: "ja" }), lead: token("ld1", { gteam: "t1", grole: "leader" }), admin: token("ad1", { gteam: "t1", grole: "admin" }),
-  other: token("x1", { gteam: "t2", grole: "admin" }), left: token("gone", { gteam: "t1", grole: "admin" }), op: token("op", { role: "operator" }), owner: "owner",
+  other: token("x1", { gteam: "t2", grole: "admin" }), nw: token("new1"), nw2: token("new2"), noclaim: token("ad1"), left: token("gone", { gteam: "t1", grole: "admin" }), op: token("op", { role: "operator" }), opf: token("opf"), opx: token("opx"), owner: "owner",
 };
 const val = (v) => Array.isArray(v) ? { arrayValue: { values: v.map(val) } } : typeof v === "number" ? { integerValue: String(v) } : typeof v === "boolean" ? { booleanValue: v } : v && typeof v === "object" ? { mapValue: { fields: fields(v) } } : { stringValue: String(v) };
 function fields(o) { return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, val(v)])); }
@@ -22,8 +22,8 @@ async function req(method, path, who, body, mask) {
 }
 const get = (p, w) => req("GET", p, w), put = (p, w, b) => req("PATCH", p, w, b), patch = (p, w, b) => req("PATCH", p, w, b, Object.keys(b)), del = (p, w) => req("DELETE", p, w);
 async function list(parent, coll, who, eq) {
-  const where = eq ? { fieldFilter: { field: { fieldPath: eq[0] }, op: "EQUAL", value: val(eq[1]) } } : undefined;
-  const r = await fetch(`${FS}/${parent}:runQuery`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${T[who]}` }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], where, limit: 5 } }) });
+  const where = eq ? { fieldFilter: { field: { fieldPath: eq[0] }, op: eq[2] || "EQUAL", value: val(eq[1]) } } : undefined;
+  const r = await fetch(`${FS}${parent ? "/" + parent : ""}:runQuery`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${T[who]}` }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], where, limit: 5 } }) });
   return r.status;
 }
 const A = (s) => s === 200, D = (s) => s === 403;
@@ -52,7 +52,60 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("担当者は訳の中身は変えられない", D(await patch(`${t}/rules/r1`, "admin", { tr: {}, checked: {} })));
   ok("現場リーダーは決まりを足せる", A(await put(`${t}/rules/r5`, "lead", { ...rule, by: "ld1" })));
   ok("現場リーダーは「確認済み」にできない", D(await patch(`${t}/rules/r5`, "lead", { checked: { my: true } })));
-  ok("日本人スタッフが直すと、確認済みは外れる（残したまま直せない）", D(await patch(`${t}/rules/r1`, "ja", { ja: "直す", by: "ja1", checked: { my: true } })) && A(await patch(`${t}/rules/r1`, "ja", { ja: "直す", by: "ja1", checked: {} })));
+  ok("現場リーダーが直すと、確認済みは外れる（残したまま直せない）", D(await patch(`${t}/rules/r1`, "lead", { ja: "直す", by: "ld1", checked: { my: true } })) && A(await patch(`${t}/rules/r1`, "lead", { ja: "直す", by: "ld1", checked: {}, chAt: now })));
+  ok("日本人スタッフは決まりを直せない（直しを出す。23章2）", D(await patch(`${t}/rules/r1`, "ja", { ja: "直す2", by: "ja1", checked: {} })));
+  await put(`${t}/rules/ra`, "admin", { ...rule, ja: "卵のアレルギーの印を見る", by: "ad1" });
+  ok("アレルギーの決まりは担当者だけが直せる", D(await patch(`${t}/rules/ra`, "lead", { ja: "印を見る", by: "ld1", checked: {} })) && D(await patch(`${t}/rules/r5`, "lead", { ja: "そばの印を見る", by: "ld1", checked: {} }))
+    && A(await patch(`${t}/rules/ra`, "admin", { ja: "卵のアレルギーの印を必ず見る", by: "ad1", checked: {} })));
+  ok("前の形の記録：リーダーと担当者が書き、日本の側が読む。外国人スタッフは読めない", A(await put(`${t}/ruleHist/h1`, "lead", { rule: "r1", ja: "前の文", why: "", by: "ld1", at: now }))
+    && D(await put(`${t}/ruleHist/h2`, "ja", { rule: "r1", ja: "前の文", why: "", by: "ja1", at: now })) && A(await get(`${t}/ruleHist/h1`, "ja")) && D(await get(`${t}/ruleHist/h1`, "mm")));
+  // みんなで育てるマニュアル（23章2）
+  const fx = { target: "lesson:l07", step: 1, kind: "unclear", text: "敷布団の向きが分からない", by: "mm1", at: now, status: "new" };
+  ok("直し：外国人スタッフも出せる。ほかの人の名前では出せない。見送り済みでは出せない", A(await put(`${t}/fixes/f1`, "mm", fx)) && D(await put(`${t}/fixes/f2`, "mm", { ...fx, by: "mm2" })) && D(await put(`${t}/fixes/f3`, "mm", { ...fx, status: "in" })));
+  ok("直し：形のおかしいものは出せない", D(await put(`${t}/fixes/f4`, "mm", { ...fx, kind: "bad" })) && D(await put(`${t}/fixes/f5`, "mm", { ...fx, target: "room:101" })) && D(await put(`${t}/fixes/f6`, "mm", { ...fx, text: "" })) && D(await put(`${t}/fixes/f7`, "mm", { ...fx, photo: "x" })));
+  ok("直し：読めるのは本人とリーダー・担当者。ほかの外国人スタッフと日本人スタッフは読めない", A(await get(`${t}/fixes/f1`, "mm")) && A(await get(`${t}/fixes/f1`, "lead")) && A(await get(`${t}/fixes/f1`, "admin")) && D(await get(`${t}/fixes/f1`, "mm2")) && D(await get(`${t}/fixes/f1`, "ja")));
+  ok("直し：入れる・見送るはリーダーと担当者だけ。中身は変えられない", D(await patch(`${t}/fixes/f1`, "mm", { status: "in", doneBy: "mm1", doneAt: now })) && D(await patch(`${t}/fixes/f1`, "lead", { text: "変える" }))
+    && A(await patch(`${t}/fixes/f1`, "lead", { status: "in", doneBy: "ld1", doneAt: now })));
+  const wy = { lesson: "l07", step: 1, text: "この宿では、枕は窓のほうに置く。", by: "ld1", at: now, fix: "f1", from: "mm1" };
+  ok("宿のやり方：リーダーと担当者が入れる。外国人スタッフと日本人スタッフは入れられない。チームの人が読める", A(await put(`${t}/ways/w1`, "lead", wy)) && D(await put(`${t}/ways/w2`, "mm", { ...wy, by: "mm1" })) && D(await put(`${t}/ways/w3`, "ja", { ...wy, by: "ja1" })) && A(await get(`${t}/ways/w1`, "mm")));
+  ok("宿のやり方：配膳（l05）とアレルギーの話題は担当者だけ", D(await put(`${t}/ways/w4`, "lead", { ...wy, lesson: "l05" })) && D(await put(`${t}/ways/w5`, "lead", { ...wy, text: "えびの印の膳は先輩が運ぶ" })) && A(await put(`${t}/ways/w6`, "admin", { ...wy, lesson: "l05", by: "ad1" })));
+  ok("宿のやり方：消さずに元に戻す（off）。文は変えられない。消せない", A(await patch(`${t}/ways/w1`, "lead", { off: true, offBy: "ld1", offAt: now })) && D(await patch(`${t}/ways/w1`, "lead", { text: "変える" })) && D(await del(`${t}/ways/w1`, "admin"))
+    && D(await patch(`${t}/ways/w6`, "lead", { off: true, offBy: "ld1", offAt: now })));
+  const vd = { lesson: "l07", step: 1, yt: "dQw4w9WgXcQ", by: "ld1", at: now };
+  ok("手本の動画：リーダーと担当者が貼る。外国人スタッフは貼れない。チームの人が読める", A(await put(`${t}/videos/l07_1`, "lead", vd)) && D(await put(`${t}/videos/l07_2`, "mm", { ...vd, step: 2, by: "mm1" })) && A(await get(`${t}/videos/l07_1`, "mm")));
+  ok("手本の動画：IDは11文字だけ。URLやほかの項目は入らない。id は教材_手順", D(await put(`${t}/videos/l07_3`, "lead", { ...vd, step: 3, yt: "https://evil.example/x" })) && D(await put(`${t}/videos/l07_4`, "lead", { ...vd, step: 4, url: "x" })) && D(await put(`${t}/videos/l07_9`, "lead", { ...vd, step: 5 })));
+  ok("手本の動画：配膳（l05）は担当者だけ。外すのはリーダーと担当者", D(await put(`${t}/videos/l05_0`, "lead", { ...vd, lesson: "l05", step: 0 })) && A(await put(`${t}/videos/l05_0`, "admin", { ...vd, lesson: "l05", step: 0, by: "ad1" })) && D(await del(`${t}/videos/l07_1`, "mm")) && A(await del(`${t}/videos/l07_1`, "lead")));
+
+  // プルダウンに宿が足す場所と仕事（23章1の7の21）
+  const item = { kind: "task", ja: "浴衣を たたむ", places: ["リネン室"], tr: {}, checked: {}, by: "ld1", at: now };
+  ok("場所と仕事：現場リーダーと担当者が足せる。日本人スタッフと外国人スタッフは足せない。チームの人が読める",
+    A(await put(`${t}/briefItems/i1`, "lead", item)) && A(await put(`${t}/briefItems/i2`, "admin", { ...item, kind: "place", ja: "2階の休憩室", places: [], by: "ad1" }))
+    && D(await put(`${t}/briefItems/i3`, "ja", { ...item, by: "ja1" })) && D(await put(`${t}/briefItems/i4`, "mm", { ...item, by: "mm1" })) && A(await get(`${t}/briefItems/i1`, "mm")) && D(await get(`${t}/briefItems/i1`, "other")));
+  ok("場所と仕事：直す・消す（off）は担当者だけ", D(await patch(`${t}/briefItems/i1`, "lead", { ja: "浴衣を まとめる", by: "ld1", at: now })) && D(await patch(`${t}/briefItems/i1`, "lead", { off: true, by: "ld1", at: now }))
+    && D(await del(`${t}/briefItems/i1`, "lead")) && A(await patch(`${t}/briefItems/i1`, "admin", { ja: "浴衣を まとめる", places: [], by: "ad1", at: now })) && A(await patch(`${t}/briefItems/i2`, "admin", { off: true, by: "ad1", at: now })));
+  ok("場所と仕事：アレルギーの言葉の項目は担当者だけ", D(await put(`${t}/briefItems/i5`, "lead", { ...item, ja: "卵を くばる" })) && A(await put(`${t}/briefItems/i5`, "admin", { ...item, ja: "卵を くばる", by: "ad1" })));
+  ok("場所と仕事：31文字以上、決まっていない項目、場所に出す場所、足すときの「確認済み」は入らない", D(await put(`${t}/briefItems/i6`, "lead", { ...item, ja: "あ".repeat(31) }))
+    && D(await put(`${t}/briefItems/i6`, "lead", { ...item, name: "山田" })) && D(await put(`${t}/briefItems/i6`, "lead", { ...item, kind: "place", places: ["客室"] }))
+    && D(await put(`${t}/briefItems/i6`, "lead", { ...item, checked: { my: true } })) && D(await put(`${t}/briefItems/i6`, "lead", { ...item, kind: "room" })));
+  await put(`${t}/settings/brief`, "admin", { places: ["裏口"], always: [], by: "ad1", at: now });
+  ok("前の形の「宿の場所」：現場リーダーは減らせない。担当者は減らせる", D(await put(`${t}/settings/brief`, "lead", { places: [], always: [], by: "ld1", at: now }))
+    && A(await put(`${t}/settings/brief`, "lead", { places: ["裏口"], always: [], by: "ld1", at: now })) && A(await put(`${t}/settings/brief`, "admin", { places: [], always: [], by: "ad1", at: now })));
+
+  // 運営者（無料の形）と、施設ごとの名前なしのまとめ（24章、25章）
+  await put("glbOps/opf", "owner", { at: now });
+  const st = { name: "見本", mm: 2, ja: 1, leader: 1, admin: 1, trialUntil: 0, paid: false, lessonPct: 20, okN: 1, okTotal: 2, unsure: 1, lastAt: now, at: now };
+  ok("運営者の印は、アプリからは書けない（本人も、担当者も）", D(await put("glbOps/opx", "opx", { at: now })) && D(await put("glbOps/ad1", "admin", { at: now })) && A(await get("glbOps/opf", "opf")) && D(await get("glbOps/opf", "admin")));
+  ok("まとめ：担当者が数だけを書ける。名前とお試しはチームの文書と同じ値だけ", A(await put("glbStats/t1", "admin", st))
+    && D(await put("glbStats/t1", "admin", { ...st, name: "別の名前" })) && D(await put("glbStats/t1", "admin", { ...st, paid: true }))
+    && D(await put("glbStats/t1", "admin", { ...st, staff: ["mm1"] })) && D(await put("glbStats/t1", "admin", { ...st, nick: "山田" })) && D(await put("glbStats/t1", "admin", { ...st, lessonPct: 101 }))
+    && D(await put("glbStats/t1", "admin", { ...st, at: now - 86400000 })));
+  ok("まとめ：担当者でない人は数を書けない。最後に使った時刻だけは、チームのだれでも直せる", D(await put("glbStats/t1", "lead", { ...st, mm: 7 })) && D(await patch("glbStats/t1", "mm", { mm: 9 }))
+    && A(await patch("glbStats/t1", "mm", { lastAt: now })) && D(await patch("glbStats/t1", "other", { lastAt: now })) && D(await patch("glbStats/t1", "mm", { lastAt: now + 86400000 })));
+  ok("まとめ：読めるのは運営者だけ（チームの人と、登録していない人は読めない）", A(await get("glbStats/t1", "opf")) && A(await list("", "glbStats", "opf")) && A(await get("glbStats/t1", "op"))
+    && D(await get("glbStats/t1", "admin")) && D(await get("glbStats/t1", "opx")) && D(await list("", "glbStats", "opx")));
+  ok("運営者（無料の形）は、チームの中身と名前を読めない", D(await get(t, "opf")) && D(await get(`${t}/members/mm1`, "opf")) && D(await list(t, "members", "opf"))
+    && D(await list(t, "instructions", "opf")) && D(await list(t, "instrReads", "opf")) && D(await list(t, "lessonResults", "opf")) && D(await get(`${t}/consults/c1`, "opf"))
+    && D(await get("glbCodes/t1", "opf")) && D(await get("glbUsers/mm1", "opf")) && D(await list(t, "briefItems", "opf")));
   ok("チームの人は決まりを読める", A(await get(`${t}/rules/r1`, "mm")));
   ok("ほかのチームの人は読めない", D(await get(`${t}/rules/r1`, "other")) && D(await list(t, "rules", "other")));
   ok("チームを抜けた人は読めない", D(await get(`${t}/rules/r1`, "left")));
@@ -94,6 +147,13 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("決まっていないレベルや項目は入れられない", D(await put(`${t}/instructions/i6`, "ja", { ...ins, level: "N1" })) && D(await put(`${t}/instructions/i7`, "ja", { ...ins, name: "山田" })));
   ok("全員あての指示は外国人スタッフが読める", A(await get(`${t}/instructions/i1`, "mm2")) && A(await list(t, "instructions", "mm2", ["to", "all"])));
   ok("1人あての指示は、ほかの外国人スタッフは読めない", A(await get(`${t}/instructions/i2`, "mm")) && D(await get(`${t}/instructions/i2`, "mm2")) && A(await list(t, "instructions", "mm", ["to", "mm1"])) && D(await list(t, "instructions", "mm2", ["to", "mm1"])));
+  ok("何人か選んだ指示（list）を送れる。2〜50人、toList なし・list 以外での toList はだめ", A(await put(`${t}/instructions/m1`, "ja", { ...ins, to: "list", toList: ["mm1", "mm2"] }))
+    && D(await put(`${t}/instructions/m2`, "ja", { ...ins, to: "list" })) && D(await put(`${t}/instructions/m3`, "ja", { ...ins, to: "list", toList: ["mm1"] }))
+    && D(await put(`${t}/instructions/m4`, "ja", { ...ins, to: "all", toList: ["mm1", "mm2"] })) && D(await put(`${t}/instructions/m5`, "ja", { ...ins, to: "list", toList: "mm1" })));
+  await put(`${t}/instructions/m6`, "ja", { ...ins, to: "list", toList: ["mm1", "ja1"] });
+  ok("何人か選んだ指示は、選ばれた外国人スタッフだけ読めて、本人の記録を残せる", A(await get(`${t}/instructions/m1`, "mm2")) && D(await get(`${t}/instructions/m6`, "mm2"))
+    && A(await list(t, "instructions", "mm2", ["toList", "mm2", "ARRAY_CONTAINS"])) && D(await list(t, "instructions", "mm2", ["toList", "mm1", "ARRAY_CONTAINS"]))
+    && A(await put(`${t}/instrReads/m1_mm2`, "mm2", { instr: "m1", uid: "mm2", sender: "ja1", seenAt: now })) && D(await put(`${t}/instrReads/m6_mm2`, "mm2", { instr: "m6", uid: "mm2", sender: "ja1", seenAt: now })));
   ok("外国人スタッフは指示を全部まとめては読めない", D(await list(t, "instructions", "mm")));
   ok("日本人スタッフは、ほかの人が送った指示を読めない", D(await get(`${t}/instructions/i2`, "ja")) && A(await get(`${t}/instructions/i1`, "ja")) && A(await list(t, "instructions", "ja", ["by", "ja1"])));
   ok("担当者は全部の指示を読める", A(await list(t, "instructions", "admin")));
@@ -106,10 +166,26 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("クイズの結果：日本人スタッフは読めない", D(await get(`${t}/instrReads/i1_mm1`, "ja")) && D(await list(t, "instrReads", "ja", ["sender", "ja1"])));
   ok("クイズの結果：現場リーダーは自分が送った指示の分だけ", A(await get(`${t}/instrReads/i2_mm1`, "lead")) && D(await get(`${t}/instrReads/i1_mm1`, "lead")) && A(await list(t, "instrReads", "lead", ["sender", "ld1"])));
   ok("クイズの結果：担当者は読める。ほかの外国人スタッフは読めない", A(await get(`${t}/instrReads/i1_mm1`, "admin")) && D(await get(`${t}/instrReads/i1_mm1`, "mm2")));
+  // 今日の指示書（23章1）
+  const br = { ...ins, tr: {}, quiz: [], brief: { task: "bath", place: "大浴場", time: "09:00", day: "2026-12-12" }, extra: "先にお風呂から" };
+  ok("指示書：ひな形と書き足しで送れる", A(await put(`${t}/instructions/b1`, "ja", br)));
+  ok("指示書：時間や日の形がおかしいと送れない", D(await put(`${t}/instructions/b2`, "ja", { ...br, brief: { ...br.brief, time: "9:00" } })) && D(await put(`${t}/instructions/b3`, "ja", { ...br, brief: { ...br.brief, day: "12/12" } })));
+  ok("指示書：クイズはつけられない、知らない項目は入れられない", D(await put(`${t}/instructions/b4`, "ja", { ...br, quiz })) && D(await put(`${t}/instructions/b5`, "ja", { ...br, brief: { ...br.brief, room: "101" } })));
+  ok("指示書：書き足しは300字まで", D(await put(`${t}/instructions/b6`, "ja", { ...br, extra: "あ".repeat(301) })));
+  ok("指示書：本人は「分からない」と、答えた問い、仕事・場所・時間を残せる", A(await put(`${t}/instrReads/b1_mm1`, "mm", { instr: "b1", uid: "mm1", sender: "ja1", unsureAt: now }))
+    && A(await patch(`${t}/instrReads/b1_mm1`, "mm", { okAt: now, asked: ["time", "place", "task"], firstOk: true, correct: 3, total: 3, task: "bath", place: "大浴場", time: "09:00" })));
+  ok("指示書：1回目で迷った所（3つまで）を残せる。4つ以上はだめ", A(await patch(`${t}/instrReads/b1_mm1`, "mm", { firstOk: false, missed: ["place"] })) && D(await patch(`${t}/instrReads/b1_mm1`, "mm", { missed: ["a", "b", "c", "d"] })));
+  ok("指示書：答えた問いは3つまで、印の形は決まり", D(await patch(`${t}/instrReads/b1_mm1`, "mm", { asked: ["a", "b", "c", "d"] })) && D(await patch(`${t}/instrReads/b1_mm1`, "mm", { firstOk: "yes" })));
+  ok("指示書の設定：担当者と現場リーダーが書ける。日本人スタッフと外国人スタッフは書けない", A(await put(`${t}/settings/brief`, "admin", { places: ["2階の休憩室"], always: [], by: "ad1", at: now }))
+    && A(await put(`${t}/settings/brief`, "lead", { places: ["2階の休憩室"], always: ["mm1"], by: "ld1", at: now }))
+    && D(await put(`${t}/settings/brief`, "ja", { places: [], always: [], by: "ja1", at: now })) && D(await put(`${t}/settings/brief`, "mm", { places: [], always: [], by: "mm1", at: now }))
+    && A(await get(`${t}/settings/brief`, "mm")));
   ok("ほかのチームの人は指示を読めない", D(await get(`${t}/instructions/i1`, "other")));
   // 教材（P0-2）
   ok("本人はクイズの結果を残せる", A(await put(`${t}/lessonResults/l01_mm1`, "mm", { uid: "mm1", lesson: "l01", correct: 2, total: 2, at: now })));
   ok("ほかの人の結果は残せない、数がおかしいものも残せない", D(await put(`${t}/lessonResults/l01_mm2`, "mm", { uid: "mm2", lesson: "l01", correct: 2, total: 2, at: now })) && D(await put(`${t}/lessonResults/l01_mm1`, "mm", { uid: "mm1", lesson: "l01", correct: 3, total: 2, at: now })));
+  ok("本人は2回の確かめ（日本語だけ、本人の言葉）の答えと種類を残せる", A(await put(`${t}/lessonResults/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", correct: 2, total: 2, at: now, ja: [-1, 0], own: [1, 0], lang: "my", cat: "lang" })));
+  ok("確かめの種類は決まったものだけ、答えの数も5つまで", D(await put(`${t}/lessonResults/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", correct: 2, total: 2, at: now, cat: "bad" })) && D(await put(`${t}/lessonResults/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", correct: 2, total: 2, at: now, ja: [0, 0, 0, 0, 0, 0] })) && D(await put(`${t}/lessonResults/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", correct: 2, total: 2, at: now, note: "x" })));
   ok("クイズの結果：本人、現場リーダー、担当者は読める", A(await get(`${t}/lessonResults/l01_mm1`, "mm")) && A(await get(`${t}/lessonResults/l01_mm1`, "lead")) && A(await get(`${t}/lessonResults/l01_mm1`, "admin")) && A(await list(t, "lessonResults", "mm", ["uid", "mm1"])));
   ok("クイズの結果：日本人スタッフとほかの外国人スタッフは読めない", D(await get(`${t}/lessonResults/l01_mm1`, "ja")) && D(await get(`${t}/lessonResults/l01_mm1`, "mm2")) && D(await list(t, "lessonResults", "mm2")));
   ok("現場リーダーはOJTを記録できる", A(await put(`${t}/ojt/l01_mm1`, "lead", { uid: "mm1", lesson: "l01", level: 2, by: "ld1", at: now })));
@@ -173,7 +249,11 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("ほかの人の呼び名は変えられない", D(await patch(`${t}/members/mm2`, "mm", { nick: "x" })));
   ok("気分は現場リーダーも読めない", D(await get(`${t}/moods/2026-12-06`, "lead")));
   ok("AIの記録は担当者だけが読める。だれも書けない", A(await get(`${t}/aiLogs/l1`, "admin")) && D(await get(`${t}/aiLogs/l1`, "lead")) && D(await get(`${t}/aiLogs/l1`, "ja")) && D(await put(`${t}/aiLogs/l2`, "admin", { kind: "x" })));
-  ok("コードはだれも読めない（サーバーだけ）", D(await get("glbInvites/ABCD-EFGH", "admin")) && D(await get("glbCodes/t1", "admin")));
+  // 無料の形（2026年12月12日）：担当者はアプリで自分のチームのコードを読み、作り直す。入る人は、入れたコード1つだけを読める
+  const nd = (st) => st !== 403;
+  ok("コード：担当者は自分のチームのコードだけ読める。ほかの人は読めない。招待は1つずつだけ読め、一覧は読めない", nd(await get("glbCodes/t1", "admin"))
+    && D(await get("glbCodes/t1", "lead")) && D(await get("glbCodes/t1", "mm")) && D(await get("glbCodes/t1", "other")) && D(await get("glbCodes/t1", "nw"))
+    && nd(await get("glbInvites/ABCD-EFGH", "nw")) && D(await get("glbInvites/abc", "nw")) && D(await list("", "glbInvites", "nw")) && D(await list("", "glbCodes", "admin")));
   // 今のマニュアル（PDF）から作った候補と、そこから作った決まり
   await put(`${t}/imports/i1`, "owner", { name: "客室.pdf", title: "客室", items: [], notes: [], by: "ad1", at: now });
   ok("マニュアルの候補は担当者だけが読める", A(await get(`${t}/imports/i1`, "admin")) && D(await get(`${t}/imports/i1`, "lead")) && D(await get(`${t}/imports/i1`, "ja")) && D(await get(`${t}/imports/i1`, "mm")) && D(await get(`${t}/imports/i1`, "other")));
@@ -181,6 +261,26 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("マニュアルから作った決まり（ファイルの名前とページ）を足せる", A(await put(`${t}/rules/m1`, "admin", { ...rule, tr: {}, by: "ad1", src: "客室マニュアル", page: 3 })));
   ok("ページは数だけ。名前は120字まで", D(await put(`${t}/rules/m2`, "admin", { ...rule, by: "ad1", src: "x", page: "3" })) && D(await put(`${t}/rules/m3`, "admin", { ...rule, by: "ad1", src: "x".repeat(121) })));
   ok("マニュアルから作った言い方（ページつき）を足せる", A(await put(`${t}/phrases/m1`, "admin", { from: "ja", ja: "いらっしゃいませ", tr: {}, checked: {}, by: "ad1", at: now, page: 1 })) && D(await put(`${t}/phrases/m2`, "admin", { from: "ja", ja: "a", tr: {}, checked: {}, by: "ad1", at: now, page: 0 })));
+  // 無料の形（サーバーの関数なし）：役割は members の文書で見る。コードで自分で入る（2026年12月12日）
+  ok("役割は members で見る（クレームがなくても、members があれば読める）", A(await get(`${t}/rules/r1`, "noclaim")));
+  await put("glbInvites/MMMM-1111", "owner", { team: "t1", role: "mm", at: now });
+  ok("コードは1つずつなら読める。一覧は読めない", A(await get("glbInvites/MMMM-1111", "nw")) && D(await list("", "glbInvites", "nw")));
+  const join = async (who, uid, code, role) => {
+    const w = (path, f) => ({ update: { name: `projects/${P}/databases/(default)/documents/${path}`, fields: fields(f) } });
+    const r = await fetch(`${FS}:commit`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${T[who]}` }, body: JSON.stringify({ writes: [w(`${t}/joins/${uid}`, { code, at: now }), w(`${t}/members/${uid}`, { role, nick: "", joinedAt: now })] }) });
+    return r.status;
+  };
+  ok("コードの役割とちがう役割では入れない", D(await join("nw", "new1", "MMMM-1111", "admin")));
+  ok("ほかの人の分は作れない", D(await join("nw", "new2", "MMMM-1111", "mm")));
+  ok("コードで、自分で入れる（コードの役割だけ）", A(await join("nw", "new1", "MMMM-1111", "mm")) && A(await get(`${t}/rules/r1`, "nw")));
+  ok("入ったときのコードは、だれも読めない", D(await get(`${t}/joins/new1`, "admin")) && D(await get(`${t}/joins/new1`, "nw")));
+  ok("ないコードでは入れない", D(await join("nw2", "new2", "ZZZZ-9999", "mm")));
+  ok("担当者はコードを作れる。担当者でない人は作れない", A(await put("glbInvites/NEWA-0001", "admin", { team: "t1", role: "ja", at: now })) && D(await put("glbInvites/NEWA-0002", "lead", { team: "t1", role: "ja", at: now })) && D(await put("glbInvites/NEWA-0003", "other", { team: "t1", role: "admin", at: now })));
+  ok("今のコードの一覧は担当者だけ", A(await put("glbCodes/t1", "admin", { mm: "MMMM-1111", ja: "NEWA-0001", leader: "NEWA-0001", admin: "ABCD-EFGH" })) && A(await get("glbCodes/t1", "admin")) && D(await get("glbCodes/t1", "lead")));
+  ok("担当者は自分のチームのコードを消せる", A(await del("glbInvites/NEWA-0001", "admin")) && D(await del("glbInvites/MMMM-1111", "other")));
+  ok("自分のチームの印は本人だけ", A(await put("glbUsers/new1", "nw", { team: "t1" })) && D(await get("glbUsers/new1", "nw2")) && D(await put("glbUsers/new1", "nw", { team: "t1", role: "admin" })));
+  ok("自分の members は消せる（ほかのチームに入り直すとき）。ほかの人のは消せない", D(await del(`${t}/members/mm2`, "nw")) && A(await del(`${t}/members/new1`, "nw")));
+
   // PDFの置き場所（Cloud Storage）：担当者が自分の場所にだけ、PDFだけを置ける。だれも読めない
   const ST = `${H}:9199/v0/b/${P}.appspot.com/o`;
   const up = async (who, path, type = "application/pdf") => (await fetch(`${ST}?name=${encodeURIComponent(path)}`, { method: "POST", headers: { "Content-Type": type, Authorization: `Bearer ${T[who]}` }, body: Buffer.from("%PDF-1.4 test") })).status;

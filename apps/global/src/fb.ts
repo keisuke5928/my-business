@@ -4,9 +4,12 @@ import { connectAuthEmulator, getAuth } from "firebase/auth";
 import { connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 import { connectStorageEmulator, getStorage } from "firebase/storage";
+import { asHere } from "./lib/testRole";
 
 declare const __FB__: { config: Record<string, string>; emulator: { host: string; auth: number; firestore: number; functions: number; storage?: number } | null };
-export const app = initializeApp(__FB__.config);
+// テスト用チームで役割を切り替えるときは、役割ごとに別のアプリの名前にして、名前のないログインを分けて覚える（testRole.ts）
+const as = asHere();
+export const app = as ? initializeApp(__FB__.config, `ippo-as-${as}`) : initializeApp(__FB__.config);
 export const auth = getAuth(app);
 export const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 export const fn = getFunctions(app, "asia-northeast1");

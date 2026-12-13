@@ -2,11 +2,13 @@
 //   外国人スタッフ：今月の4問（人数だけ。名前つきは本人が同意したときだけ）、はじめてから何日目か、面談の予定と記録
 //   担当者：今日やること、コンディションの人数と声かけ例、スタッフ（入社日、時期、面談）、見た記録
 //   現場リーダー：今日やること（指示、クイズ、OJT）。コンディションと面談は見ない
+import { briefAlerts, briefToday } from "./brief";
+import { fixInbox } from "./fixes";
 import { addDoc, setDoc, updateDoc } from "firebase/firestore";
 import { call } from "../fb";
-import { S, col, mmMembers, ref, rerender, readOf, type Member, type Retired } from "../state";
+import { S, col, mmMembers, recipientsOf, ref, rerender, readOf, type Member, type Retired } from "../state";
 import { REASONS, REASON_JA } from "../lib/retire";
-import { fmtDate, h, sheet, toast } from "../ui";
+import { fmtDate, h, sheet, toast, tip, fold } from "../ui";
 import { busy, toastBi } from "../common";
 import { bi, btnBi, plain, t, textBi, tl, type Bi } from "../i18n";
 import { jstDay, monthOf } from "../lib/team";
@@ -14,7 +16,8 @@ import { STEPS, addDays, dayNo, daysUntil, inYearly, dueInterviews, isDate, next
 import program from "../../config/program.json";
 import rem from "../../config/reminders.json";
 import { staffReports } from "./report";
-import lessons from "../../config/lessons.json";
+import { ALL_LESSONS } from "../innPack";
+import { SERVER } from "../plan";
 
 export const NOT_EVAL = program.notEval;
 const today = () => jstDay(Date.now());
@@ -28,7 +31,7 @@ export const logView = (what: string, target: string): void => { void addDoc(col
 
 // ---------- 外国人スタッフ ----------
 const draft = { uid: "", a: [0, 0, 0, 0], talk: false };
-export const condOpen = (): boolean => S.role === "mm" && !S.conds.some((c) => c.month === monthOf(Date.now()));
+export const condOpen = (): boolean => SERVER && S.role === "mm" && !S.conds.some((c) => c.month === monthOf(Date.now()));
 export function mmCondCard(): HTMLElement {
   if (draft.uid !== S.uid) { draft.uid = S.uid; draft.a = [0, 0, 0, 0]; draft.talk = false; }
   const done = S.conds.find((c) => c.month === monthOf(Date.now())), faces = tl("moods");
@@ -49,10 +52,10 @@ export function mmCondCard(): HTMLElement {
           h("span", { class: "face" }, ["😊", "😐", "😞"][j]), bi(f)); }))))),
     h("label", { class: "check" }, h("input", { type: "checkbox", id: "condtalk", checked: draft.talk, onchange: (e: Event) => { draft.talk = (e.target as HTMLInputElement).checked; } }), bi(t("condTalk"))),
     send];
-  return h("section", { class: "card", id: "cond" }, h("h2", null, bi(t("condTitle"))),
+  return fold("cond", h("span", null, bi(t("condTitle")), done ? null : h("i", { class: "dot", "aria-label": "まだ" })), false,
     done ? [h("p", { class: "ok", id: "conddone" }, bi(t("condDone"))), done.low || done.talk || done.worse ? h("p", { class: "warnbox" }, bi(t("condLow"))) : null] : form(),
     h("label", { class: "check" }, name, bi(t("condName"))),
-    h("p", { class: "sub" }, textBi(t("condPrivacy"))));
+    tip(bi(t("condPrivacy"))));
 }
 export function mmStageCard(): HTMLElement | null {
   const sd = S.me?.startDate, d = today(), next = nextInterview(S.interviews, d), notes = S.interviews.filter((v) => v.done && v.note);
@@ -82,7 +85,8 @@ export function adminTodo(): HTMLElement {
   if (nc) items.push(li(`新しい相談が ${nc}件 あります。`, goTab("consults"), "hot"));
   const cur = S.condStats.find((s) => s.month === monthOf(Date.now()));
   if (cur?.follow) items.push(li(`今月のコンディションで、支えが要りそうな人が ${cur.follow}人 います。だれかは分かりません。下の声かけ例を使ってください。`, () => document.getElementById("condadmin")?.scrollIntoView(), "hot"));
-  for (const { m, due } of staffDue()) for (const x of due) items.push(li(`${who(m)}：${x.title}の面談（${x.date}ごろ）${x.planned ? `。予定 ${x.planned}` : x.overdue ? "。予定がまだです" : ""}`, () => staffSheet(m), x.overdue ? "hot" : ""));
+  // 面談は1人1行。いちばん新しい時期だけ出し、前の時期は数だけ（長い一覧にしない）
+  for (const { m, due } of staffDue()) { const x = due[due.length - 1], more = due.length - 1; items.push(li(`${who(m)}：${x.title}の面談（${x.date}ごろ）${x.planned ? `。予定 ${x.planned}` : x.overdue ? "。予定がまだです" : ""}${more ? `（前の時期の面談も ${more}つ、まだです）` : ""}`, () => staffSheet(m), due.some((y) => y.overdue) ? "hot" : "")); }
   for (const v of S.interviews.filter((v) => !v.done && v.step < 0 && v.date >= d && v.date <= addDays(d, 7))) items.push(li(`${who(member(v.uid))}：面談の予定 ${v.date}`, () => { const m = member(v.uid); if (m) staffSheet(m); }));
   // 住民税が給料から引かれ始める見込みの人（4月〜7月）。金額は出さない
   for (const m of mmMembers().filter((m) => taxNoticeOn(m.startDate, d))) items.push(li(`${who(m)}：${taxStartYear(m.startDate!)}年6月ごろから住民税が引かれ始める見込みです。手取りが減ることを、前もって伝えてください（金額は役所の通知で確かめる）。`, () => staffSheet(m)));
@@ -101,7 +105,7 @@ export function adminTodo(): HTMLElement {
 // 送って1日たっても、あて先のだれかが読んでいない指示（by を指定すると、その人が送ったものだけ）
 function unreadInstrs(by: string | null) {
   const old = Date.now() - 86400000;
-  return S.instrs.filter((i) => (!by || i.by === by) && i.at < old).map((i) => ({ i, n: (i.to === "all" ? mmMembers() : mmMembers().filter((m) => m.id === i.to)).filter((m) => !readOf(i.id, m.id)?.seenAt).length })).filter((x) => x.n > 0);
+  return S.instrs.filter((i) => (!by || i.by === by) && i.at < old).map((i) => ({ i, n: recipientsOf(i).filter((u) => mmMembers().some((m) => m.id === u) && !readOf(i.id, u)?.seenAt).length })).filter((x) => x.n > 0);
 }
 
 // ---------- 担当者：コンディション（人数だけ） ----------
@@ -109,6 +113,7 @@ let named: { owner?: string; month: string; list: { uid: string; nick: string; t
 // 担当者の画面での、4問の短い呼び名（問いの文は lang/ja.json の condQs）
 const QJ = ["仕事", "体とねむり", "職場の人との関係", "生活（食事、住む所、お金）"], LV = ["", "よくない", "ふつう", "よい"];
 export function adminCond(): HTMLElement {
+  if (!SERVER) return h("div", null); // 無料の形：月1回のコンディションはサーバーが要るので出さない
   const month = monthOf(Date.now()), last = S.condStats.slice(-3).reverse(), cur = S.condStats.find((s) => s.month === month);
   const btn = h("button", { class: "btn ghost", id: "condnamed", onclick: async () => {
     if (!confirm("本人が「名前つきで見せていい」を選んだ人と、「話したい」を選んだ人だけが出ます。見た記録が残ります。開きますか？")) return;
@@ -116,15 +121,15 @@ export function adminCond(): HTMLElement {
     try { named = { ...(await call<unknown, NonNullable<typeof named>>("glbCondNamed", { team: S.team, month })), owner: S.uid }; rerender(); } catch (e) { toast("読めませんでした"); busy(btn, false); }
   } }, "名前を見る（同意した人だけ）");
   return h("section", { class: "card", id: "condadmin" }, h("h2", null, "月1回のコンディション（人数だけ）"),
-    h("p", { class: "sub" }, `外国人スタッフ ${mmMembers().length}人のうち、今月答えた人 ${cur?.answered || 0}人。${NOT_EVAL}`),
+    tip(`外国人スタッフ ${mmMembers().length}人のうち、今月答えた人 ${cur?.answered || 0}人。${NOT_EVAL}`),
     last.length ? h("table", { class: "moodtable" }, h("tr", null, h("th", null, "月"), h("th", null, "答えた"), h("th", null, "よくない"), h("th", null, "下がった"), h("th", null, "話したい")),
       last.map((s) => h("tr", null, h("td", null, s.month.slice(5) + "月"), h("td", null, String(s.answered)), h("td", { class: s.low ? "low" : "" }, String(s.low)), h("td", { class: s.worse ? "low" : "" }, String(s.worse)), h("td", { class: s.talk ? "low" : "" }, String(s.talk)))))
       : h("p", { class: "empty" }, "まだありません。"),
-    h("p", { class: "sub" }, "「よくない」は、4問のどれかに「よくない」がある人。「下がった」は、先月より合計が2以上下がった人。"),
+    tip("「よくない」は、4問のどれかに「よくない」がある人。「下がった」は、先月より合計が2以上下がった人。"),
     cur ? h("h3", null, "今月、問いごとの「よくない」の人数") : null,
     cur ? h("ol", { class: "bars" }, QJ.map((q, i) => { const n = ((cur as unknown as Record<string, number[]>)[`q${i + 1}`] || [0, 0, 0])[0];
       return h("li", null, h("span", { class: "lbl" }, q), h("span", { class: "bar" }, h("i", { style: `width:${cur.answered ? (n / cur.answered) * 100 : 0}%` })), h("span", { class: "num" }, `${n}/${cur.answered}`)); })) : null,
-    h("h3", null, "声かけの例（みんなに）"), h("ol", { class: "plain" }, program.talkTips.map((x) => h("li", null, x))),
+    h("details", null, h("summary", null, "声かけの例"), h("ol", { class: "plain" }, program.talkTips.map((x) => h("li", null, x)))),
     named && named.month === month && named.owner === S.uid ? h("div", { id: "namedlist" }, named.list.length ? h("ul", { class: "cards" }, named.list.map((x) => h("li", { class: "card small" },
       h("div", { class: "row wrap" }, h("b", null, x.nick || who(member(x.uid))), x.talk ? h("span", { class: "tag danger" }, "話したい") : null, x.worse ? h("span", { class: "tag warn" }, "先月より下がった") : null),
       x.a ? h("ol", { class: "plain small" }, x.a.map((v, i) => h("li", { class: v === 1 ? "low" : "" }, `${QJ[i]}：${LV[v]}`))) : h("p", { class: "sub" }, "答えは見せない設定です。話したいことがあるようです。"))))
@@ -135,7 +140,7 @@ export function adminCond(): HTMLElement {
 export function adminStaff(): HTMLElement {
   const d = today(), mm = mmMembers();
   return h("section", { class: "card", id: "staff" }, h("h2", null, "スタッフ（入社90日・1年目）"),
-    h("p", { class: "sub" }, "入社日を入れると、時期ごとにすることと、面談の時期が出ます。"),
+    tip("入社日を入れると、時期ごとにすることと、面談の時期が出ます。"),
     mm.length ? h("ul", { class: "cards" }, mm.map((m) => { const sd = isDate(m.startDate) ? m.startDate : "", k = sd ? stepIndex(sd, d) : -1, nx = nextInterview(S.interviews.filter((v) => v.uid === m.id), d);
       return h("li", { class: "card small staffrow", "data-staff": m.id, onclick: () => staffSheet(m) },
         h("b", null, who(m)), h("span", { class: "sub" }, sd ? `入社 ${sd}　${dayNo(sd, d)}日目${k >= 0 ? `（${STEPS[k].title}）` : ""}` : "入社日なし"),
@@ -168,8 +173,8 @@ export function staffSheet(m: Member, log = true): void {
       h("button", { class: "btn", id: "ivadd", onclick: async () => {
         if (!isDate(date.value)) { toast("日付を入れてください"); return; }
         try { await addDoc(col("interviews"), { uid: m.id, step: Number(step.value), date: date.value, done: false, note: "", by: S.uid, at: Date.now() }); toast("予定に入れました"); reopen(); } catch (e) { toast("保存できませんでした"); } } }, "面談の予定に入れる"),
-      h("p", { class: "sub" }, `面談の記録は、本人も読めます。現場リーダーと日本人スタッフは読めません。${NOT_EVAL}`),
-      h("button", { class: "btn ghost wide", id: "retire", onclick: () => { close(); retireSheet(m); } }, "退職にする"),
+      tip(`面談の記録は、本人も読めます。現場リーダーと日本人スタッフは読めません。${NOT_EVAL}`),
+      SERVER ? h("button", { class: "btn ghost wide", id: "retire", onclick: () => { close(); retireSheet(m); } }, "退職にする") : null,
       h("button", { class: "btn ghost wide", onclick: close }, "閉じる"));
   });
 }
@@ -195,18 +200,19 @@ function retireSheet(m: Member): void {
         h("li", null, "もとに戻せません。")),
       h("label", { class: "field" }, h("span", null, "退職日"), date),
       h("label", { class: "field" }, h("span", null, "退職の理由（いちばん近いもの）"), rs),
-      h("p", { class: "sub" }, "理由は、次の受け入れをよくするために使います。評価には使いません。"),
+      tip("理由は、次の受け入れをよくするために使います。評価には使いません。"),
       go, h("button", { class: "btn ghost wide", onclick: close }, "やめる"));
   });
 }
 const CATJ: Record<string, string> = { work: "仕事", people: "職場の人", life: "生活", money: "お金、税金", visa: "ビザ、在留", body: "体、こころ", other: "そのほか" };
 const HRJ = ["終わった", "手伝って", "わからない", "遅れる", "問題があった", "物が足りない"];
-const lessonTitle = (id: string) => lessons.lessons.find((l) => l.id === id)?.title || id;
+const lessonTitle = (id: string) => ALL_LESSONS.find((l) => l.id === id)?.title || id;
 const mo = (m: number | null) => (m === null ? "入社日なし" : `${m + 1}か月目`);
-export function adminRetired(): HTMLElement {
+export function adminRetired(): HTMLElement | null {
   const list = [...S.retired].sort((a, b) => b.at - a.at);
+  if (!list.length) return null; // まだいないときは出さない（「今日」の画面を短くするため）
   return h("section", { class: "card", id: "retired" }, h("h2", null, `退職者（${list.length}人）`),
-    h("p", { class: "sub" }, "名前を外して残しています。辞めた時期や、つまずいたところを、次の受け入れに役立ててください。評価には使いません。"),
+    tip("名前を外して残しています。辞めた時期や、つまずいたところを、次の受け入れに役立ててください。評価には使いません。"),
     list.length ? h("ul", { class: "cards" }, list.map((r) => h("li", null, h("button", { class: "card small rcard", "data-retired": r.id, onclick: () => retiredSheet(r) },
       h("b", null, r.label), h("span", { class: "sub" }, `${r.startMonth || "入社日なし"} 〜 ${r.leftMonth}${r.months !== null ? `（${r.months}か月）` : ""}`), h("span", { class: "sub" }, REASON_JA[r.reason] || "")))))
       : h("p", { class: "empty" }, "まだいません。"));
@@ -221,15 +227,15 @@ function retiredSheet(r: Retired): void {
     h("h3", null, "相談の種類（名前を出して送った相談だけ）"), ol(r.consults.map((c) => `${mo(c.m)}：${CATJ[c.cat] || "種類なし"}${c.crisis ? "（急ぎ）" : ""}`)),
     h("h3", null, "面談の記録（名前と数字は外してあります）"), ol(r.interviews.map((v) => `${mo(v.m)}：${v.note || (v.done ? "記録なし" : "予定のまま")}`)),
     h("h3", null, "報連相の数"), h("p", { class: "small" }, r.reports.map((n, i) => `${HRJ[i]} ${n}`).join("、")),
-    h("p", { class: "sub" }, "機械で名前と数字を外しています。残っている言葉があれば、担当者が気をつけて扱ってください。"),
+    tip("機械で名前と数字を外しています。残っている言葉があれば、担当者が気をつけて扱ってください。"),
     h("button", { class: "btn ghost wide", onclick: close }, "閉じる")));
 }
 
 // ---------- 担当者：見た記録 ----------
 const WHAT: Record<string, string> = { condition: "名前つきのコンディション", interview: "スタッフの面談の記録", consults: "相談", retired: "退職者の記録" };
-export function adminAccess(): HTMLElement {
-  return h("section", { class: "card", id: "access" }, h("h2", null, "見た記録（新しい順）"),
-    h("p", { class: "sub" }, "相談、名前つきのコンディション、面談の記録、退職者の記録を、だれがいつ開いたか（退職にしたことも）の記録です。消せません。"),
+export function adminAccess(cls = "card"): HTMLElement {
+  return h("section", { class: cls, id: "access" }, h("h2", null, "見た記録（新しい順）"),
+    tip("相談、名前つきのコンディション、面談の記録、退職者の記録を、だれがいつ開いたか（退職にしたことも）の記録です。消せません。"),
     S.accessLogs.length ? h("ol", { class: "plain small" }, S.accessLogs.map((l) => h("li", null, `${fmtDate(l.at)} ${new Date(l.at).toTimeString().slice(0, 5)}　${S.members.find((x) => x.id === l.by)?.nick || "担当者"}が${l.what === "retire" ? `外国人スタッフを退職にしました（${l.target}）` : `「${WHAT[l.what] || l.what}」${l.what === "interview" ? `（${who(member(l.target))}）` : l.what === "condition" ? `（${l.target}）` : l.what === "retired" ? `（${S.retired.find((r) => r.id === l.target)?.label || ""}）` : ""}を開きました`}`)))
       : h("p", { class: "empty" }, "まだありません。"));
 }
@@ -237,17 +243,15 @@ export function adminAccess(): HTMLElement {
 // ---------- 現場リーダー：今日やること ----------
 export function leaderToday(): HTMLElement {
   const unread = unreadInstrs(S.uid);
-  const wrong = S.instrs.filter((i) => i.by === S.uid && i.quiz.length).map((i) => ({ i, n: S.instrReads.filter((r) => r.instr === i.id && typeof r.total === "number" && (r.correct || 0) < r.total).length })).filter((x) => x.n);
-  const L = lessons.lessons.length;
+  const L = ALL_LESSONS.length;
   const ojt = mmMembers().map((m) => ({ m, n: S.ojt.filter((o) => o.uid === m.id && o.level === 3).length })).sort((a, b) => a.n - b.n);
   const short = (s: string) => { const p = plain(s).replace(/\s+/g, " "); return p.length > 30 ? p.slice(0, 30) + "…" : p; };
-  return h("div", { class: "view" }, h("h1", null, "今日やること"), staffReports(),
+  return h("div", { class: "view" }, h("h1", null, "今日やること"), briefAlerts(), briefToday(goTab("instr")), fixInbox(), staffReports(),
     h("section", { class: "card", id: "ltodo" }, h("h2", null, "指示"),
-      unread.length || wrong.length ? h("ol", { class: "plain todo" },
-        unread.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("instr") }, `「${short(x.i.easy || x.i.ja)}」まだ読んでいない人が ${x.n}人。直接、声をかけてください。`))),
-        wrong.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("instr") }, `「${short(x.i.easy || x.i.ja)}」クイズをまちがえた人が ${x.n}人。言い方を変えて、もう一度伝えてみてください。`))))
+      unread.length ? h("ol", { class: "plain todo" },
+        unread.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("instr") }, `「${short(x.i.easy || x.i.ja)}」まだ読んでいない人が ${x.n}人。直接、声をかけてください。`))))
         : h("p", { class: "empty" }, "読まれていない指示は、ありません。")),
     h("section", { class: "card" }, h("h2", null, "OJT（1人でできた教材の数）"),
       ojt.length ? h("ol", { class: "plain" }, ojt.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("learn") }, `${who(x.m)}：${x.n} / ${L}`)))) : h("p", { class: "empty" }, "まだ外国人スタッフがいません。")),
-    h("p", { class: "sub" }, `${NOT_EVAL}コンディション、相談、面談は、担当者だけが見ます。`));
+    tip(`${NOT_EVAL}コンディション、相談、面談は、担当者だけが見ます。`));
 }

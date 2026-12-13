@@ -125,12 +125,18 @@ service cloud.firestore {
     }
 
     // ---------- 外国人スタッフ版（apps/global）----------
-    // 役割はカスタムクレームの gteam（チーム）と grole（mm：外国人スタッフ、ja：日本人スタッフ、leader：現場リーダー、admin：支配人・人事・教育担当）。
+    // 役割は teams/{t}/members/{uid} の role（mm：外国人スタッフ、ja：日本人スタッフ、leader：現場リーダー、admin：支配人・人事・教育担当）。
+    // 無料の形（サーバーの関数なし）でも動くように、カスタムクレームではなく members の文書で見る（2026年12月12日）。
     // チームを抜けた人は members がないので、何も読めない。運営者もチームの中身は読まない。
-    // コード（glbInvites、glbCodes）と回数（glbUsage）は、サーバーだけ。
+    // コード（glbInvites、glbCodes）は担当者が作る。コードの一覧は読めない（1つずつ、コードを知っている人だけ）。
     // 訳（tr）は言葉ごと。「確認済み」（checked）も言葉ごとで、付けられるのは担当者だけ。
-    function gIn(t) { return signedIn() && request.auth.token.get('gteam', '') == t && exists(/databases/$(database)/documents/teams/$(t)/members/$(request.auth.uid)); }
-    function gRole(t, roles) { return gIn(t) && request.auth.token.get('grole', '') in roles; }
+    function gMem(t) { return /databases/$(database)/documents/teams/$(t)/members/$(request.auth.uid); }
+    function gIn(t) { return signedIn() && exists(gMem(t)); }
+    function gRole(t, roles) { return gIn(t) && get(gMem(t)).data.role in roles; }
+    function gInv(c) { return get(/databases/$(database)/documents/glbInvites/$(c)).data; }
+    function gCodeOk(c) { return c is string && c.matches('^[A-Z0-9]{4}-[A-Z0-9]{4}$'); }
+    // コードで入る：joins に使ったコードを書き、同じ書き込みで members を作る。役割はコードの役割と同じだけ
+    function gJoinOk(t, uid) { let j = getAfter(/databases/$(database)/documents/teams/$(t)/joins/$(uid)).data; return uid == request.auth.uid && gCodeOk(j.code) && gInv(j.code).team == t && gInv(j.code).role == request.resource.data.role; }
     function gSide(t) { return gRole(t, ['ja', 'leader', 'admin']); }
     function mine() { return request.resource.data.by == request.auth.uid; }
     function gInstr(t, i) { return get(/databases/$(database)/documents/teams/$(t)/instructions/$(i)).data; }
@@ -138,12 +144,61 @@ service cloud.firestore {
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function noChecks() { return request.resource.data.checked is map && request.resource.data.checked.size() == 0; }
     function trOk() { return request.resource.data.tr is map && request.resource.data.tr.size() <= 12; }
+    // アレルギーの話題（lib/danger.ts の allergy と同じ言葉）。みんなで育てるマニュアル（23章2）で、担当者だけが直せる
+    function allergy(s) { return s.matches('.*(アレルギー|アレルゲン|卵|そば|蕎麦|えび|エビ|海老|かに|カニ|蟹|小麦|乳製品|落花生|ピーナッツ|除去食).*'); }
+    function itemOk() { let d = request.resource.data; return d.ja is string && d.ja.size() > 0 && d.ja.size() <= 30 && d.places is list && d.places.size() <= 40 && trOk(); }
     function srcOk() { let d = request.resource.data; return (!('src' in d) || (d.src is string && d.src.size() <= 120)) && (!('page' in d) || (d.page is int && d.page > 0 && d.page < 10000)); }
+    // コード：だれでも1つずつなら読める（入るときに確かめる）。一覧は読めない。作る・消すのはそのチームの担当者
+    // 無料の形の運営者（24章）：書くのは運営者のパソコンの scripts/op-add.mjs だけ（アプリからは書けない）。読めるのは本人だけ
+    function isOp() { return signedIn() && (isOperator() || exists(/databases/$(database)/documents/glbOps/$(request.auth.uid))); }
+    match /glbOps/{uid} {
+      allow get: if signedIn() && uid == request.auth.uid;
+    }
+    // 施設ごとのまとめ（24章、25章）：名前は入れない。数だけ。読めるのは運営者だけ（運営者はチームの中身を読めない）。
+    // 書くのはその宿の担当者（数のキーだけ。名前とお試しはチームの文書と同じ値）。lastAt（最後に使った時刻）だけは、チームのだれでも直せる
+    function nowNear(x) { return x is int && x > request.time.toMillis() - 600000 && x < request.time.toMillis() + 600000; }
+    function cnt(x) { return x is int && x >= 0 && x <= 1000; }
+    function statsOk(t) {
+      let d = request.resource.data;
+      let tm = get(/databases/$(database)/documents/teams/$(t)).data;
+      return d.keys().hasOnly(['name', 'mm', 'ja', 'leader', 'admin', 'trialUntil', 'paid', 'lessonPct', 'okN', 'okTotal', 'unsure', 'lastAt', 'at'])
+        && d.keys().hasAll(['name', 'mm', 'ja', 'leader', 'admin', 'trialUntil', 'paid', 'lessonPct', 'okN', 'okTotal', 'unsure', 'lastAt', 'at'])
+        && d.name == tm.get('name', '') && d.trialUntil == tm.get('trialUntil', 0) && d.paid == tm.get('paid', false)
+        && cnt(d.mm) && cnt(d.ja) && cnt(d.leader) && cnt(d.admin) && d.lessonPct is int && d.lessonPct >= 0 && d.lessonPct <= 100
+        && d.okN is int && d.okN >= 0 && d.okTotal is int && d.okTotal >= d.okN && d.okTotal <= 100000 && d.unsure is int && d.unsure >= 0 && d.unsure <= 100000
+        && nowNear(d.lastAt) && nowNear(d.at);
+    }
+    match /glbStats/{t} {
+      allow read: if isOp();
+      allow create, update: if gRole(t, ['admin']) && statsOk(t);
+      allow update: if gIn(t) && changed().hasOnly(['lastAt']) && nowNear(request.resource.data.lastAt);
+    }
+    match /glbInvites/{code} {
+      allow get: if signedIn() && gCodeOk(code);
+      allow create: if gCodeOk(code) && onlyKeys(['team', 'role', 'at']) && request.resource.data.role in ['mm', 'ja', 'leader', 'admin']
+        && request.resource.data.at is int && gRole(request.resource.data.team, ['admin']);
+      allow delete: if gRole(resource.data.team, ['admin']);
+    }
+    // チームの今のコード（役割ごと）：そのチームの担当者だけ
+    match /glbCodes/{team} {
+      allow read: if gRole(team, ['admin']);
+      allow write: if gRole(team, ['admin']) && onlyKeys(['mm', 'ja', 'leader', 'admin'])
+        && gCodeOk(request.resource.data.mm) && gCodeOk(request.resource.data.ja) && gCodeOk(request.resource.data.leader) && gCodeOk(request.resource.data.admin);
+    }
+    // 自分が入っているチーム：本人だけ
+    match /glbUsers/{uid} {
+      allow get, delete: if signedIn() && uid == request.auth.uid;
+      allow create, update: if signedIn() && uid == request.auth.uid && onlyKeys(['team']) && request.resource.data.team is string && request.resource.data.team.size() <= 40;
+    }
     match /teams/{t} {
       allow read: if gIn(t);
       match /members/{uid} {
         allow read: if gIn(t);
-        allow update: if (gIn(t) && uid == request.auth.uid && changed().hasOnly(['nick', 'consentAt', 'lang', 'ruby'])
+        allow create: if signedIn() && onlyKeys(['role', 'nick', 'joinedAt']) && request.resource.data.nick == '' && request.resource.data.joinedAt is int && gJoinOk(t, uid);
+        // 自分で抜ける（ほかのチームに入り直すとき）
+        allow delete: if signedIn() && uid == request.auth.uid;
+        allow update: if (signedIn() && changed().hasOnly(['role', 'joinedAt']) && gJoinOk(t, uid))
+          || (gIn(t) && uid == request.auth.uid && changed().hasOnly(['nick', 'consentAt', 'lang', 'ruby'])
           && request.resource.data.nick is string && request.resource.data.nick.size() <= 20
           && (!('lang' in request.resource.data) || (request.resource.data.lang is string && request.resource.data.lang.size() <= 5))
           && (!('ruby' in request.resource.data) || request.resource.data.ruby is bool))
@@ -151,15 +206,67 @@ service cloud.firestore {
           || (gRole(t, ['admin']) && resource.data.role == 'mm' && changed().hasOnly(['startDate'])
             && request.resource.data.startDate is string && request.resource.data.startDate.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$'));
       }
+      // 入ったときのコード：本人が書くだけ。だれも読まない（担当者のコードがほかの人に見えないように）
+      match /joins/{uid} {
+        allow create, update: if signedIn() && uid == request.auth.uid && onlyKeys(['code', 'at']) && gCodeOk(request.resource.data.code)
+          && gInv(request.resource.data.code).team == t;
+      }
       // 決まり：日本の側（日本人スタッフ、現場リーダー、担当者）が足す。直すと、確認済みは外れる
       match /rules/{id} {
         allow read: if gIn(t);
         // src、page：今のマニュアル（PDF）から作ったときの、ファイルの名前とページ
         allow create: if gSide(t) && mine() && onlyKeys(['ja', 'why', 'tr', 'checked', 'by', 'at', 'src', 'page']) && noChecks() && trOk()
           && request.resource.data.ja is string && request.resource.data.ja.size() <= 400 && srcOk();
-        allow update: if (gSide(t) && mine() && changed().hasOnly(['ja', 'why', 'tr', 'checked', 'by', 'at']) && noChecks() && trOk())
+        // 直すのはリーダーと担当者（日本人スタッフは直しを出す。23章2）。chAt＝直した時刻。アレルギーの決まりは担当者だけ
+        allow update: if (gRole(t, ['leader', 'admin']) && mine() && changed().hasOnly(['ja', 'why', 'tr', 'checked', 'by', 'at', 'chAt']) && noChecks() && trOk()
+            && request.resource.data.ja is string && request.resource.data.ja.size() <= 400
+            && (!('chAt' in request.resource.data) || request.resource.data.chAt is int)
+            && (gRole(t, ['admin']) || (!allergy(resource.data.ja) && !allergy(request.resource.data.ja))))
           || (gRole(t, ['admin']) && changed().hasOnly(['checked']) && request.resource.data.checked is map);
         allow delete: if gRole(t, ['admin']);
+      }
+      // 決まりを直す前の形（前の形に戻せるように）。書くのは直したリーダーと担当者
+      match /ruleHist/{id} {
+        allow read: if gSide(t);
+        allow create: if gRole(t, ['leader', 'admin']) && mine() && onlyKeys(['rule', 'ja', 'why', 'by', 'at'])
+          && request.resource.data.rule is string && request.resource.data.ja is string && request.resource.data.ja.size() <= 400
+          && request.resource.data.why is string && request.resource.data.why.size() <= 400 && request.resource.data.at is int;
+      }
+      // みんなで育てるマニュアル（23章2）：直し。だれでも出せる。読めるのは出した本人と、リーダー・担当者。入れる・見送るはリーダーと担当者
+      match /fixes/{id} {
+        allow read: if gIn(t) && (resource.data.by == request.auth.uid || gRole(t, ['leader', 'admin']));
+        allow create: if gIn(t) && mine() && onlyKeys(['target', 'step', 'kind', 'text', 'by', 'at', 'status']) && request.resource.data.status == 'new'
+          && request.resource.data.target is string && request.resource.data.target.matches('^(lesson|rule):[A-Za-z0-9_-]{1,40}$')
+          && request.resource.data.step is int && request.resource.data.step >= -1 && request.resource.data.step < 30
+          && request.resource.data.kind in ['wrong', 'missing', 'unclear']
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 400 && request.resource.data.at is int;
+        allow update: if gRole(t, ['leader', 'admin']) && changed().hasOnly(['status', 'doneBy', 'doneAt'])
+          && request.resource.data.status in ['in', 'no'] && request.resource.data.doneBy == request.auth.uid && request.resource.data.doneAt is int;
+      }
+      // この宿のやり方（教材の下に出る）。入れるのはリーダーと担当者。消さずに off で戻す。配膳（l05）とアレルギーの話題は担当者だけ
+      match /ways/{id} {
+        allow read: if gIn(t);
+        allow create: if gRole(t, ['leader', 'admin']) && mine() && onlyKeys(['lesson', 'step', 'text', 'by', 'at', 'fix', 'from'])
+          && request.resource.data.lesson is string && request.resource.data.lesson.size() <= 20
+          && request.resource.data.step is int && request.resource.data.step >= -1 && request.resource.data.step < 30
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 400 && request.resource.data.at is int
+          && (!('fix' in request.resource.data) || request.resource.data.fix is string) && (!('from' in request.resource.data) || request.resource.data.from is string)
+          && (gRole(t, ['admin']) || (request.resource.data.lesson != 'l05' && !allergy(request.resource.data.text)));
+        allow update: if gRole(t, ['leader', 'admin']) && changed().hasOnly(['off', 'offBy', 'offAt'])
+          && request.resource.data.off == true && request.resource.data.offBy == request.auth.uid && request.resource.data.offAt is int
+          && (gRole(t, ['admin']) || (resource.data.lesson != 'l05' && !allergy(resource.data.text)));
+      }
+      // 手本の動画（23章の機能候補⑤）：YouTube の限定公開の動画のID（11文字）だけを持つ。id は「教材_手順」。
+      // 貼る・入れかえる・外すのはリーダーと担当者（アレルギーの教材 l05 は担当者だけ）
+      match /videos/{id} {
+        allow read: if gIn(t);
+        allow create, update: if gRole(t, ['leader', 'admin']) && mine() && onlyKeys(['lesson', 'step', 'yt', 'by', 'at'])
+          && request.resource.data.lesson is string && request.resource.data.lesson.matches('^[A-Za-z0-9_-]{1,20}$')
+          && request.resource.data.step is int && request.resource.data.step >= 0 && request.resource.data.step < 30
+          && request.resource.data.yt is string && request.resource.data.yt.matches('^[A-Za-z0-9_-]{11}$') && request.resource.data.at is int
+          && id == request.resource.data.lesson + '_' + string(request.resource.data.step)
+          && (gRole(t, ['admin']) || request.resource.data.lesson != 'l05');
+        allow delete: if gRole(t, ['leader', 'admin']) && (gRole(t, ['admin']) || resource.data.lesson != 'l05');
       }
       // マニュアル（PDF）から作った候補：サーバーが作り、担当者だけが読んで、保存したら消す
       match /imports/{id} {
@@ -257,6 +364,12 @@ service cloud.firestore {
       // チームの設定（P0-4）：support＝宿が登録した登録支援機関、payslip＝担当者が確かめた給与明細ガイドの版。チームの人が読む。書くのは担当者
       match /settings/{id} {
         allow read: if gIn(t);
+        // 今日の指示書の設定：宿が足した場所と、確かめ問題をいつも出す人。担当者と現場リーダーが書ける
+        // 前の形の「宿の場所」（places）を減らせるのは担当者だけ。新しく足す場所と仕事は briefItems（23章1の7の21）
+        allow write: if id == 'brief' && gRole(t, ['admin', 'leader']) && mine() && onlyKeys(['places', 'always', 'by', 'at'])
+          && request.resource.data.places is list && request.resource.data.places.size() <= 40
+          && request.resource.data.always is list && request.resource.data.always.size() <= 100 && request.resource.data.at is int
+          && (gRole(t, ['admin']) || (resource == null ? request.resource.data.places.size() == 0 : request.resource.data.places == resource.data.places));
         allow write: if gRole(t, ['admin']) && mine() && (
           (id == 'support' && onlyKeys(['name', 'tel', 'url', 'note', 'by', 'at'])
             && request.resource.data.name is string && request.resource.data.name.size() <= 60
@@ -270,6 +383,21 @@ service cloud.firestore {
             && !request.resource.data.text.matches('[\\s\\S]*(転職|求人|人材紹介)[\\s\\S]*')
             && request.resource.data.url is string && request.resource.data.url.size() <= 300 && (request.resource.data.url == '' || request.resource.data.url.matches('^https://.*'))
             && request.resource.data.tr is map && request.resource.data.tr.size() <= 6 && request.resource.data.at is int));
+      }
+      // 指示書のプルダウンに宿が足す場所と仕事（23章1の7の21）。足すのは担当者と現場リーダー。直す・消す（off）は担当者だけ。
+      // アレルギーにかかわる言葉の項目は担当者だけ。places は仕事を出す場所（空なら全部）。訳（tr）はサーバーの形のときだけ入り、確認は担当者
+      match /briefItems/{id} {
+        allow read: if gIn(t);
+        allow create: if gRole(t, ['admin', 'leader']) && mine() && onlyKeys(['kind', 'ja', 'places', 'tr', 'checked', 'by', 'at'])
+          && request.resource.data.kind in ['place', 'task'] && itemOk() && noChecks() && request.resource.data.at is int
+          && (request.resource.data.kind == 'task' || request.resource.data.places.size() == 0)
+          && (gRole(t, ['admin']) || !allergy(request.resource.data.ja));
+        allow update: if gRole(t, ['admin']) && (
+          (mine() && changed().hasOnly(['ja', 'places', 'tr', 'checked', 'by', 'at']) && itemOk() && noChecks() && request.resource.data.at is int
+            && (resource.data.kind == 'task' || request.resource.data.places.size() == 0))
+          || (mine() && changed().hasOnly(['off', 'by', 'at']) && request.resource.data.off is bool && request.resource.data.at is int)
+          || changed().hasOnly(['checked']) && request.resource.data.checked is map);
+        allow delete: if gRole(t, ['admin']);
       }
       // 報連相（P1-5）：外国人スタッフが決まったボタンで送る（自由な文はない）。読むのは本人と日本の側。日本の側は「見た」だけ付けられる
       match /reports/{id} {
@@ -293,8 +421,19 @@ service cloud.firestore {
       // 指示：日本の側が送る。読めるのは、あて先の外国人スタッフ、送った人、担当者だけ（ほかの外国人スタッフや日本人スタッフは読めない）
       match /instructions/{id} {
         allow read: if gRole(t, ['admin']) || (gIn(t) && resource.data.by == request.auth.uid)
-          || (gRole(t, ['mm']) && (resource.data.to == 'all' || resource.data.to == request.auth.uid));
-        allow create: if gSide(t) && mine() && onlyKeys(['ja', 'easy', 'level', 'tr', 'quiz', 'danger', 'to', 'by', 'at']) && trOk()
+          || (gRole(t, ['mm']) && (resource.data.to == 'all' || resource.data.to == request.auth.uid || request.auth.uid in resource.data.get('toList', [])));
+        // あて先は "all"、1人の uid、または "list"（2〜50人を toList に入れる。23章1の7の15）
+        allow create: if gSide(t) && mine() && onlyKeys(['ja', 'easy', 'level', 'tr', 'quiz', 'danger', 'to', 'by', 'at', 'brief', 'extra', 'toList']) && trOk()
+          && (request.resource.data.to == 'list') == ('toList' in request.resource.data)
+          && (!('toList' in request.resource.data) || (request.resource.data.toList is list && request.resource.data.toList.size() >= 2 && request.resource.data.toList.size() <= 50))
+          // 今日の指示書（23章1）：ひな形の時間・場所・仕事と、書き足しの日本語。確かめ問題は外国人スタッフの端末で作るので、quiz はつけない
+          && (!('brief' in request.resource.data) || (request.resource.data.brief is map && request.resource.data.brief.keys().hasOnly(['task', 'place', 'time', 'day'])
+            && request.resource.data.brief.task is string && request.resource.data.brief.task.size() > 0 && request.resource.data.brief.task.size() <= 20
+            && request.resource.data.brief.place is string && request.resource.data.brief.place.size() > 0 && request.resource.data.brief.place.size() <= 60
+            && request.resource.data.brief.time is string && request.resource.data.brief.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+            && request.resource.data.brief.day is string && request.resource.data.brief.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && request.resource.data.quiz.size() == 0))
+          && (!('extra' in request.resource.data) || (request.resource.data.extra is string && request.resource.data.extra.size() <= 300))
           && request.resource.data.ja is string && request.resource.data.ja.size() <= 1000
           && request.resource.data.easy is string && request.resource.data.easy.size() <= 3000
           && request.resource.data.to is string && request.resource.data.level in ['N5', 'N4', 'N3']
@@ -308,19 +447,33 @@ service cloud.firestore {
           || (gRole(t, ['leader']) && resource.data.sender == request.auth.uid));
         allow create, update: if gRole(t, ['mm']) && request.resource.data.uid == request.auth.uid
           && rid == request.resource.data.instr + '_' + request.auth.uid
-          && onlyKeys(['instr', 'uid', 'sender', 'seenAt', 'okAt', 'picks', 'correct', 'total'])
+          && onlyKeys(['instr', 'uid', 'sender', 'seenAt', 'okAt', 'picks', 'correct', 'total', 'unsureAt', 'firstOk', 'asked', 'missed', 'task', 'place', 'time'])
+          // 今日の指示書：「分からない」を押した時刻、1回目で全部正しかったか、出した問い、その指示の仕事・場所・時間（次に問いを省けるか決めるため）
+          && (!('unsureAt' in request.resource.data) || request.resource.data.unsureAt is int)
+          && (!('firstOk' in request.resource.data) || request.resource.data.firstOk is bool)
+          && (!('asked' in request.resource.data) || (request.resource.data.asked is list && request.resource.data.asked.size() <= 3))
+          && (!('missed' in request.resource.data) || (request.resource.data.missed is list && request.resource.data.missed.size() <= 3))
+          && (!('task' in request.resource.data) || (request.resource.data.task is string && request.resource.data.task.size() <= 20))
+          && (!('place' in request.resource.data) || (request.resource.data.place is string && request.resource.data.place.size() <= 60))
+          && (!('time' in request.resource.data) || (request.resource.data.time is string && request.resource.data.time.size() <= 5))
           && gInstr(t, request.resource.data.instr).by == request.resource.data.sender
-          && gInstr(t, request.resource.data.instr).to in ['all', request.auth.uid];
+          && (gInstr(t, request.resource.data.instr).to in ['all', request.auth.uid]
+            || (gInstr(t, request.resource.data.instr).to == 'list' && request.auth.uid in gInstr(t, request.resource.data.instr).get('toList', [])));
       }
       // 教材のクイズの結果：本人が書く。読めるのは本人、現場リーダー、担当者（日本人スタッフやほかの外国人スタッフは読めない）
       match /lessonResults/{rid} {
         allow read: if gIn(t) && (resource.data.uid == request.auth.uid || gRole(t, ['leader', 'admin']));
         allow create, update: if gIn(t) && request.resource.data.uid == request.auth.uid
           && rid == request.resource.data.lesson + '_' + request.auth.uid
-          && onlyKeys(['uid', 'lesson', 'correct', 'total', 'at'])
+          && onlyKeys(['uid', 'lesson', 'correct', 'total', 'at', 'ja', 'own', 'lang', 'cat'])
           && request.resource.data.lesson is string && request.resource.data.lesson.size() <= 10
           && request.resource.data.total is int && request.resource.data.total <= 5
-          && request.resource.data.correct is int && request.resource.data.correct >= 0 && request.resource.data.correct <= request.resource.data.total;
+          && request.resource.data.correct is int && request.resource.data.correct >= 0 && request.resource.data.correct <= request.resource.data.total
+          // 2回の確かめ：ja（日本語だけ）と own（本人の言葉）の答え、言葉、伝わったかの種類
+          && (!('ja' in request.resource.data) || (request.resource.data.ja is list && request.resource.data.ja.size() <= 5))
+          && (!('own' in request.resource.data) || (request.resource.data.own is list && request.resource.data.own.size() <= 5))
+          && (!('lang' in request.resource.data) || (request.resource.data.lang is string && request.resource.data.lang.size() <= 5))
+          && (!('cat' in request.resource.data) || request.resource.data.cat in ['ok', 'lang', 'work', 'again']);
       }
       // OJT（1見た、2いっしょにやった、3一人でできた）：現場リーダーと担当者が、外国人スタッフの分を書く。読めるのは本人、現場リーダー、担当者
       match /ojt/{rid} {

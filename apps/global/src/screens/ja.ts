@@ -8,11 +8,13 @@ import { easy, ja2x } from "../ai";
 import { dangerKind } from "../lib/danger";
 import { langName, type Easy, type Tr } from "../lib/ai";
 import { S, col, mmMembers, ref, rerender, teamLangs, understoodCount, type Phrase, type Question, type Rule, type TrMap } from "../state";
-import { h, sheet, toast } from "../ui";
+import { h, sheet, toast, tip } from "../ui";
 import { J, busy, showSheet, speakJa } from "../common";
 import { rb, rbPairs } from "../i18n";
 import examples from "../../config/examples.json";
 import guide from "../../config/guide.json";
+import { SERVER } from "../plan";
+import { fixButton, ruleHistList, ruleNeedsAdmin } from "./fixes";
 
 // 言葉ごとの訳と、戻した日本語
 export const backBox = (tr: Record<string, Tr | { text: string; back?: string }>) => h("div", { class: "trans" },
@@ -44,7 +46,8 @@ function ruleItem(r: Rule, n: number): HTMLElement {
       r.src ? h("span", { class: "tag", title: r.src }, `マニュアル${r.page ? ` p.${r.page}` : ""}`) : null),
     h("div", { class: "row wrap" },
       first ? h("button", { class: "btn ghost", onclick: () => showSheet(r.tr[first].text, first, r.ja, "ja") }, "訳を見せる") : null,
-      h("button", { class: "btn ghost", onclick: () => ruleSheet(r) }, "直す"),
+      // みんなで育てるマニュアル（23章2）：日本人スタッフは直しを出し、リーダーか担当者が入れる
+      S.role === "ja" ? fixButton(`rule:${r.id}`, null) : h("button", { class: "btn ghost", "data-edit": r.id, onclick: () => ruleSheet(r) }, "直す"),
       h("button", { class: "btn ghost", "data-trouble": r.id, onclick: () => troubleSheet(r) }, "すれちがいを残す")));
 }
 function questionItem(q: Question): HTMLElement {
@@ -62,7 +65,8 @@ function questionItem(q: Question): HTMLElement {
     h("p", { class: "jbig" }, q.ja || "（訳せませんでした）"), h("p", { class: "sub", lang: q.lang }, q.text, q.lang ? `（${langName(q.lang)}）` : ""),
     danger ? h("p", { class: "warnbox" }, "この質問は、担当者が答えてください。AIは答えを作りません。") : null, ta, go);
 }
-function ruleSheet(edit?: Rule): void {
+// hint：スタッフが出した直し（入れるときに上に出す）。onSaved：保存できたら呼ぶ
+export function ruleSheet(edit?: Rule, opt: { hint?: string; onSaved?: () => void } = {}): void {
   sheet((close) => {
     const langs = teamLangs();
     const ja = h("textarea", { id: "rja", rows: "3", placeholder: "例：仕事が終わったら、終わったことを先輩に言う。", value: edit?.ja || "" });
@@ -70,11 +74,20 @@ function ruleSheet(edit?: Rule): void {
     const out = h("div", { id: "rout" });
     let res: TrMap | null = null;
     const save = h("button", { class: "btn wide", id: "rsave", disabled: true, onclick: async () => {
-      if (!res) return; busy(save, true);
-      const d = { ja: ja.value.trim(), why: why.value.trim(), tr: res, checked: {}, at: edit?.at || Date.now(), by: S.uid };
-      try { edit ? await updateDoc(ref(`rules/${edit.id}`), d) : await addDoc(col("rules"), d); toast("保存しました"); close(); }
+      if (!res && SERVER) return; busy(save, true);
+      if (!ja.value.trim()) { ja.focus(); busy(save, false); return; }
+      if (ruleNeedsAdmin(edit, ja.value)) { toast("アレルギーの決まりは、担当者が直してください"); busy(save, false); return; }
+      const now = Date.now(), changed = !!edit && (edit.ja !== ja.value.trim() || edit.why !== why.value.trim());
+      // 直したら chAt をつける（外国人スタッフに「変わりました」と出す）。前の形は ruleHist に残す
+      const d: Record<string, any> = { ja: ja.value.trim(), why: why.value.trim(), tr: res || (SERVER ? {} : changed ? {} : edit?.tr || {}), checked: {}, at: edit?.at || now, by: S.uid };
+      if (changed) d.chAt = now;
+      try {
+        if (edit && changed) await addDoc(col("ruleHist"), { rule: edit.id, ja: edit.ja, why: edit.why, by: S.uid, at: now });
+        edit ? await updateDoc(ref(`rules/${edit.id}`), d) : await addDoc(col("rules"), d); toast("保存しました"); opt.onSaved?.(); close();
+      }
       catch (e) { toast("保存できませんでした"); busy(save, false); }
     } }, "保存する") as HTMLButtonElement;
+    if (!SERVER) save.disabled = false;
     const tr = h("button", { class: "btn", id: "rtrans", onclick: async () => {
       if (!ja.value.trim()) { ja.focus(); return; } busy(tr, true); out.textContent = "訳しています…";
       try {
@@ -86,7 +99,14 @@ function ruleSheet(edit?: Rule): void {
       } catch (e) { out.textContent = "訳せませんでした。もう一度、押してください。"; }
       busy(tr, false);
     } }, `訳す（${langsLabel(langs)}）`) as HTMLButtonElement;
-    return h("div", null, h("h2", null, edit ? "決まりを直す" : "決まりを足す"), h("p", { class: "sub" }, "1つの決まりに、1つのことだけ書きます。"), ja, why, tr, out, save);
+    // 無料の形：アプリの中では訳さない。日本語で保存し、訳は前もって作ったものを入れる（docs/global-app.md 22章）
+    const hist = edit ? ruleHistList(edit, (a, b) => { ja.value = a; why.value = b; }) : null;
+    return h("div", null, h("h2", null, edit ? "決まりを直す" : "決まりを足す"),
+      opt.hint ? h("p", { class: "warnbox", id: "rhint" }, "スタッフの直し：", opt.hint) : null,
+      edit && ruleNeedsAdmin(edit, edit.ja) ? h("p", { class: "warnbox" }, "アレルギーの決まりです。担当者だけが直せます。") : null,
+      tip("1つの決まりに、1つのことだけ書きます。"), ja, why,
+      edit ? tip("直すと、外国人スタッフに「変わりました」と出て、もう一度「わかった」を押してもらいます。前の形は残ります。") : null, hist,
+      SERVER ? tr : h("p", { class: "sub", id: "rnotr" }, "今の形では、アプリの中で訳しません。やさしい日本語で書いてください。"), out, save);
   });
 }
 function troubleSheet(r: Rule): void {
@@ -124,25 +144,28 @@ export function jaTalk(): HTMLElement {
         h("button", { class: "btn ghost", id: "esave", onclick: async () => { await addDoc(col("phrases"), { from: "ja", ja: r.easy, tr: r.tr, checked: {}, by: S.uid, at: Date.now() }); talkDraft.result = null; talkDraft.text = ""; toast("会話帳に入れました"); } }, "会話帳に入れる"))); };
   if (talkDraft.busy) out.textContent = "直しています…"; else if (talkDraft.result) showEasy(talkDraft.result);
   const go = h("button", { class: "btn", id: "ego", onclick: async () => {
-    const s = ta.value.trim(); if (!s || talkDraft.busy) return; talkDraft.busy = true; busy(go, true); out.textContent = "直しています…";
+    const s = ta.value.trim(); if (!s || talkDraft.busy) return;
+    // 無料の形：アプリの中では直さない・訳さない。書いた日本語のまま会話帳に入れる
+    if (!SERVER) { try { await addDoc(col("phrases"), { from: "ja", ja: s, tr: {}, checked: {}, by: S.uid, at: Date.now() }); talkDraft.text = ""; toast("会話帳に入れました"); rerender(); } catch (e) { toast("保存できませんでした"); } return; }
+    talkDraft.busy = true; busy(go, true); out.textContent = "直しています…";
     try { talkDraft.result = await easy(s, langs); }
     catch (e) { talkDraft.result = null; toast("直せませんでした。もう一度、押してください。"); }
     talkDraft.busy = false; rerender();
-  } }, "やさしい日本語にする") as HTMLButtonElement;
+  } }, SERVER ? "やさしい日本語にする" : "会話帳に入れる") as HTMLButtonElement;
   if (talkDraft.busy) busy(go, true);
   const item = (p: Phrase) => { const first = p.srcLang || Object.keys(p.tr)[0]; const text = p.src && p.srcLang === first ? p.src : p.tr[first]?.text || "";
     return h("li", { class: "card phrase" }, h("p", { class: "jbig" }, p.ja), text ? h("p", { lang: first }, text) : null,
       h("div", { class: "row wrap" }, h("button", { class: "btn ghost", onclick: () => speakJa(p.ja) }, "🔊"), text ? h("button", { class: "btn ghost", onclick: () => showSheet(text, first, p.ja, "ja") }, "見せる") : null,
         uncheckedLangs(p.tr, p.checked).filter((c) => c !== p.srcLang).length ? h("span", { class: "tag warn" }, "訳は未確認") : null)); };
   return h("div", { class: "view" },
-    h("section", { class: "card" }, h("h2", null, "やさしい日本語にする"), h("p", { class: "sub" }, `いつもの言い方を書くと、伝わりやすい言い方と、訳（${langsLabel(langs)}）を出します。`), ta, go, out),
+    h("section", { class: "card" }, h("h2", null, "やさしい日本語にする"), tip(`いつもの言い方を書くと、伝わりやすい言い方と、訳（${langsLabel(langs)}）を出します。`), ta, go, out),
     h("h2", null, "自分が言うこと"), mine.length ? h("ul", { class: "cards" }, mine.map(item)) : h("p", { class: "empty" }, "まだありません。"),
     h("h2", null, "外国人スタッフが言うこと"), theirs.length ? h("ul", { class: "cards" }, theirs.map(item)) : h("p", { class: "empty" }, "まだありません。"));
 }
 
 // ---------- コツ ----------
 export function jaGuide(): HTMLElement {
-  return h("section", { class: "guide", id: "guide" }, h("h2", null, "伝え方のコツ"),
+  return h("details", { class: "guide card fold", id: "guide" }, h("summary", null, "伝え方のコツ"),
     h("ol", { class: "tips" }, guide.tips.map((x) => h("li", { class: "card" }, h("h3", null, x.t), h("p", null, x.d)))),
-    h("p", { class: "sub" }, "国ごとの習慣については、その言葉が分かる人に確かめてから足します。個人差があり、国籍で決めつけないようにします。"));
+    tip("国ごとの習慣については、その言葉が分かる人に確かめてから足します。個人差があり、国籍で決めつけないようにします。"));
 }

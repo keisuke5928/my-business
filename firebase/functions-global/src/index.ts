@@ -73,7 +73,9 @@ export const glbTeamCreate = onCall(async (req) => {
   uidOf(req); need(req.auth!.token.role === "operator", "permission-denied", "運営者だけが作れます");
   const name = str((req.data || {}).name, 40); need(name.length >= 2, "invalid-argument", "チームの名前を入れてください");
   const team = randomBytes(8).toString("hex");
-  await db().doc(`teams/${team}`).set({ name, createdAt: Date.now() });
+  // お試し：最初の30日（26章）。続けると決めたら、運営者が teams/{t} に paid: true を入れる
+  const now = Date.now();
+  await db().doc(`teams/${team}`).set({ name, createdAt: now, trialUntil: now + 30 * 86400000 });
   return { team, codes: await issueCodes(team) };
 });
 export const glbJoin = onCall(async (req) => {
@@ -83,6 +85,14 @@ export const glbJoin = onCall(async (req) => {
   need(inv.exists, "not-found", "コードが合いません");
   const team = String(inv.get("team")), role = String(inv.get("role")) as Role;
   const user = await getAuth().getUser(uid), claims = { ...(user.customClaims || {}) } as Record<string, unknown>;
+  // お試し中（trialUntil があり paid でない）は、外国人スタッフは3人まで（26章、apps/global/src/lib/trial.ts と同じ）
+  if (role === "mm") {
+    const t = (await db().doc(`teams/${team}`).get()).data() || {};
+    if (typeof t.trialUntil === "number" && t.trialUntil > 0 && !t.paid) {
+      const mm = await db().collection(`teams/${team}/members`).where("role", "==", "mm").get();
+      need(mm.docs.some((x) => x.id === uid) || mm.size < 3, "failed-precondition", "trial-full");
+    }
+  }
   // 前のチームを抜ける（1人1チーム）
   if (claims.gteam && claims.gteam !== team) await db().doc(`teams/${claims.gteam}/members/${uid}`).delete();
   await getAuth().setCustomUserClaims(uid, { ...claims, gteam: team, grole: role });

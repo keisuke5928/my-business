@@ -36,7 +36,7 @@ function run(q: CollRef | Query) {
   let rows = store.list(q.path);
   const cons = q.type === "query" ? q.cons : [];
   for (const c of cons) {
-    if (c.kind === "where") rows = rows.filter((r) => { const x = r.data[c.f!] ?? ""; return c.op === "==" ? x === c.v : c.op === ">=" ? (x as number) >= (c.v as number) : c.op === "<=" ? (x as number) <= (c.v as number) : true; });
+    if (c.kind === "where") rows = rows.filter((r) => { const x = r.data[c.f!] ?? ""; return c.op === "==" ? x === c.v : c.op === "array-contains" ? Array.isArray(x) && x.includes(c.v) : c.op === ">=" ? (x as number) >= (c.v as number) : c.op === "<=" ? (x as number) <= (c.v as number) : true; });
     if (c.kind === "orderBy") rows.sort((a, b) => { const x = a.data[c.f!] as number, y = b.data[c.f!] as number; return (x > y ? 1 : x < y ? -1 : 0) * (c.dir === "desc" ? -1 : 1); });
     if (c.kind === "limit") rows = rows.slice(0, c.n);
   }

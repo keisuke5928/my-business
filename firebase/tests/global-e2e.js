@@ -129,10 +129,15 @@ async function callFn(name, token, data) {
     ok("教材が10本ある", (await mm.$$("[data-lesson]")).length === 10);
     await mm.click('[data-lesson="l01"]'); await mm.waitForFunction(() => /စမ်းသပ်/.test(document.querySelector("main").textContent), null, { timeout: 20000 });
     ok("教材が本人の言葉に訳される", true); await shot(mm, "g6-mm-lesson");
-    await mm.click("#lquiz"); await mm.click('[data-choice="1"]'); await mm.click("#quiznext"); await mm.click('[data-choice="0"]'); await mm.click("#quiznext");
+    // 2回の確かめ：1回目は日本語だけ（ここでは「わかりません」を2回）、2回目は本人の言葉で正しく答える → 日本語が課題
+    await mm.click("#lquiz"); await mm.click("#chknext"); await mm.click('[data-choice="dk"]'); await mm.click('[data-choice="dk"]');
+    await mm.click("#chknext"); await mm.click('[data-choice="1"]'); await mm.click("#quiznext"); await mm.click('[data-choice="0"]'); await mm.click("#quiznext");
+    ok("確かめの結果が本人の言葉で出る（日本語が課題、「わかりません」と言えた）", !!(await mm.waitForSelector('#chkres[data-cat="lang"]', { timeout: 10000 })) && /နားမလည်ပါ/.test(await mm.$eval("#chkres", (e) => e.textContent)));
+    await shot(mm, "g6b-mm-check"); await mm.click("#chkclose");
     await mm.waitForFunction(() => /✓ 2\/2/.test(document.querySelector("main").textContent), null, { timeout: 10000 }); ok("教材のクイズの結果が残る", true);
     await ld.click('#nav [data-tab="learn"]'); await ld.waitForSelector("#skillmap [data-cell]", { timeout: 10000 });
-    ok("現場リーダーにスキルマップ（クイズの✓つき）", !!(await ld.waitForSelector('[data-cell$=":l01"] i', { timeout: 10000 })));
+    ok("現場リーダーにスキルマップ（確かめの印つき）", !!(await ld.waitForSelector('[data-cell$=":l01"] i[data-cat="lang"]', { timeout: 10000 })));
+    ok("現場リーダーに「教えるところ」が出る（教材ごと、日本語が課題）", !!(await ld.$('#toteach [data-teach="l01"]')) && /日本語が課題 1人/.test(await ld.$eval("#toteach", (e) => e.textContent))); await shot(ld, "g7a-leader-toteach");
     await ld.click('[data-cell$=":l01"]'); await ld.click('#ojtsheet [data-lv="3"]'); await ld.waitForSelector('[data-cell$=":l01"].lv3', { timeout: 10000 });
     ok("現場リーダーがOJTを記録できる", true); await shot(ld, "g7-leader-skill");
     await mm.click("#lback"); await mm.waitForSelector("#myskills"); await mm.waitForFunction(() => /1 \/ 10/.test(document.querySelector("#myskills").textContent), null, { timeout: 10000 }); ok("本人の「できること」に出る", true);

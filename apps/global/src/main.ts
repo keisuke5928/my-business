@@ -7,6 +7,10 @@
 import "./style.css";
 import { onAuthStateChanged, signInAnonymously } from "firebase/auth";
 import { auth } from "./fb";
+import { SERVER } from "./plan";
+import { isOpFree, readTeamFree } from "./freeteam";
+import { startOpSync } from "./opSync";
+import { testAutoJoin, testBar } from "./testRole";
 import { S, setRerender, stopTeam, watchTeam, type Role } from "./state";
 import { $, h, toast } from "./ui";
 import { TABS_JA } from "./common";
@@ -16,6 +20,9 @@ import { mmRules, mmTalk, mmToday } from "./screens/mm";
 import { jaRules, jaTalk } from "./screens/ja";
 import { adminCheck, adminConsults, adminTeam } from "./screens/admin";
 import { openInstrs, staffInstr } from "./screens/instr";
+import { briefAlertCount } from "./screens/brief";
+import { changedLessonCount, fixCount } from "./screens/fixes";
+import { ruleChanged } from "./lib/fixes";
 import { learnScreen } from "./screens/learn";
 import { condOpen, leaderToday, staffDue } from "./screens/cond";
 import { mmLife, visaAlert } from "./screens/life";
@@ -23,18 +30,24 @@ import { openReports } from "./screens/report";
 import { finishEmailLink, isEmailLink, operatorView, wantsOperator } from "./screens/operator";
 
 const main = $("#main")!, nav = $("#nav")!;
-const TABSET: Record<Role, string[]> = { mm: ["rules", "learn", "talk", "life", "today"], ja: ["rules", "instr", "learn", "talk"], leader: ["today", "rules", "instr", "learn", "talk"], admin: ["team", "rules", "instr", "learn", "talk", "consults", "check"] };
+const TABSET: Record<Role, string[]> = { mm: ["today", "learn", "rules", "talk", "life"], ja: ["rules", "instr", "learn", "talk"], leader: ["today", "rules", "instr", "learn", "talk"], admin: ["team", "rules", "instr", "learn", "talk", ...(SERVER ? ["consults"] : []), "check"] };
 const ICON: Record<string, string> = { learn: "📘", life: "🏠", instr: "📣", rules: "📋", talk: "💬", today: "☀", guide: "💡", team: "☀", consults: "✉", check: "✓" };
 let lastKey = "", watchedUid = "", composing = false, pending = false, linking = false;
+// 外国人スタッフは、まだ「了解」していない指示があれば、開いたときに「今日」（指示）から始める。自分でタブを押したあとは動かさない
+let landedFor = "", tappedFor = "";
 addEventListener("compositionstart", () => { composing = true; }, true);
 addEventListener("compositionend", () => { composing = false; if (pending) { pending = false; render(); } }, true);
 
 async function readClaims(force = false): Promise<void> {
   const u = auth.currentUser; if (!u) return;
   const c = (await u.getIdTokenResult(force)).claims as Record<string, unknown>;
-  S.operator = c.role === "operator";
-  const team = typeof c.gteam === "string" ? c.gteam : "", role = (["mm", "ja", "leader", "admin"].includes(String(c.grole)) ? c.grole : null) as Role | null;
-  if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.reports = []; S.visas = []; S.places = []; S.career = null; S.retired = []; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
+  S.operator = c.role === "operator" || (!SERVER && !u.isAnonymous && (await isOpFree(u.uid)));
+  let team = typeof c.gteam === "string" ? c.gteam : "", role = (["mm", "ja", "leader", "admin"].includes(String(c.grole)) ? c.grole : null) as Role | null;
+  // 無料の形：チームと役割は、自分の印（glbUsers）と members の文書から読む
+  if (!SERVER) ({ team, role } = await readTeamFree(u.uid));
+  // テスト用チームで役割を切り替えて開いたとき、まだ入っていなければ、覚えたコードで入る（testRole.ts）
+  if (!team && (await testAutoJoin())) return readClaims(true);
+  if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.reports = []; S.visas = []; S.places = []; S.career = null; S.retired = []; S.teamInfo = null; S.videos = []; S.briefItems = []; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
   if (!team) S.loaded = true;
   render();
 }
@@ -58,11 +71,12 @@ function body(): HTMLElement {
 }
 function render(): void {
   if (composing) { pending = true; return; }
+  if (S.role === "mm" && S.uid && landedFor !== S.uid && tappedFor !== S.uid && S.tab === "rules" && openInstrs().length) { landedFor = S.uid; S.tab = "today"; }
   // 本人の設定（別の端末で選んだ言葉）を、この端末にも合わせる
   if (S.role === "mm" && S.me?.lang && S.me.lang !== curLang()) setLang(S.me.lang, S.me.ruby ?? true);
   document.documentElement.lang = S.role === "mm" ? curLang() : "ja";
   const a = document.activeElement as HTMLInputElement | null, fid = a && main.contains(a) && a.id ? a.id : "", val = fid ? a!.value : "";
-  main.textContent = ""; main.appendChild(body());
+  main.textContent = ""; const tb = linking || wantsOperator() ? null : testBar(); if (tb) main.appendChild(tb); main.appendChild(body());
   if (fid) { const el = document.getElementById(fid) as HTMLInputElement | null; if (el) { if (!el.value && val) el.value = val; el.focus(); } }
   const key = [S.uid, S.team, S.role, S.me?.consentAt ? 1 : 0, S.tab, wantsOperator() ? "op" : ""].join("/");
   if (key !== lastKey) { lastKey = key; main.querySelector(".view")?.classList.add("enter"); window.scrollTo(0, 0); }
@@ -70,19 +84,21 @@ function render(): void {
   nav.hidden = !ready; nav.textContent = "";
   if (ready) {
     const tabs = TABSET[S.role!]; nav.style.setProperty("--n", String(tabs.length));
-    const badge = (t: string) => t === "today" && S.role === "mm" ? openInstrs().length + (condOpen() ? 1 : 0) + (visaAlert() ? 1 : 0) : t === "team" ? staffDue().reduce((a, x) => a + x.due.length, 0) + openReports().length : t === "today" && S.role === "leader" ? openReports().length : t === "rules" && S.role === "ja" ? S.questions.filter((q) => !q.answerJa).length + openReports().length : t === "rules" && S.role === "mm" ? S.rules.filter((x) => !S.understood[S.uid]?.[x.id]).length : t === "consults" ? S.consults.filter((c) => c.status === "new").length : t === "rules" ? S.questions.filter((q) => !q.answerJa).length : 0;
+    const badge = (t: string) => t === "learn" ? changedLessonCount() : t === "instr" ? briefAlertCount() : t === "today" && S.role === "mm" ? openInstrs().length + (condOpen() ? 1 : 0) + (visaAlert() ? 1 : 0) : t === "team" ? staffDue().reduce((a, x) => a + x.due.length, 0) + openReports().length + fixCount() : t === "today" && S.role === "leader" ? openReports().length + fixCount() : t === "rules" && S.role === "ja" ? S.questions.filter((q) => !q.answerJa).length + openReports().length : t === "rules" && S.role === "mm" ? S.rules.filter((x) => !S.understood[S.uid]?.[x.id] || ruleChanged(x.chAt, S.understood[S.uid]?.[x.id])).length : t === "consults" ? S.consults.filter((c) => c.status === "new").length : t === "rules" ? S.questions.filter((q) => !q.answerJa).length : 0;
     const MMTAB: Record<string, Key> = { life: "tabLife", learn: "tabLearn", rules: "tabRules", talk: "tabTalk", today: "tabToday" };
     tabs.forEach((k) => { const b = badge(k), mmLab = S.role === "mm" ? t(MMTAB[k]) : null;
-      nav.appendChild(h("button", { "data-tab": k, class: S.tab === k ? "on" : "", "aria-current": S.tab === k ? "page" : null, onclick: () => { S.tab = k; render(); } },
+      nav.appendChild(h("button", { "data-tab": k, class: S.tab === k ? "on" : "", "aria-current": S.tab === k ? "page" : null, onclick: () => { tappedFor = S.uid; S.tab = k; render(); } },
         h("span", { class: "ic" }, ICON[k]), mmLab && curLang() !== "ja" ? h("span", { class: "l1", lang: curLang() }, mmLab.l) : null,
         h("span", { class: "ja" }, mmLab ? mmLab.ja.replace(/\{[^}]*\}/g, "") : TABS_JA[k]), b ? h("i", { class: "badge" }, String(b)) : null)); });
   }
   if (__DEMO__) void import("../demo/bar").then((m) => m.demoBar());
 }
 setRerender(render);
+startOpSync();
 // 運営者のメールのリンクで開いたときは、名前のないログインをせずに、リンクでログインする
 if (isEmailLink()) { linking = true; void finishEmailLink().finally(() => { linking = false; void readClaims(true); }); }
 addEventListener("hashchange", () => render());
+document.addEventListener("glb-test", () => render());
 onAuthStateChanged(auth, (u) => {
   if (!u && linking) return;
   if (!u) { void signInAnonymously(auth).catch(() => toast("つながりません。電波を確かめてください。")); return; }

@@ -2,8 +2,9 @@
 import { addDoc, setDoc } from "firebase/firestore";
 import { call } from "../fb";
 import { fill, x2ja } from "../ai";
+import { SERVER } from "../plan";
 import { S, col, mine, ref, rerender, type Phrase, type Rule } from "../state";
-import { h, sheet, toast } from "../ui";
+import { h, sheet, toast, tip, fold } from "../ui";
 import { busy, flagUnclear, notChecked, showSheet, speakJa, toastBi } from "../common";
 import { bi, btnBi, curLang, t, textBi, tl, trOf } from "../i18n";
 import { staffLangBar } from "./start";
@@ -13,6 +14,8 @@ import { taxCard, visaAlert, windowCards } from "./life";
 import { CATS, crisisKind, type CrisisKind } from "../lib/crisis";
 import consultCfg from "../../config/consult.json";
 import { mmReports } from "./report";
+import { fixButton } from "./fixes";
+import { ruleChanged } from "../lib/fixes";
 
 const open = new Set<string>();
 // 本人の言葉の訳がない決まりと言い方があれば、サーバーに足してもらう（言葉ごとに1回）
@@ -31,16 +34,18 @@ const checkedHere = (c: Record<string, boolean>) => isJa() || !!c[curLang()];
 export function mmRules(): HTMLElement {
   ensureFilled();
   const my = mine(), list = [...S.rules].reverse();
-  const fresh = list.filter((r) => !my[r.id]).length;
+  // 直された決まり（chAt が「わかった」より後）は、もう一度読んでもらう
+  const ok = (r: Rule) => !!my[r.id] && !ruleChanged(r.chAt, my[r.id]);
+  const fresh = list.filter((r) => !ok(r)).length;
   return h("div", { class: "view" }, staffLangBar(), mmInstrBanner(() => { S.tab = "today"; rerender(); }),
     h("section", { class: "hero" }, bi(t("welcome"), "lead"), fresh ? h("p", { class: "count" }, `${textBi(t("newMark"))} ${fresh}`) : null),
-    list.length ? h("ul", { class: "cards" }, list.map((r) => ruleItem(r, !!my[r.id]))) : h("p", { class: "empty" }, bi(t("noRules"))));
+    list.length ? h("ul", { class: "cards" }, list.map((r) => ruleItem(r, ok(r), ruleChanged(r.chAt, my[r.id])))) : h("p", { class: "empty" }, bi(t("noRules"))));
 }
-function ruleItem(r: Rule, done: boolean): HTMLElement {
+function ruleItem(r: Rule, done: boolean, changed = false): HTMLElement {
   const qs = S.questions.filter((q) => q.ruleId === r.id), text = trOf(r), why = trOf(r, "why");
   return h("li", { class: `card rule ${done ? "done" : "fresh"}`, "data-rule": r.id },
-    !done ? h("span", { class: "tag new" }, textBi(t("newMark"))) : null,
-    isJa() ? h("p", { class: "jbig" }, r.ja) : [text ? l1(text) : h("p", { class: "sub" }, textBi(t("translating"))), h("p", { class: "ja sub" }, r.ja)],
+    !done ? h("span", { class: "tag new" }, textBi(t(changed ? "changed" : "newMark"))) : null,
+    isJa() ? h("p", { class: "jbig" }, r.ja) : [text ? l1(text) : h("p", { class: "sub" }, textBi(t(SERVER ? "translating" : "wayJa"))), h("p", { class: text ? "ja sub" : "jbig" }, r.ja)],
     !checkedHere(r.checked) ? notChecked() : null,
     open.has(r.id) && r.why ? h("div", { class: "why" }, !isJa() && why ? h("p", { class: "l1", lang: curLang() }, why) : null, h("p", { class: "ja sub" }, r.why)) : null,
     qs.length ? h("ul", { class: "qa" }, qs.map((q) => { const a = q.answerTr?.[curLang()]?.text || (isJa() ? q.answerJa : "") || "";
@@ -51,7 +56,8 @@ function ruleItem(r: Rule, done: boolean): HTMLElement {
       r.why ? btnBi(t("why"), { class: "btn ghost", onclick: () => { open.has(r.id) ? open.delete(r.id) : open.add(r.id); rerender(); } }) : null,
       btnBi(t("ask"), { class: "btn ghost", "data-ask": r.id, onclick: () => askSheet(r) }),
       btnBi(t("show"), { class: "btn ghost", onclick: () => showSheet(r.ja, "ja", text, curLang()) })),
-    h("button", { class: "link small", onclick: () => flagUnclear("rule", r.id) }, textBi(t("unclear"))));
+    h("div", { class: "row wrap" }, fixButton(`rule:${r.id}`, null),
+      h("button", { class: "link small", onclick: () => flagUnclear("rule", r.id) }, textBi(t("unclear")))));
 }
 function askSheet(r: Rule): void {
   sheet((close) => {
@@ -59,7 +65,7 @@ function askSheet(r: Rule): void {
     const send = btnBi(t("send"), { class: "btn wide", id: "qsend", onclick: async () => {
       const text = ta.value.trim(); if (!text) return; busy(send as HTMLButtonElement, true);
       let ja = isJa() ? text : "";
-      if (!ja) { toastBi(t("translating")); try { ja = (await x2ja(text)).ja; } catch (e) { toastBi(t("aiFail")); } }
+      if (!ja && SERVER) { toastBi(t("translating")); try { ja = (await x2ja(text)).ja; } catch (e) { toastBi(t("aiFail")); } }
       try { await addDoc(col("questions"), { ruleId: r.id, text, lang: curLang(), ja, by: S.uid, at: Date.now() }); toastBi(t("sent")); close(); }
       catch (e) { toast("送れませんでした"); busy(send as HTMLButtonElement, false); }
     } });
@@ -87,9 +93,9 @@ export function mmTalk(): HTMLElement {
       h("div", { class: "row" }, h("button", { class: "icon", "aria-label": "音", onclick: (e: Event) => { e.stopPropagation(); speakJa(p.ja); } }, "🔊"), !checkedHere(p.checked) && p.srcLang !== curLang() ? notChecked() : null,
         h("button", { class: "link small", onclick: (e: Event) => { e.stopPropagation(); void flagUnclear("phrase", p.id); } }, textBi(t("unclear"))))); };
   return h("div", { class: "view" }, staffLangBar(),
-    h("h2", null, bi(t("myAsk"))), h("p", { class: "sub" }, textBi(t("tapShow"))),
+    h("h2", null, bi(t("myAsk")), tip(bi(t("tapShow")))),
     h("ul", { class: "cards" }, mineP.map((p) => item(p, true))),
-    h("div", { class: "card add" }, bi(t("addPhrase")), ta, add),
+    SERVER || isJa() ? h("div", { class: "card add" }, bi(t("addPhrase")), ta, add) : null,
     h("h2", null, bi(t("theyAsk"))), h("ul", { class: "cards" }, theirs.map((p) => item(p, false))));
 }
 
@@ -111,7 +117,7 @@ export function mmToday(): HTMLElement {
       h("div", { class: "moods" }, tl("moods").map((m, i) => h("button", { class: `mood m${i + 1}`, "data-mood": String(3 - i), onclick: async () => {
         try { await call("glbCheckin", { team: S.team, level: 3 - i }); toastBi(t("moodThanks")); } catch (e) { toast("送れませんでした"); }
       } }, h("span", { class: "face" }, ["😊", "😐", "😞"][i]), bi(m)))),
-    h("p", { class: "sub" }, textBi(t("moodPrivacy"))));
+    tip(bi(t("moodPrivacy"))));
   const ta = h("textarea", { id: "ctext", rows: "5", lang: curLang(), placeholder: textBi(t("askPlaceholder")) }) as HTMLTextAreaElement;
   ta.value = draft;
   const anon = h("input", { type: "checkbox", id: "anon" }) as HTMLInputElement;
@@ -130,8 +136,9 @@ export function mmToday(): HTMLElement {
   const cats = h("div", { class: "cats", id: "ccats" }, tl("ccats").map((x, i) => btnBi(x, { class: `btn ghost small${ccat === CATS[i] ? " on" : ""}`, "data-ccat": CATS[i], "aria-pressed": ccat === CATS[i] ? "true" : "false", onclick: () => { ccat = ccat === CATS[i] ? "" : CATS[i]; draft = ta.value; rerender(); } })));
   const ids = ccat ? (consultCfg.cats as Record<string, string[]>)[ccat] || [] : [];
   const catWins = ccat && (ids.length || S.support?.name) ? h("div", { id: "catwins" }, h("p", { class: "sub" }, textBi(t("catWins"))), ...windowCards(ids)) : null;
-  return h("div", { class: "view" }, staffLangBar(), mmInstrs(), visaAlert(), mmReports(), mmCondCard(), mmStageCard(), taxCard(), mood,
-    h("section", { class: "card", id: "consult" }, h("h2", null, bi(t("consultTitle"))), bi(t("consultNote"), "sub"),
-      h("p", { class: "small" }, bi(t("catTitle"))), cats, catWins, ta, box, h("label", { class: "check" }, anon, bi(t("anon"))), send),
+  // 無料の形：気分と相談の送信はサーバーが要るので出さない。相談の種類ごとの窓口と、危ない言葉の窓口は出す（AIは使わない）
+  return h("div", { class: "view" }, staffLangBar(), mmInstrs(), visaAlert(), mmReports(), SERVER ? mmCondCard() : null, mmStageCard(), taxCard(), SERVER ? mood : null,
+    fold("consult", bi(t("consultTitle")), !!(draft || ccat || crisis), SERVER ? tip(bi(t("consultNote"))) : null,
+      h("p", { class: "small" }, bi(t("catTitle"))), cats, catWins, ...(SERVER ? [ta, box, h("label", { class: "check" }, anon, bi(t("anon"))), send] : [])),
     h("p", { class: "urgent" }, bi(t("urgent"))));
 }
