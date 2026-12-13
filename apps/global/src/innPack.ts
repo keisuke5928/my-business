@@ -1,5 +1,8 @@
 // 宿ごとの差（宿名、その宿だけの教材、汎用の教材に「この宿では」と書きたすこと、その訳）。
-// 中身はリポジトリに入れない。作るときに INN_PACK=<ファイルのパス> を渡したときだけ入る。渡さなければ空で、汎用版のまま。
+// 中身はリポジトリに入れない。入れ方は2つ：
+//   1. 本番：チームごとに teams/<チーム>/settings/pack に置く（運営者が scripts/team-pack.mjs で入れる。読めるのはそのチームの人だけ。27章の5）
+//   2. 見本版：作るときに INN_PACK=<ファイルのパス> を渡す
+// どちらもなければ空で、汎用版のまま。チームの宿パックがあれば、そちらを使う。
 // 宿ごとの教材の id は "inn-" で始める（汎用の教材と混ざらないように）。訳はどれも未確認として出す。
 import type { LessonSrc, LessonText } from "./lib/ai";
 import base from "../config/lessons.json";
@@ -39,9 +42,24 @@ export function normPack(raw: unknown): InnPack {
   return { inn: isStr(r.inn) ? r.inn.trim().slice(0, 60) : "", checked: r.checked === true, lessons, adds, tr, addsTr };
 }
 
-export const PACK: InnPack = normPack(typeof __INN_PACK__ === "undefined" ? null : __INN_PACK__);
+const BUILT: InnPack = normPack(typeof __INN_PACK__ === "undefined" ? null : __INN_PACK__);
+const join = (p: InnPack): LessonSrc[] => [...p.lessons, ...(base.lessons as LessonSrc[])];
+// 下の2つは、チームの宿パックを読んだら入れかわる（import した側にもそのまま伝わる）
+export let PACK: InnPack = BUILT;
 // 宿ごとの教材を先に、汎用の10本をあとに
-export const ALL_LESSONS: LessonSrc[] = [...PACK.lessons, ...(base.lessons as LessonSrc[])];
+export let ALL_LESSONS: LessonSrc[] = join(BUILT);
+let lastRaw = "";
+// チームの宿パック（teams/<チーム>/settings/pack の中身）を使う。null や形の合わないものなら、作ったときの形（見本版の INN_PACK か空）に戻す。
+// 変わったら true
+export function setTeamPack(raw: unknown): boolean {
+  const key = raw && typeof raw === "object" ? JSON.stringify(raw) : "";
+  if (key === lastRaw) return false;
+  lastRaw = key;
+  const p = normPack(raw);
+  PACK = p.inn && p.lessons.length ? p : BUILT;
+  ALL_LESSONS = join(PACK);
+  return true;
+}
 export const isInnLesson = (id: string): boolean => PACK.lessons.some((l) => l.id === id);
 export function innLessonTr(id: string, lang: string, ver: number): LessonText | null {
   const d = PACK.tr[lang]?.[id];

@@ -3,11 +3,11 @@
 // 読めるのは運営者だけ（glbOps に登録した人）。運営者は、チームの中身（名前、指示書、結果）は読めない。
 export interface OpStats {
   name: string; mm: number; ja: number; leader: number; admin: number;
-  trialUntil: number; paid: boolean; lessonPct: number; okN: number; okTotal: number; unsure: number; lastAt: number; at: number;
+  trialUntil: number; paid: boolean; monitor: boolean; lessonPct: number; okN: number; okTotal: number; unsure: number; lastAt: number; at: number;
 }
-export const STAT_KEYS = ["name", "mm", "ja", "leader", "admin", "trialUntil", "paid", "lessonPct", "okN", "okTotal", "unsure", "lastAt", "at"] as const;
+export const STAT_KEYS = ["name", "mm", "ja", "leader", "admin", "trialUntil", "paid", "monitor", "lessonPct", "okN", "okTotal", "unsure", "lastAt", "at"] as const;
 export interface StatSrc {
-  name: string; trialUntil?: number; paid?: boolean;
+  name: string; trialUntil?: number; paid?: boolean; monitor?: boolean;
   members: { id: string; role: string }[];
   lessons: number; latestOk: number; // 1人1教材の一番新しい確かめで「伝わった」の数（外国人スタッフだけ）
   today: { ok: number; total: number; unsure: number };
@@ -17,7 +17,7 @@ export function makeStats(s: StatSrc, now: number): OpStats {
   const mm = cnt(s.members, "mm"), all = mm * s.lessons;
   return {
     name: s.name.slice(0, 40), mm, ja: cnt(s.members, "ja"), leader: cnt(s.members, "leader"), admin: cnt(s.members, "admin"),
-    trialUntil: typeof s.trialUntil === "number" ? s.trialUntil : 0, paid: !!s.paid,
+    trialUntil: typeof s.trialUntil === "number" ? s.trialUntil : 0, paid: !!s.paid, monitor: !!s.monitor,
     lessonPct: all ? Math.min(100, Math.round((s.latestOk / all) * 100)) : 0,
     okN: s.today.ok, okTotal: s.today.total, unsure: s.today.unsure, lastAt: now, at: now,
   };

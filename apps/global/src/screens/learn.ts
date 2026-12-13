@@ -21,7 +21,6 @@ import { jaGuide } from "./ja";
 import { fixButton, lessonChanged, waysSection } from "./fixes";
 import { stepVideo, videoTools } from "./video";
 
-const LESSONS = ALL_LESSONS; // 宿ごとの教材（INN_PACK）があれば先に並ぶ
 const OJT_JA = ["", "見た", "いっしょにやった", "1人でできた"];
 const OJT_KEY: Key[] = ["notYet", "ojt1", "ojt2", "ojt3"];
 const NOT_EVAL = "クイズとOJTは、教えるためのものです。人の評価や処分には使いません。";
@@ -48,23 +47,23 @@ function ensureTr(l: LessonSrc): void {
 
 export function learnScreen(): HTMLElement {
   if (state.uid !== S.uid) { state.uid = S.uid; state.open = ""; }
-  const l = LESSONS.find((x) => x.id === state.open);
+  const l = ALL_LESSONS.find((x) => x.id === state.open);
   return l ? lessonView(l) : listView();
 }
 
 // ---------- 一覧 ----------
 function listView(): HTMLElement {
   const mm = S.role === "mm", lead = S.role === "leader" || S.role === "admin";
-  const done3 = LESSONS.filter((l) => ojtOf(l.id)?.level === 3).length, quizOk = LESSONS.filter((l) => { const r = resOf(l.id); return r && r.correct === r.total; }).length;
+  const done3 = ALL_LESSONS.filter((l) => ojtOf(l.id)?.level === 3).length, quizOk = ALL_LESSONS.filter((l) => { const r = resOf(l.id); return r && r.correct === r.total; }).length;
   return h("div", { class: "view" }, mm ? staffLangBar() : null,
     h("section", { class: "hero" }, mm ? h("h1", null, bi(t("learnTitle"))) : h("h1", null, "教材"),
       tip(mm ? bi(t("lessonBasic")) : rb(cfg.note)),
       !mm && !cfg.checked ? h("p", { class: "tag warn" }, "中身は確認中です。宿のやり方に合わせて使ってください。") : null),
     mm ? h("section", { class: "card", id: "myskills" }, h("h2", null, bi(t("mySkills"))),
-      h("ol", { class: "bars prog" }, ([[t("ojt3"), done3], [t("check"), quizOk]] as const).map(([k, n]) => h("li", null, h("span", { class: "lbl" }, bi(k)), h("span", { class: "bar" }, h("i", { style: `width:${(n / LESSONS.length) * 100}%` })), h("span", { class: "num" }, `${n}/${LESSONS.length}`))))) : null,
+      h("ol", { class: "bars prog" }, ([[t("ojt3"), done3], [t("check"), quizOk]] as const).map(([k, n]) => h("li", null, h("span", { class: "lbl" }, bi(k)), h("span", { class: "bar" }, h("i", { style: `width:${(n / ALL_LESSONS.length) * 100}%` })), h("span", { class: "num" }, `${n}/${ALL_LESSONS.length}`))))) : null,
     lead ? toTeach() : null,
     lead ? skillMap() : null,
-    h("ul", { class: "cards lessons" }, LESSONS.map((x) => {
+    h("ul", { class: "cards lessons" }, ALL_LESSONS.map((x) => {
       const r = resOf(x.id), o = ojtOf(x.id), tr = trOfLesson(x);
       return h("li", null, h("button", { class: "card lesson", "data-lesson": x.id, onclick: () => { state.open = x.id; rerender(); window.scrollTo(0, 0); } },
         h("span", { class: "licon", "aria-hidden": "true" }, x.icon),
@@ -129,7 +128,7 @@ function catTag(r: LessonResult): HTMLElement {
 // 先輩がアプリを渡すだけで基本は伝わり、伝わっていないところだけが見える。主語は人ではなく教材。
 function toTeach(): HTMLElement {
   const ms = mmMembers(), uids = ms.map((m) => m.id);
-  const rows = LESSONS.map((l, i) => ({ l, i, n: tally(S.lessonRes, l.id, uids) }));
+  const rows = ALL_LESSONS.map((l, i) => ({ l, i, n: tally(S.lessonRes, l.id, uids) }));
   const okN = rows.reduce((a, r) => a + r.n.ok, 0), needN = rows.reduce((a, r) => a + r.n.lang + r.n.work + r.n.again, 0), noneN = rows.reduce((a, r) => a + r.n.none, 0);
   const min = okN * (cfg.teachMin || 0), hours = Math.round(min / 6) / 10;
   const names = (l: LessonSrc, c: Cat) => ms.filter((m) => { const r = resOf(l.id, m.id); return r && catOf(r) === c; }).map((m) => who(m.id)).join("、");
@@ -156,10 +155,10 @@ function skillMap(): HTMLElement {
     tip("マスを押すと、OJTを記録できます（見た → いっしょにやった → 1人でできた）。小さな印は確かめの結果です（✓ 伝わった、日 日本語が課題、仕 やり方が課題、？ もう一度）。", h("p", null, NOT_EVAL)),
     ms.length ? ms.map((m) => h("div", { class: "skill" }, h("p", { class: "sname" }, who(m.id),
       " ", staffLine(m.id)),
-      h("div", { class: "cells" }, LESSONS.map((l, i) => { const o = ojtOf(l.id, m.id), r = resOf(l.id, m.id);
+      h("div", { class: "cells" }, ALL_LESSONS.map((l, i) => { const o = ojtOf(l.id, m.id), r = resOf(l.id, m.id);
         return h("button", { class: `cell lv${o?.level || 0}`, "data-cell": `${m.id}:${l.id}`, title: plain(l.title), "aria-label": `${who(m.id)} ${plain(l.title)} ${o ? OJT_JA[o.level] : "まだ"}`, onclick: () => ojtSheet(m.id, l) },
           h("span", { class: "cno" }, String(i + 1)), h("span", { class: "cname" }, lessonShort(l.id, l.title)), r ? h("i", { "data-cat": catOf(r) }, CAT_MARK[catOf(r)]) : null); })))) : h("p", { class: "empty" }, "外国人スタッフは、まだいません。"),
-    h("details", null, h("summary", null, "番号と教材"), h("ol", { class: "legend" }, LESSONS.map((l, i) => h("li", null, `${i + 1}. ${plain(l.title)}`)))));
+    h("details", null, h("summary", null, "番号と教材"), h("ol", { class: "legend" }, ALL_LESSONS.map((l, i) => h("li", null, `${i + 1}. ${plain(l.title)}`)))));
 }
 function ojtSheet(uid: string, l: LessonSrc): void {
   sheet((close) => {

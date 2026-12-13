@@ -40,3 +40,11 @@ describe("お試し", () => {
     expect(pct(1, 0)).toBe(0);
   });
 });
+
+describe("モニター（期限なし、ずっと無料。26章の11）", () => {
+  it("trialUntil がないのでお試し中ではない。まとめも出ない", () => {
+    const t = { name: "見本", createdAt: 0, monitor: true };
+    expect(inTrial(t)).toBe(false);
+    expect(summaryOpen(t, 100 * DAY)).toBe(false);
+  });
+});

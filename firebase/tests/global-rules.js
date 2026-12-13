@@ -99,6 +99,7 @@ const A = (s) => s === 200, D = (s) => s === 403;
     && D(await put("glbStats/t1", "admin", { ...st, name: "別の名前" })) && D(await put("glbStats/t1", "admin", { ...st, paid: true }))
     && D(await put("glbStats/t1", "admin", { ...st, staff: ["mm1"] })) && D(await put("glbStats/t1", "admin", { ...st, nick: "山田" })) && D(await put("glbStats/t1", "admin", { ...st, lessonPct: 101 }))
     && D(await put("glbStats/t1", "admin", { ...st, at: now - 86400000 })));
+  ok("まとめ：モニターの印はチームの文書と同じ値だけ（印のないチームで true は書けない）", A(await put("glbStats/t1", "admin", { ...st, monitor: false })) && D(await put("glbStats/t1", "admin", { ...st, monitor: true })));
   ok("まとめ：担当者でない人は数を書けない。最後に使った時刻だけは、チームのだれでも直せる", D(await put("glbStats/t1", "lead", { ...st, mm: 7 })) && D(await patch("glbStats/t1", "mm", { mm: 9 }))
     && A(await patch("glbStats/t1", "mm", { lastAt: now })) && D(await patch("glbStats/t1", "other", { lastAt: now })) && D(await patch("glbStats/t1", "mm", { lastAt: now + 86400000 })));
   ok("まとめ：読めるのは運営者だけ（チームの人と、登録していない人は読めない）", A(await get("glbStats/t1", "opf")) && A(await list("", "glbStats", "opf")) && A(await get("glbStats/t1", "op"))
@@ -238,6 +239,10 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("設定はチームの人が読める。ほかのチームは読めない", A(await get(`${t}/settings/support`, "mm")) && A(await list(t, "settings", "mm")) && D(await get(`${t}/settings/support`, "other")));
   ok("設定は担当者だけが書ける", D(await put(`${t}/settings/support`, "lead", { ...sup, by: "ld1" })) && D(await put(`${t}/settings/payslip`, "mm", { ver: 1, by: "mm1", at: now })));
   ok("ページは https だけ。決まっていない設定や項目は書けない", D(await put(`${t}/settings/support`, "admin", { ...sup, url: "javascript:alert(1)" })) && D(await put(`${t}/settings/other`, "admin", { ver: 1, by: "ad1", at: now })) && D(await put(`${t}/settings/payslip`, "admin", { ver: 1, by: "ad1", at: now, amount: 1 })));
+  // 宿パック（27章の5）：入れるのは運営者のスクリプト（管理者の鍵）だけ。チームの人は読める。ほかのチームは読めない
+  await put(`${t}/settings/pack`, "owner", { inn: "見本の宿", checked: false, lessons: [{ id: "inn-a", ver: 1 }], at: now });
+  ok("宿パックはチームの人が読める。ほかのチームは読めない", A(await get(`${t}/settings/pack`, "mm")) && A(await get(`${t}/settings/pack`, "lead")) && D(await get(`${t}/settings/pack`, "other")));
+  ok("宿パックはアプリから書けない（担当者も、運営者の印の人も）", D(await put(`${t}/settings/pack`, "admin", { inn: "x", checked: true, lessons: [], at: now })) && D(await put(`${t}/settings/pack`, "lead", { inn: "x", checked: true, lessons: [], at: now })) && D(await del(`${t}/settings/pack`, "admin")) && D(await put(`${t}/settings/pack`, "opf", { inn: "x", checked: true, lessons: [], at: now })));
   // 報連相（P1-5）
   ok("外国人スタッフは報連相を送れる", A(await put(`${t}/reports/h1`, "mm", { kind: 0, by: "mm1", at: now })));
   ok("報連相は決まったボタンだけ。文は入れられない。ほかの人の名前では送れない", D(await put(`${t}/reports/h2`, "mm", { kind: 9, by: "mm1", at: now })) && D(await put(`${t}/reports/h2`, "mm", { kind: 1, by: "mm1", at: now, text: "302号室" })) && D(await put(`${t}/reports/h2`, "mm", { kind: 1, by: "mm2", at: now })) && D(await put(`${t}/reports/h2`, "ja", { kind: 1, by: "ja1", at: now })));
