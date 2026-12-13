@@ -99,7 +99,7 @@ const A = (s) => s === 200, D = (s) => s === 403;
     && D(await put("glbStats/t1", "admin", { ...st, name: "別の名前" })) && D(await put("glbStats/t1", "admin", { ...st, paid: true }))
     && D(await put("glbStats/t1", "admin", { ...st, staff: ["mm1"] })) && D(await put("glbStats/t1", "admin", { ...st, nick: "山田" })) && D(await put("glbStats/t1", "admin", { ...st, lessonPct: 101 }))
     && D(await put("glbStats/t1", "admin", { ...st, at: now - 86400000 })));
-  ok("まとめ：担当者でない人は数を書けない。最後に使った時刻だけは、チームのだれでも直せる", D(await put("glbStats/t1", "lead", st)) && D(await patch("glbStats/t1", "mm", { mm: 9 }))
+  ok("まとめ：担当者でない人は数を書けない。最後に使った時刻だけは、チームのだれでも直せる", D(await put("glbStats/t1", "lead", { ...st, mm: 7 })) && D(await patch("glbStats/t1", "mm", { mm: 9 }))
     && A(await patch("glbStats/t1", "mm", { lastAt: now })) && D(await patch("glbStats/t1", "other", { lastAt: now })) && D(await patch("glbStats/t1", "mm", { lastAt: now + 86400000 })));
   ok("まとめ：読めるのは運営者だけ（チームの人と、登録していない人は読めない）", A(await get("glbStats/t1", "opf")) && A(await list("", "glbStats", "opf")) && A(await get("glbStats/t1", "op"))
     && D(await get("glbStats/t1", "admin")) && D(await get("glbStats/t1", "opx")) && D(await list("", "glbStats", "opx")));
@@ -177,7 +177,7 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("指示書：1回目で迷った所（3つまで）を残せる。4つ以上はだめ", A(await patch(`${t}/instrReads/b1_mm1`, "mm", { firstOk: false, missed: ["place"] })) && D(await patch(`${t}/instrReads/b1_mm1`, "mm", { missed: ["a", "b", "c", "d"] })));
   ok("指示書：答えた問いは3つまで、印の形は決まり", D(await patch(`${t}/instrReads/b1_mm1`, "mm", { asked: ["a", "b", "c", "d"] })) && D(await patch(`${t}/instrReads/b1_mm1`, "mm", { firstOk: "yes" })));
   ok("指示書の設定：担当者と現場リーダーが書ける。日本人スタッフと外国人スタッフは書けない", A(await put(`${t}/settings/brief`, "admin", { places: ["2階の休憩室"], always: [], by: "ad1", at: now }))
-    && A(await put(`${t}/settings/brief`, "lead", { places: [], always: ["mm1"], by: "ld1", at: now }))
+    && A(await put(`${t}/settings/brief`, "lead", { places: ["2階の休憩室"], always: ["mm1"], by: "ld1", at: now }))
     && D(await put(`${t}/settings/brief`, "ja", { places: [], always: [], by: "ja1", at: now })) && D(await put(`${t}/settings/brief`, "mm", { places: [], always: [], by: "mm1", at: now }))
     && A(await get(`${t}/settings/brief`, "mm")));
   ok("ほかのチームの人は指示を読めない", D(await get(`${t}/instructions/i1`, "other")));
@@ -249,7 +249,11 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("ほかの人の呼び名は変えられない", D(await patch(`${t}/members/mm2`, "mm", { nick: "x" })));
   ok("気分は現場リーダーも読めない", D(await get(`${t}/moods/2026-12-06`, "lead")));
   ok("AIの記録は担当者だけが読める。だれも書けない", A(await get(`${t}/aiLogs/l1`, "admin")) && D(await get(`${t}/aiLogs/l1`, "lead")) && D(await get(`${t}/aiLogs/l1`, "ja")) && D(await put(`${t}/aiLogs/l2`, "admin", { kind: "x" })));
-  ok("コードはだれも読めない（サーバーだけ）", D(await get("glbInvites/ABCD-EFGH", "admin")) && D(await get("glbCodes/t1", "admin")));
+  // 無料の形（2026年12月12日）：担当者はアプリで自分のチームのコードを読み、作り直す。入る人は、入れたコード1つだけを読める
+  const nd = (st) => st !== 403;
+  ok("コード：担当者は自分のチームのコードだけ読める。ほかの人は読めない。招待は1つずつだけ読め、一覧は読めない", nd(await get("glbCodes/t1", "admin"))
+    && D(await get("glbCodes/t1", "lead")) && D(await get("glbCodes/t1", "mm")) && D(await get("glbCodes/t1", "other")) && D(await get("glbCodes/t1", "nw"))
+    && nd(await get("glbInvites/ABCD-EFGH", "nw")) && D(await get("glbInvites/abc", "nw")) && D(await list("", "glbInvites", "nw")) && D(await list("", "glbCodes", "admin")));
   // 今のマニュアル（PDF）から作った候補と、そこから作った決まり
   await put(`${t}/imports/i1`, "owner", { name: "客室.pdf", title: "客室", items: [], notes: [], by: "ad1", at: now });
   ok("マニュアルの候補は担当者だけが読める", A(await get(`${t}/imports/i1`, "admin")) && D(await get(`${t}/imports/i1`, "lead")) && D(await get(`${t}/imports/i1`, "ja")) && D(await get(`${t}/imports/i1`, "mm")) && D(await get(`${t}/imports/i1`, "other")));
