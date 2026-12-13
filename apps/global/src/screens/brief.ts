@@ -13,7 +13,7 @@ import { toPicker, whoOf } from "./toPicker";
 import { h, toast, tip } from "../ui";
 import { busy, notChecked, speakJa, toastBi } from "../common";
 import { bi, btnBi, curLang, plain, rb, t } from "../i18n";
-import { activeItems, cleanBrief, itemNameOk, ITEM_MAX, lateWarn, tasksForPlace, tasksWithItems, type Brief, type BriefItem } from "../lib/brief";
+import { activeItems, cleanBrief, isOk, isUnsure, itemNameOk, ITEM_MAX, lateWarn, nextSlot, placeAndTask, tasksForPlace, tasksWithItems, type Brief, type BriefItem } from "../lib/brief";
 import { dangerKind } from "../lib/danger";
 
 const TASKS = new Map(cfg.tasks.map((x) => [x.id, x]));
@@ -33,17 +33,22 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const localDay = (offset = 0): string => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 export const hm = (s: string): string => s.replace(/^0(\d)/, "$1");
 const dayJa = (day: string): string => (day === localDay() ? "今日" : day === localDay(1) ? "明日" : `${Number(day.slice(5, 7))}月${Number(day.slice(8))}日`);
-export const briefLine = (b: Brief): string => `${dayJa(b.day)} ${hm(b.time)}　${plain(b.place)}　${plain(taskJa(b.task))}`;
+export const briefLine = (b: Brief): string => `${dayJa(b.day)} ${hm(b.time)}　${plain(placeAndTask(b.place, taskJa(b.task)))}`;
+// 仕事ごとの印（宿が足した仕事は ✅）
+const ICON: Record<string, string> = { room: "🛏️", futonOn: "🛏️", futonOff: "🛏️", bfPrep: "🍳", dinner: "🍱", clear: "🍽️", wash: "🧽", bath: "♨️", linen: "🧺", towel: "🧺", common: "🧹", greet: "🙇" };
+export const taskIcon = (id: string): string => ICON[id] || "✅";
 const TIMES = Array.from({ length: 38 }, (_, i) => `${pad(5 + Math.floor(i / 2))}:${i % 2 ? "30" : "00"}`);
 const who = whoOf;
 const recipients = (x: Instruction) => recipientsOf(x);
 export const tasksAt = (place: string): string[] => tasksWithItems(place, tasksForPlace(place, cfg.places, TASK_IDS), S.briefItems);
+const SIDE: Record<string, string> = { admin: "担当者", leader: "現場リーダー", ja: "日本人スタッフ" };
+const senderOf = (uid: string): string => { const m = S.members.find((x) => x.id === uid); return m ? m.nick || SIDE[m.role] || "ほかの人" : "ほかの人"; };
 const atJa = (ms: number) => { const d = new Date(ms); return `${d.getHours()}:${pad(d.getMinutes())}`; };
 
 // ---------- 日本の側：ひな形で送る ----------
 // sent：送れた指示書（送ったあと、入力を初めに戻して、何を送ったかをはっきり出す。どれかを選び直したら消す）
 type Draft = { uid: string; day: number; time: string; place: string; task: string; extra: string; to: ToSel; busy: boolean; sent: { id: string; line: string; to: string } | null };
-const fresh = (uid: string): Draft => ({ uid, day: 0, time: "09:00", place: "", task: "", extra: "", to: { all: true, ids: [] }, busy: false, sent: null });
+const fresh = (uid: string): Draft => ({ uid, day: 0, time: nextSlot(new Date()), place: "", task: "", extra: "", to: { all: true, ids: [] }, busy: false, sent: null });
 const draft: Draft = fresh("");
 export const justSent = (): string => draft.sent?.id || "";
 export function briefForm(): HTMLElement {
@@ -66,7 +71,7 @@ export function briefForm(): HTMLElement {
     draft.busy = true; busy(send, true);
     const ex = draft.extra.trim(), langs = teamLangs().filter((l) => l !== "ja"), tr: Record<string, { text: string; back: string }> = {};
     for (const l of langs) { const p = placeTr(b.place, l) || plain(b.place), w = taskTr(b.task, l); if (w) tr[l] = { text: `${hm(b.time)} · ${p} · ${w}`, back: "" }; }
-    const d: Record<string, unknown> = { ja: `${briefLine(b)}${ex ? `\n${ex}` : ""}`, easy: `${hm(b.time)}　${b.place}　${taskJa(b.task)}`, level: "N4", tr, quiz: [], danger: dangerKind(ex) || "", ...toF, by: S.uid, at: Date.now(), brief: b };
+    const d: Record<string, unknown> = { ja: `${briefLine(b)}${ex ? `\n${ex}` : ""}`, easy: `${hm(b.time)}　${placeAndTask(b.place, taskJa(b.task))}`, level: "N4", tr, quiz: [], danger: dangerKind(ex) || "", ...toF, by: S.uid, at: Date.now(), brief: b };
     if (ex) d.extra = ex;
     const toLabel = toF.to === "all" ? "外国人スタッフ全員" : `${(toF.toList || [toF.to]).length}人`;
     // 送れたら、入力を初めの形に戻して、送った中身を出す。送れなかったら、入力はそのまま残す
@@ -76,6 +81,8 @@ export function briefForm(): HTMLElement {
       toast("送りました");
     } catch (e) { draft.busy = false; toast("送れませんでした。入力はそのままです。もう一度押してください。"); }
     draft.busy = false; rerender();
+    // 「✓ 送りました」が画面の外にならないように、見える所まで動かす
+    if (draft.sent) requestAnimationFrame(() => document.getElementById("bsentbox")?.scrollIntoView({ behavior: "smooth", block: "center" }));
   } }, "この指示書を送る") as HTMLButtonElement;
   if (draft.busy) busy(send, true);
   if (!toF || !draft.task) send.disabled = true;
@@ -100,7 +107,7 @@ export function briefForm(): HTMLElement {
     h("label", { class: "field" }, h("span", null, "書き足し（日本語。なくてよい）"), extra),
     tip("書き足しは訳さずに日本語のまま届き、スタッフは音で聞けます（訳は有料のプランで使えるようにする予定）。書き足しがあると、確かめ問題は毎回出ます。"),
     risk ? h("div", { class: "warnbox" }, "アレルギーなど大事な話は、担当者が直接伝えてください。") : null,
-    h("p", { class: "jbig", id: "bpreview" }, rb(`${dayJa(b.day)} ${hm(b.time)}　${b.place}　${taskJa(b.task)}`)),
+    h("p", { class: "jbig", id: "bpreview" }, rb(`${dayJa(b.day)} ${hm(b.time)}　${placeAndTask(b.place, taskJa(b.task))}`)),
     send);
 }
 
@@ -203,36 +210,50 @@ export function briefSettings(): HTMLElement | null {
 export function briefSent(x: Instruction, canSee: boolean): HTMLElement[] {
   const b = cleanBrief(x.brief); if (!b) return [];
   const rs = recipients(x), reads = rs.map((u) => ({ u, r: readOf(x.id, u) }));
-  const ok = reads.filter((y) => y.r?.okAt).length, unsure = reads.filter((y) => y.r?.unsureAt && !y.r.okAt).length;
-  const mark = (y: (typeof reads)[number]): (HTMLElement | string)[] =>
-    y.r?.okAt ? [h("span", { class: "tag ok" }, `✓ ${atJa(y.r.okAt)}`)] : y.r?.unsureAt ? [h("span", { class: "tag danger" }, "分からない")] : ["まだ"];
+  const ok = reads.filter((y) => isOk(y.r)).length, unsure = reads.filter((y) => isUnsure(y.r)).length;
   return [
-    h("p", null, h("span", { class: "tag" }, "指示書"), " ", rb(`${dayJa(b.day)} ${hm(b.time)}　${b.place}　${taskJa(b.task)}`)),
+    h("p", null, h("span", { class: "tag" }, "指示書"), " ", rb(`${dayJa(b.day)} ${hm(b.time)}　${placeAndTask(b.place, taskJa(b.task))}`)),
     x.extra ? h("p", { class: "sub" }, `書き足し：${x.extra}`) : null,
     canSee ? [h("p", { class: "stat" }, `了解 ${ok}/${rs.length}`, unsure ? `　分からない ${unsure}` : ""), h("span", { class: "bar okbar" }, h("i", { style: `width:${rs.length ? (ok / rs.length) * 100 : 0}%` }))] : h("p", { class: "sub" }, "送りました。結果は現場リーダーと担当者が見ます。"),
-    canSee && rs.length ? h("ol", { class: "plain brief-res" }, reads.map((y) => h("li", null, `${who(y.u)}：`, ...mark(y)))) : null,
+    canSee && rs.length ? h("ol", { class: "plain brief-res" }, reads.map((y) => h("li", null, `${who(y.u)}：`, ...markOf(y.r)))) : null,
   ].filter(Boolean) as HTMLElement[];
 }
 
+// 1人の印：了解の時刻、「分からない」、まだ
+const markOf = (r: InstrRead | undefined): (HTMLElement | string)[] =>
+  isUnsure(r) ? [h("span", { class: "tag danger" }, "分からない")] : isOk(r) ? [h("span", { class: "tag ok" }, `✓ ${atJa(r!.okAt!)}`)] : ["まだ"];
+
 // 担当者の「今日」と現場リーダーの「今日やること」に出す、今日の指示書のまとめ（開いてすぐ理解度が見えるように）。
-// 現場リーダーは、自分が送った分だけ（ほかの人の分の結果は読めないため。25章1）
-// 今日の指示書の了解と「分からない」の合計（担当者の「今日」の数字に使う）
+// 担当者と現場リーダーは、だれが送った指示書でも見る（25章：名前つきの結果は本人、担当者、現場リーダーだけ）
+// 今日の指示書の了解と、片づいていない「分からない」の合計（運営者に送る名前なしの数にも使う）
 export function briefStatsToday(): { ok: number; total: number; unsure: number } {
   let ok = 0, total = 0, unsure = 0;
   for (const x of S.instrs) { const b = cleanBrief(x.brief); if (!b || b.day !== localDay()) continue;
-    for (const u of recipients(x)) { const r = readOf(x.id, u); total++; if (r?.okAt) ok++; else if (r?.unsureAt) unsure++; } }
+    for (const u of recipients(x)) { const r = readOf(x.id, u); total++; if (isOk(r)) ok++; if (isUnsure(r)) unsure++; } }
+  return { ok, total, unsure };
+}
+// 担当者の「今日」の「分からない」の数：下の知らせと同じ数え方（まだ「見た」にしていないもの。日にちを問わない）
+export const briefUnsureOpen = (): number => briefAlertList().filter((a) => a.key.startsWith("u:")).length;
+// 1人ぶんのまとめ（直近7日の指示書）：了解の数、届いた数、片づいていない「分からない」の数
+export function briefOfPerson(uid: string): { ok: number; total: number; unsure: number } {
+  const from = localDay(-6); let ok = 0, total = 0, unsure = 0;
+  for (const x of S.instrs) { const b = cleanBrief(x.brief); if (!b || b.day < from || b.day > localDay(1) || !recipients(x).includes(uid)) continue;
+    const r = readOf(x.id, uid); total++; if (isOk(r)) ok++; if (isUnsure(r)) unsure++; }
   return { ok, total, unsure };
 }
 export function briefToday(go: () => void): HTMLElement | null {
   if (S.role !== "admin" && S.role !== "leader") return null;
-  const today = S.instrs.map((x) => ({ x, b: cleanBrief(x.brief) })).filter((y): y is { x: Instruction; b: Brief } => !!y.b && y.b.day === localDay() && (S.role === "admin" || y.x.by === S.uid))
+  const today = S.instrs.map((x) => ({ x, b: cleanBrief(x.brief) })).filter((y): y is { x: Instruction; b: Brief } => !!y.b && y.b.day === localDay())
     .sort((a, z) => a.b.time.localeCompare(z.b.time));
   const line = ({ x, b }: { x: Instruction; b: Brief }) => {
-    const outs = recipients(x).map((u) => readOf(x.id, u)), ok = outs.filter((r) => r?.okAt).length, unsure = outs.filter((r) => r?.unsureAt && !r.okAt).length;
-    return h("li", null, h("b", null, `${hm(b.time)}　`), rb(`${b.place}　${taskJa(b.task)}`), h("br"),
+    const rs = recipients(x), outs = rs.map((u) => readOf(x.id, u)), ok = outs.filter(isOk).length, unsure = outs.filter(isUnsure).length;
+    return h("li", { "data-btoday": x.id }, h("b", null, `${hm(b.time)}　`), taskIcon(b.task), " ", rb(placeAndTask(b.place, taskJa(b.task))),
+      x.by !== S.uid ? h("span", { class: "sub" }, `（${senderOf(x.by)}が送った）`) : null, h("br"),
       h("span", { class: ok === outs.length ? "tag ok" : "tag" }, `了解 ${ok}/${outs.length}`),
       unsure ? h("span", { class: "tag danger" }, `分からない ${unsure}`) : null,
-      h("span", { class: "bar okbar" }, h("i", { style: `width:${outs.length ? (ok / outs.length) * 100 : 0}%` })));
+      h("span", { class: "bar okbar" }, h("i", { style: `width:${outs.length ? (ok / outs.length) * 100 : 0}%` })),
+      // 1人ずつ、了解した時刻（だれが、いつ）
+      rs.length ? h("ul", { class: "plain brief-res brief-who" }, rs.map((u, i) => h("li", null, `${who(u)} `, ...markOf(outs[i])))) : null);
   };
   return h("section", { class: "card", id: "brieftoday" }, h("h2", null, "今日の指示書"),
     today.length ? h("ul", { class: "plain" }, today.map(line)) : h("p", { class: "empty" }, "今日の指示書は、まだ送っていません。"),
@@ -250,8 +271,8 @@ export function briefAlertList(now = Date.now()): Alert[] {
   for (const x of S.instrs) {
     const b = cleanBrief(x.brief); if (!b) continue;
     const rs = recipients(x);
-    for (const u of rs) { const r = readOf(x.id, u); if (r?.unsureAt && !r.okAt) out.push({ key: `u:${x.id}:${u}:${r.unsureAt}`, text: `${who(u)}が「分からない」を押しました（${briefLine(b)}）` }); }
-    const notOk = rs.filter((u) => !readOf(x.id, u)?.okAt);
+    for (const u of rs) { const r = readOf(x.id, u); if (isUnsure(r)) out.push({ key: `u:${x.id}:${u}:${r!.unsureAt}`, text: `${who(u)}が「分からない」を押しました（${briefLine(b)}）` }); }
+    const notOk = rs.filter((u) => !isOk(readOf(x.id, u)));
     if (lateWarn(b, now, notOk.length)) out.push({ key: `l:${x.id}`, text: `${hm(b.time)}の指示書に、まだ「了解」がありません：${notOk.map(who).join("、")}（${plain(taskJa(b.task))}）` });
   }
   return out.filter((a) => !seen.has(a.key));
@@ -292,20 +313,22 @@ export function mmBriefCard(x: Instruction): HTMLElement | null {
   const r = readOf(x.id), lang = curLang(), day = b.day === localDay() ? t("briefToday") : b.day === localDay(1) ? t("briefTomorrow") : null;
   const head = h("div", { class: "brief-head" },
     h("p", { class: "brief-when" }, day ? bi(day) : `${Number(b.day.slice(5, 7))}/${Number(b.day.slice(8))}`, " ", h("b", null, hm(b.time))),
-    h("p", null, "📍 ", label("place", b.place)), h("p", null, "🧹 ", label("task", b.task)),
+    h("p", null, "📍 ", label("place", b.place)), h("p", null, `${taskIcon(b.task)} `, label("task", b.task)),
     // 宿が足した項目で訳がないときは、日本語を音でも聞けるように
     lang !== "ja" && (!placeTr(b.place, lang) || !taskTr(b.task, lang)) ? h("button", { class: "btn ghost", "aria-label": "音", "data-bspeak": x.id, onclick: () => speakJa(`${plain(b.place)}、${plain(taskJa(b.task))}`) }, "🔊") : null,
     lang !== "ja" ? notChecked() : null);
+  const unsureBtn = (txt: ReturnType<typeof t>, cls: string) => btnBi(txt, { class: cls, "data-bunsure": x.id, onclick: () => void saveRead(x, { unsureAt: Date.now() }).then(() => toastBi(t("briefUnsureSent"))).catch(() => toast("送れませんでした")) });
   const extra = x.extra ? h("div", { class: "hint" }, h("p", { lang: "ja" }, x.extra), h("button", { class: "btn ghost", "aria-label": "音", onclick: () => speakJa(x.extra!) }, "🔊"), bi(t("briefExtraJa"))) : null;
   const danger = x.danger ? h("p", { class: "warnbox" }, bi(t("instrDanger"))) : null;
-  if (r?.okAt) return h("li", { class: "card instr brief done", "data-instr": x.id }, head, extra, danger, h("span", { class: "tag ok" }, bi(t("briefOkDone"))));
+  // 了解のあとも、小さく「やっぱり分からない」を出す（押すと担当者と現場リーダーに知らせが出る。もう一度「了解」を押せる）
+  if (isOk(r)) return h("li", { class: "card instr brief done", "data-instr": x.id }, head, extra, danger, h("span", { class: "tag ok" }, bi(t("briefOkDone"))),
+    h("div", { class: "row end" }, unsureBtn(t("briefUnsureLater"), "link small")));
   const ok = btnBi(t("briefOk"), { class: "btn wide bigok", "data-bok": x.id, onclick: async () => {
     if (sending.has(x.id)) return; sending.add(x.id); busy(ok, true);
     try { await saveRead(x, { okAt: Date.now() }); } catch (e) { toast("送れませんでした"); busy(ok, false); }
     sending.delete(x.id);
   } }) as HTMLButtonElement;
-  const unsure = r?.unsureAt ? h("span", { class: "tag warn" }, bi(t("briefUnsureSent")))
-    : btnBi(t("briefUnsure"), { class: "btn ghost", "data-bunsure": x.id, onclick: () => void saveRead(x, { unsureAt: Date.now() }).then(() => toastBi(t("briefUnsureSent"))).catch(() => toast("送れませんでした")) });
+  const unsure = isUnsure(r) ? h("span", { class: "tag warn" }, bi(t("briefUnsureSent"))) : unsureBtn(t("briefUnsure"), "btn ghost");
   return h("li", { class: "card instr brief fresh", "data-instr": x.id }, head, extra, danger, ok, h("div", { class: "row end" }, unsure));
 }
 export type { InstrRead };

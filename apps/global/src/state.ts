@@ -116,13 +116,14 @@ export function watchTeam(): void {
     on("moods", (v: Mood[]) => { S.moods = v; });
     subs.push(onSnapshot(col("aiLogs"), (s) => { S.aiLogs = rows<AiLog>(s as never).reverse().slice(0, 30); rer(); }, () => {}));
   }
-  // 指示：外国人スタッフは自分あて（全員あてと本人あて）。日本人スタッフと現場リーダーは自分が送ったもの。担当者は全部
+  // 指示：外国人スタッフは自分あて（全員あてと本人あて）。日本人スタッフは自分が送ったもの。担当者と現場リーダーは全部
   const qOn = <X>(qs: ReturnType<typeof query>[], set: (v: X[]) => void) => { const got: X[][] = qs.map(() => []);
     qs.forEach((q, i) => subs.push(onSnapshot(q, (s) => { got[i] = rows<X>(s as never); set(got.flat().sort((a, b) => ((a as { at?: number }).at || 0) - ((b as { at?: number }).at || 0))); rer(); }, () => {}))); };
   const ic = col("instructions"), rc = col("instrReads");
   if (S.role === "mm") { qOn<Instruction>([query(ic, where("to", "==", "all")), query(ic, where("to", "==", S.uid)), query(ic, where("toList", "array-contains", S.uid))], (v) => { S.instrs = v; }); qOn<InstrRead>([query(rc, where("uid", "==", S.uid))], (v) => { S.instrReads = v; }); }
-  else if (S.role === "admin") { qOn<Instruction>([query(ic)], (v) => { S.instrs = v; }); qOn<InstrRead>([query(rc)], (v) => { S.instrReads = v; }); }
-  else { qOn<Instruction>([query(ic, where("by", "==", S.uid))], (v) => { S.instrs = v; }); if (S.role === "leader") qOn<InstrRead>([query(rc, where("sender", "==", S.uid))], (v) => { S.instrReads = v; }); }
+  // 担当者と現場リーダーは、だれが送った指示も、その了解と「分からない」も見る（23章1：「分からない」は女将・リーダーにすぐ知らせる）
+  else if (S.role === "admin" || S.role === "leader") { qOn<Instruction>([query(ic)], (v) => { S.instrs = v; }); qOn<InstrRead>([query(rc)], (v) => { S.instrReads = v; }); }
+  else qOn<Instruction>([query(ic, where("by", "==", S.uid))], (v) => { S.instrs = v; });
   // 教材：結果とOJTは、本人の分だけ（現場リーダーと担当者は全員分）。訳はチームで使い回す
   const lr = col("lessonResults"), oc = col("ojt"), lead = S.role === "leader" || S.role === "admin";
   qOn<LessonResult>([lead ? query(lr) : query(lr, where("uid", "==", S.uid))], (v) => { S.lessonRes = v; });

@@ -7,7 +7,8 @@ import { btnBi, curLang, t, textBi, type Bi } from "./i18n";
 
 export const J = text.ja;
 export const TABS_JA = text.tabs as Record<string, string>;
-export const notChecked = (): HTMLElement => h("span", { class: "tag warn" }, textBi(t("notChecked")));
+// 「訳はまだ確かめていません」の札は担当者だけに出す（外国人スタッフを不安にさせないため。訳の確認は担当者の仕事。23章1の7の24）
+export const notChecked = (): HTMLElement | null => (S.role === "admin" ? h("span", { class: "tag warn" }, textBi(t("notChecked"))) : null);
 export const toastBi = (x: Bi): void => toast(textBi(x));
 
 // 日本語を、スマホの日本語の声で読む

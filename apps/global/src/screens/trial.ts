@@ -1,5 +1,6 @@
 // お試しの結果のまとめ（23章1の7の20、26章）。お試しが終わる7日前から、担当者（支配人）の「今日」に出す。
 // 今あるデータだけで作る（お金のかかる仕組みは使わない）。名前は出さず、人数と件数だけ。続けるかどうかは宿が決める。
+import { isOk, isUnsure } from "../lib/brief";
 import { S, mmMembers, readOf, recipientsOf, understoodCount } from "../state";
 import { h, tip } from "../ui";
 import { daysLeft, pct, summaryOpen, trialStart, weekRows, inTrial, TRIAL_MM } from "../lib/trial";
@@ -12,7 +13,7 @@ export function trialSummary(now = Date.now()): HTMLElement | null {
   // 今日の指示書：あて先（今いる外国人スタッフ）ごとに、了解したか、「分からない」を押したか
   const stats = S.instrs.filter((x) => x.brief && x.at >= start).map((x) => {
     const rs = recipientsOf(x).filter((u) => mm.has(u)), reads = rs.map((u) => readOf(x.id, u));
-    return { at: x.at, n: rs.length, ok: reads.filter((r) => r?.okAt).length, unsure: reads.filter((r) => r?.unsureAt).length };
+    return { at: x.at, n: rs.length, ok: reads.filter(isOk).length, unsure: reads.filter(isUnsure).length };
   });
   const rows = weekRows(start, stats);
   // 教材：1人1教材の一番新しい確かめ。OJT：「1人でできた」

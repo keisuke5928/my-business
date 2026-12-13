@@ -164,7 +164,8 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("送った人をいつわれない", D(await put(`${t}/instrReads/i1_mm2`, "mm2", { instr: "i1", uid: "mm2", sender: "ld1", seenAt: now })));
   await put(`${t}/instrReads/i2_mm1`, "mm", { instr: "i2", uid: "mm1", sender: "ld1", seenAt: now });
   ok("クイズの結果：日本人スタッフは読めない", D(await get(`${t}/instrReads/i1_mm1`, "ja")) && D(await list(t, "instrReads", "ja", ["sender", "ja1"])));
-  ok("クイズの結果：現場リーダーは自分が送った指示の分だけ", A(await get(`${t}/instrReads/i2_mm1`, "lead")) && D(await get(`${t}/instrReads/i1_mm1`, "lead")) && A(await list(t, "instrReads", "lead", ["sender", "ld1"])));
+  ok("クイズの結果：現場リーダーは、だれが送った指示の分も読める（「分からない」をリーダーにも知らせる。23章1）", A(await get(`${t}/instrReads/i2_mm1`, "lead")) && A(await get(`${t}/instrReads/i1_mm1`, "lead")) && A(await list(t, "instrReads", "lead")));
+  ok("現場リーダーは全部の指示を読める。日本人スタッフは全部は読めない", A(await list(t, "instructions", "lead")) && A(await get(`${t}/instructions/i1`, "lead")) && D(await list(t, "instructions", "ja")));
   ok("クイズの結果：担当者は読める。ほかの外国人スタッフは読めない", A(await get(`${t}/instrReads/i1_mm1`, "admin")) && D(await get(`${t}/instrReads/i1_mm1`, "mm2")));
   // 今日の指示書（23章1）
   const br = { ...ins, tr: {}, quiz: [], brief: { task: "bath", place: "大浴場", time: "09:00", day: "2026-12-12" }, extra: "先にお風呂から" };
@@ -174,6 +175,7 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("指示書：書き足しは300字まで", D(await put(`${t}/instructions/b6`, "ja", { ...br, extra: "あ".repeat(301) })));
   ok("指示書：本人は「分からない」と、答えた問い、仕事・場所・時間を残せる", A(await put(`${t}/instrReads/b1_mm1`, "mm", { instr: "b1", uid: "mm1", sender: "ja1", unsureAt: now }))
     && A(await patch(`${t}/instrReads/b1_mm1`, "mm", { okAt: now, asked: ["time", "place", "task"], firstOk: true, correct: 3, total: 3, task: "bath", place: "大浴場", time: "09:00" })));
+  ok("指示書：了解のあとに「やっぱり分からない」を残せる", A(await patch(`${t}/instrReads/b1_mm1`, "mm", { unsureAt: now + 1000 })));
   ok("指示書：1回目で迷った所（3つまで）を残せる。4つ以上はだめ", A(await patch(`${t}/instrReads/b1_mm1`, "mm", { firstOk: false, missed: ["place"] })) && D(await patch(`${t}/instrReads/b1_mm1`, "mm", { missed: ["a", "b", "c", "d"] })));
   ok("指示書：答えた問いは3つまで、印の形は決まり", D(await patch(`${t}/instrReads/b1_mm1`, "mm", { asked: ["a", "b", "c", "d"] })) && D(await patch(`${t}/instrReads/b1_mm1`, "mm", { firstOk: "yes" })));
   ok("指示書の設定：担当者と現場リーダーが書ける。日本人スタッフと外国人スタッフは書けない", A(await put(`${t}/settings/brief`, "admin", { places: ["2階の休憩室"], always: [], by: "ad1", at: now }))
