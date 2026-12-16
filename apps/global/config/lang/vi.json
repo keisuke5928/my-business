@@ -237,7 +237,9 @@
     "fixSent": "Đã gửi. Trưởng nhóm sẽ xem và thêm vào hướng dẫn.",
     "innWays": "Cách làm ở khách sạn này",
     "changed": "Đã thay đổi",
-    "wayJa": "Chỉ có tiếng Nhật. Nếu không hiểu, hãy hỏi."
+    "wayJa": "Chỉ có tiếng Nhật. Nếu không hiểu, hãy hỏi.",
+    "instrPast": "Chỉ dẫn trước đây",
+    "instrAllDone": "Bây giờ không có chỉ dẫn cần xem."
   },
   "unchecked": [
     "cardGroups",
@@ -352,6 +354,8 @@
     "fixSent",
     "innWays",
     "changed",
-    "wayJa"
+    "wayJa",
+    "instrPast",
+    "instrAllDone"
   ]
 }

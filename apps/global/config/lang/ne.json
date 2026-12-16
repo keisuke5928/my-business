@@ -237,7 +237,9 @@
     "fixSent": "पठाइयो। लिडरले हेरेर म्यानुअलमा थप्नुहुन्छ।",
     "innWays": "यो होटलको तरिका",
     "changed": "परिवर्तन भयो",
-    "wayJa": "जापानीमा मात्र छ। नबुझे सोध्नुहोस्।"
+    "wayJa": "जापानीमा मात्र छ। नबुझे सोध्नुहोस्।",
+    "instrPast": "पहिलेका निर्देशनहरू",
+    "instrAllDone": "अहिले हेर्नुपर्ने निर्देशन छैन।"
   },
   "unchecked": [
     "cardGroups",
@@ -352,6 +354,8 @@
     "fixSent",
     "innWays",
     "changed",
-    "wayJa"
+    "wayJa",
+    "instrPast",
+    "instrAllDone"
   ]
 }

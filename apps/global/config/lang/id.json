@@ -237,7 +237,9 @@
     "fixSent": "Terkirim. Pemimpin akan memeriksa dan menambahkannya ke manual.",
     "innWays": "Cara di penginapan ini",
     "changed": "Sudah berubah",
-    "wayJa": "Hanya bahasa Jepang. Jika tidak mengerti, silakan tanya."
+    "wayJa": "Hanya bahasa Jepang. Jika tidak mengerti, silakan tanya.",
+    "instrPast": "Instruksi sebelumnya",
+    "instrAllDone": "Tidak ada instruksi untuk dilihat sekarang."
   },
   "unchecked": [
     "cardGroups",
@@ -352,6 +354,8 @@
     "fixSent",
     "innWays",
     "changed",
-    "wayJa"
+    "wayJa",
+    "instrPast",
+    "instrAllDone"
   ]
 }

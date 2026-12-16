@@ -1,6 +1,6 @@
 // 指示（P0-1）。日本の側が書いた指示を、やさしい日本語と訳にして送る。外国人スタッフは読んで「わかった」を押す。
 // 答え合わせ（クイズ）はしない（2026年12月12日、吉田さん。23章1の7の17）。印は「届いたか」を見るためで、人の評価には使わない（画面にも出す）。
-import { isOk } from "../lib/brief";
+import { cleanBrief, isOk } from "../lib/brief";
 import { deleteDoc, doc, setDoc, addDoc } from "firebase/firestore";
 import { db } from "../fb";
 import { instr as convert } from "../ai";
@@ -13,7 +13,7 @@ import { busy, speakJa } from "../common";
 import { bi, btnBi, curLang, plain, rb, rbPairs, t, textBi } from "../i18n";
 import { backBox, langsLabel } from "./ja";
 import { SERVER } from "../plan";
-import { briefAlerts, briefForm, briefSent, briefSettings, justSent, mmBriefCard } from "./brief";
+import { briefAlerts, briefForm, briefSent, briefSettings, justSent, localDay, mmBriefCard } from "./brief";
 
 const RISK: Record<string, string> = { allergy: "アレルギー", body: "けが・体調", money: "お金", guest: "お客様とのトラブル", harass: "ハラスメント", disaster: "災害" };
 const NOT_EVAL = "「わかった」の印は、指示が届いたかを見るためのものです。人の評価や処分には使いません。";
@@ -71,11 +71,20 @@ function preview(o: Instr): HTMLElement {
     backBox(o.tr),
     h("div", { class: "row wrap" }, send, h("button", { class: "btn ghost", onclick: () => { draft.out = null; rerender(); } }, "やめる")));
 }
+// 送った側の一覧で、たたむもの：日が過ぎていて（指示書は前の日まで、ほかは送って1日たった）、結果が見える人には全員が了解ずみのもの
+function sentDone(x: Instruction, canSee: boolean): boolean {
+  const b = x.brief ? cleanBrief(x.brief) : null;
+  const old = b ? b.day < localDay() : Date.now() - x.at >= 86400000;
+  if (!old || x.id === justSent()) return false;
+  if (!canSee) return true;
+  const rs = recipients(x);
+  return rs.length > 0 && rs.every((u) => isOk(readOf(x.id, u)));
+}
 function sentList(): HTMLElement | null {
   const list = [...S.instrs].reverse(); if (!list.length) return null;
   const canSee = S.role === "admin" || S.role === "leader";
-  return h("section", null, h("h2", null, S.role === "admin" ? "送った指示（チーム全部）" : "送った指示"),
-    h("ul", { class: "cards" }, list.map((x) => {
+  const now = list.filter((x) => !sentDone(x, canSee)), past = list.filter((x) => sentDone(x, canSee));
+  const item = (x: Instruction) => {
       const rs = recipients(x), reads = rs.map((u) => readOf(x.id, u)), seen = reads.filter((r) => r?.seenAt).length, ok = reads.filter((r) => r?.okAt).length;
       if (x.brief) return h("li", { class: x.id === justSent() ? "card instr justsent" : "card instr", "data-instr": x.id }, h("p", { class: "sub" }, `${fmtDate(x.at)}　${toLabelOf(x)}`), ...briefSent(x, canSee),
         h("button", { class: "link small", onclick: async () => { if (!confirm("この指示書を取り消しますか？")) return; try { await deleteDoc(doc(db, "teams", S.team, "instructions", x.id)); } catch (e) { toast("取り消せませんでした"); } } }, "取り消す"));
@@ -87,7 +96,10 @@ function sentList(): HTMLElement | null {
         canSee && rs.length ? h("details", null, h("summary", null, "1人ずつ"), h("ol", { class: "plain" }, rs.map((u) => { const r = readOf(x.id, u);
           return h("li", null, `${who(u)}：`, r?.okAt ? "わかった" : r?.seenAt ? "読んだ" : "まだ"); }))) : null,
         h("button", { class: "link small", onclick: async () => { if (!confirm("この指示を取り消しますか？")) return; try { await deleteDoc(doc(db, "teams", S.team, "instructions", x.id)); } catch (e) { toast("取り消せませんでした"); } } }, "取り消す"));
-    })));
+  };
+  return h("section", null, h("h2", null, S.role === "admin" ? "送った指示（チーム全部）" : "送った指示"),
+    now.length ? h("ul", { class: "cards" }, now.map(item)) : h("p", { class: "empty" }, canSee ? "今日の分と、まだ了解がそろっていない指示はありません。" : "今日の分はありません。"),
+    past.length ? h("details", { class: "past", id: "pastsent" }, h("summary", null, `${canSee ? "了解がそろった、" : ""}前の日までの指示（${past.length}）`), h("ul", { class: "cards" }, past.map(item))) : null);
 }
 
 // ---------- 外国人スタッフ：指示を読む ----------
@@ -99,11 +111,17 @@ export function mmInstrBanner(goToday: () => void): HTMLElement | null {
   const n = openInstrs().length; if (!n) return null;
   return h("button", { class: "card banner", id: "instrbanner", onclick: goToday }, h("span", { class: "count" }, String(n)), bi(t("instrNew")));
 }
+// 今見るもの：まだ了解していないもの、今日と明日の指示書、送って1日たっていない指示。ほかの了解ずみは「これまで」にたたむ
+const isCurrent = (x: Instruction): boolean => {
+  if (!isOk(readOf(x.id))) return true;
+  const b = x.brief ? cleanBrief(x.brief) : null;
+  return b ? b.day >= localDay() : Date.now() - x.at < 86400000;
+};
 export function mmInstrs(): HTMLElement {
   const list = [...S.instrs].reverse(), lang = curLang();
   for (const x of list) if (!readOf(x.id)?.seenAt && !seenSent.has(x.id)) { seenSent.add(x.id); void saveRead(x, { seenAt: Date.now() }).catch(() => seenSent.delete(x.id)); }
-  return h("section", { class: "card", id: "instrs" }, h("h2", null, bi(t("instrTitle"))),
-    list.length ? h("ul", { class: "cards" }, list.map((x) => {
+  const now = list.filter(isCurrent), past = list.filter((x) => !isCurrent(x));
+  const card = (x: Instruction) => {
       if (x.brief) return mmBriefCard(x);
       const r = readOf(x.id), tr = x.tr[lang]?.text || "";
       return h("li", { class: `card instr ${r?.okAt ? "done" : "fresh"}`, "data-instr": x.id },
@@ -116,5 +134,8 @@ export function mmInstrs(): HTMLElement {
           h("button", { class: "btn ghost", "aria-label": "音", onclick: () => speakJa(plain(x.easy)) }, "🔊"),
           r?.okAt ? h("span", { class: "tag ok" }, textBi(t("understoodDone")))
             : btnBi(t("understood"), { class: "btn", "data-iok": x.id, onclick: () => void saveRead(x, { okAt: Date.now() }).catch(() => toast("送れませんでした")) })));
-    })) : h("p", { class: "empty" }, bi(t("instrNone"))));
+  };
+  return h("section", { class: "card", id: "instrs" }, h("h2", null, bi(t("instrTitle"))),
+    now.length ? h("ul", { class: "cards" }, now.map(card)) : h("p", { class: "empty" }, bi(t(list.length ? "instrAllDone" : "instrNone"))),
+    past.length ? h("details", { class: "past", id: "pastinstrs" }, h("summary", null, bi(t("instrPast")), ` (${past.length})`), h("ul", { class: "cards" }, past.map(card))) : null);
 }

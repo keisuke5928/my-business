@@ -312,3 +312,23 @@ details.vid>summary::-webkit-details-marker{display:none}
 
 .staffline{display:inline-flex;flex-wrap:wrap;gap:4px;margin:2px 0}
 .brief-who{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 0;font-size:.9rem}
+/* たたんだ「これまで」（了解ずみの前の指示） */
+details.past{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+details.past>summary{display:flex;align-items:center;min-height:44px;font-weight:700}
+details.past[open]>summary{margin-bottom:8px}
+details.past .card{opacity:.92}
+/* 今日やること：1行目に何を、2行目にくわしく。押せる行 */
+.todo li{padding:0;border-top:1px solid var(--line)}
+.todo li:first-child{border-top:0}
+.todo .row-btn{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px;width:100%;min-height:48px;padding:10px 0;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.todo .row-btn .t{font-weight:700}
+.todo .row-btn .s{grid-column:1;color:var(--muted);font-size:.86rem;margin-top:2px}
+.todo .row-btn .go{grid-column:2;grid-row:1 / span 2;color:var(--muted);font-size:1.4rem}
+.todo li.hot .row-btn .t{color:var(--warn)}
+.todo li.hot .row-btn .t::before{content:"●";font-size:.7em;margin-right:6px;vertical-align:2px}
+ol.todo{list-style:none;padding-left:0;margin:0}
+.todo li.hot{color:inherit;font-weight:inherit}
+details.past>summary{list-style:none}
+details.past>summary::-webkit-details-marker{display:none}
+details.past>summary::before{content:"▸";margin-right:6px}
+details.past[open]>summary::before{content:"▾"}

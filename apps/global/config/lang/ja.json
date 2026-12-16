@@ -237,7 +237,9 @@
     "fixSent": "送{おく}りました。リーダーが 見{み}て、マニュアルに 入{い}れます。",
     "innWays": "この 宿{やど}の やり方{かた}",
     "changed": "変{か}わりました",
-    "wayJa": "日本語{にほんご}だけです。分{わ}からない ときは、聞{き}いて ください。"
+    "wayJa": "日本語{にほんご}だけです。分{わ}からない ときは、聞{き}いて ください。",
+    "instrPast": "これまでの 指示{しじ}",
+    "instrAllDone": "今{いま} 見{み}る 指示{しじ}は ありません。"
   },
   "unchecked": [
     "cardGroups",
@@ -313,6 +315,8 @@
     "winFresc",
     "winImm",
     "winLabor",
-    "winYorisoi"
+    "winYorisoi",
+    "instrPast",
+    "instrAllDone"
   ]
 }
