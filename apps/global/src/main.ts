@@ -79,9 +79,12 @@ function render(): void {
   else if (S.role === "mm" && S.me && !S.me.lang && langFor !== S.uid) { langFor = S.uid; const l = teamLangs()[0]; if (l && l !== curLang()) setLang(l); }
   document.documentElement.lang = S.role === "mm" ? curLang() : "ja";
   const a = document.activeElement as HTMLInputElement | null, fid = a && main.contains(a) && a.id ? a.id : "", val = fid ? a!.value : "";
-  main.textContent = ""; const tb = linking || wantsOperator() ? null : testBar(); if (tb) main.appendChild(tb); main.appendChild(body());
-  if (fid) { const el = document.getElementById(fid) as HTMLInputElement | null; if (el) { if (!el.value && val) el.value = val; el.focus(); } }
+  // 同じ画面を描き直すときは、開け閉めした「たためるカード」（id つき）をそのままにする。答えを選ぶたびにカードが閉じないように
   const key = [S.uid, S.team, S.role, S.me?.consentAt ? 1 : 0, S.tab, wantsOperator() ? "op" : ""].join("/");
+  const folds = key === lastKey ? new Map([...main.querySelectorAll<HTMLDetailsElement>("details[id]")].map((d) => [d.id, d.open] as const)) : null;
+  main.textContent = ""; const tb = linking || wantsOperator() ? null : testBar(); if (tb) main.appendChild(tb); main.appendChild(body());
+  if (folds) main.querySelectorAll<HTMLDetailsElement>("details[id]").forEach((d) => { const o = folds.get(d.id); if (o !== undefined && d.open !== o) d.open = o; });
+  if (fid) { const el = document.getElementById(fid) as HTMLInputElement | null; if (el) { if (!el.value && val) el.value = val; el.focus(); } }
   if (key !== lastKey) { lastKey = key; main.querySelector(".view")?.classList.add("enter"); window.scrollTo(0, 0); }
   const ready = !!(S.role && S.me?.consentAt) && !wantsOperator();
   nav.hidden = !ready; nav.textContent = "";
