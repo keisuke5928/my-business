@@ -14,6 +14,7 @@ import { adminAccess, adminCond, adminStaff, adminTodo, logView, adminRetired } 
 import { adminLifeSettings } from "./life";
 import { staffReports } from "./report";
 import { trialSummary } from "./trial";
+import { openWorkNote } from "./worknote";
 import { inTrial, TRIAL_MM } from "../lib/trial";
 
 const CATJA: Record<string, string> = { work: "仕事", people: "職場の人", life: "生活", money: "お金、税金", visa: "ビザ、在留", body: "体、こころ", other: "そのほか" };
@@ -52,7 +53,7 @@ export function adminTeam(): HTMLElement {
       S.rules.length ? h("ol", { class: "bars" }, S.rules.map((r) => { const u = understoodCount(r.id); return h("li", null, h("span", { class: "lbl" }, r.ja), h("span", { class: "bar" }, h("i", { style: `width:${n ? (u / n) * 100 : 0}%` })), h("span", { class: "num" }, `${u}/${n}`)); }))
         : null) : null,
     // ふだんは開かない記録と設定は、たたんでおく（開いてすぐ見たいのは、指示書と、迷っている人の知らせのため）
-    h("details", { class: "card", id: "adminmore" }, h("summary", null, "記録と設定（すれちがいの記録、チームに入るコード、見た記録）"),
+    h("details", { class: "card", id: "adminmore" }, h("summary", null, "記録と設定（すれちがいの記録、チームに入るコード、日本人スタッフに渡す紙、見た記録）"),
       h("section", { class: "more-sec" }, h("h2", null, "すれちがいの記録"), tip("決まりを足したり、直したりするときに使ってください。"),
         S.troubles.length ? h("ol", { class: "plain" }, [...S.troubles].reverse().map((t) => h("li", null, h("b", null, S.rules.find((r) => r.id === t.ruleId)?.ja || "（決まり）"), h("br"), t.what, h("span", { class: "sub" }, `　${fmtDate(t.at)}`)))) : h("p", { class: "empty" }, "まだありません。")),
       h("section", { class: "more-sec", id: "codes" }, h("h2", null, "チームに入るコード"),
@@ -60,6 +61,9 @@ export function adminTeam(): HTMLElement {
         inTrial(S.teamInfo) ? h("p", { class: "sub", id: "triallimit" }, `お試しのあいだ、外国人スタッフは${TRIAL_MM}人まで入れます（今 ${n}人）。`) : null,
         tip("コードを知っている人は、だれでもチームに入れます。辞めた人がいるときや、外にもれたときは、作り直してください。"),
         h("button", { class: "btn ghost", onclick: () => { if (confirm("コードを作り直しますか？前のコードは使えなくなります。")) void loadCodes(true); } }, "コードを作り直す")),
+      h("section", { class: "more-sec", id: "worknotesec" }, h("h2", null, "日本人スタッフに渡す紙"),
+        h("p", { class: "small" }, "宿の名前を入れた1枚です。「仕事中に使うアプリです」と伝えます。休憩室に貼るか、配ってください。"),
+        h("button", { class: "btn ghost", id: "wnopen", onclick: openWorkNote }, "紙を開く")),
       adminAccess("more-sec")));
 }
 

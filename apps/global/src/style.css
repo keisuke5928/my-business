@@ -343,3 +343,23 @@ details.past[open]>summary::before{content:"▾"}
 #myselfsum h3{font-size:.9rem;margin:0 0 4px}
 #myselfsum .selfpart.ok h3{color:var(--ok, var(--main))}
 #myselfsum li{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline}
+/* 日本人スタッフに渡す紙（23章3の2） */
+#printwrap{position:fixed;inset:0;z-index:50;overflow:auto;background:var(--bg);padding:16px}
+body.printing{overflow:hidden}
+.worknote{max-width:560px;margin:12px auto 0;background:#fff;color:#1a2422;border:1px solid #d9d4c6;border-radius:8px;padding:24px 20px}
+.worknote .wn-inn{display:flex;align-items:center;gap:8px;font-weight:700;margin:0 0 12px}
+.worknote .wptag{border:1px solid #1a2422;border-radius:4px;padding:1px 8px;font-size:.85em}
+.worknote h1{font-size:1.5rem;line-height:1.4;margin:0 0 12px}
+.worknote ol{padding-left:1.4em;margin:12px 0;display:flex;flex-direction:column;gap:10px;font-size:1.05rem;line-height:1.6}
+.worknote .wn-lead,.worknote .wn-ask{line-height:1.6}
+.worknote .wn-staff{display:flex;gap:8px;align-items:flex-end;margin-top:20px}
+.worknote .wn-line{flex:1;border-bottom:1px solid #1a2422;height:1.4em}
+.worknote .wn-foot{margin-top:24px;font-size:.8rem;color:#5b625f;text-align:right}
+@media print{
+  body.printing > *:not(#printwrap){display:none !important}
+  #printwrap{position:static;overflow:visible;background:#fff;padding:0}
+  #printwrap .noprint{display:none !important}
+  .worknote{border:none;max-width:none;margin:0;padding:12mm;font-size:14pt}
+  .worknote h1{font-size:22pt}
+}
+.worknote h1,.worknote ol,.worknote .wn-lead,.worknote .wn-ask{word-break:keep-all;overflow-wrap:anywhere}
