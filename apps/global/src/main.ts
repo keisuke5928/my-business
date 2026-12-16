@@ -11,6 +11,7 @@ import { SERVER } from "./plan";
 import { isOpFree, readTeamFree } from "./freeteam";
 import { startOpSync } from "./opSync";
 import { testAutoJoin, testBar } from "./testRole";
+import { PACK } from "./innPack";
 import { S, setRerender, stopTeam, teamLangs, watchTeam, type Role } from "./state";
 import { $, h, toast } from "./ui";
 import { TABS_JA } from "./common";
@@ -47,7 +48,7 @@ async function readClaims(force = false): Promise<void> {
   if (!SERVER) ({ team, role } = await readTeamFree(u.uid));
   // テスト用チームで役割を切り替えて開いたとき、まだ入っていなければ、覚えたコードで入る（testRole.ts）
   if (!team && (await testAutoJoin())) return readClaims(true);
-  if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.reports = []; S.visas = []; S.places = []; S.career = null; S.retired = []; S.teamInfo = null; S.videos = []; S.briefItems = []; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
+  if (team !== S.team || role !== S.role || watchedUid !== S.uid) { watchedUid = S.uid; S.team = team; S.streak = null; S.understood = {}; S.consults = []; S.moods = []; S.instrs = []; S.instrReads = []; S.lessonRes = []; S.ojt = []; S.selfs = []; S.lessonTr = {}; S.conds = []; S.condStats = []; S.priv = null; S.interviews = []; S.accessLogs = []; S.support = null; S.payOk = null; S.reports = []; S.visas = []; S.places = []; S.career = null; S.retired = []; S.teamInfo = null; S.videos = []; S.briefItems = []; S.role = role; S.loaded = false; S.tab = role ? TABSET[role][0] : ""; S.me = null; stopTeam(); if (team && role) watchTeam(); }
   if (!team) S.loaded = true;
   render();
 }
@@ -93,6 +94,11 @@ function render(): void {
         h("span", { class: "ic" }, ICON[k]), mmLab && curLang() !== "ja" ? h("span", { class: "l1", lang: curLang() }, mmLab.l) : null,
         h("span", { class: "ja" }, mmLab ? mmLab.ja.replace(/\{[^}]*\}/g, "") : TABS_JA[k]), b ? h("i", { class: "badge" }, String(b)) : null)); });
   }
+  // 仕事らしい画面（23章3の2）：いちばん上に宿の名前と「業務用」。仕事中に開いていても、まわりに仕事のアプリだと分かるように
+  const top = document.querySelector(".top"); let wk = document.getElementById("workpl");
+  const place = ready ? (PACK.inn || S.teamInfo?.name || "").trim() : "";
+  if (top && ready) { if (!wk) { wk = h("span", { id: "workpl", class: "workpl" }); const br = top.querySelector(".brand"); if (br) br.after(wk); else top.prepend(wk); } wk.textContent = ""; if (place) wk.appendChild(h("span", { class: "wpname" }, place)); wk.appendChild(h("span", { class: "wptag" }, "業務用")); }
+  else wk?.remove();
   if (__DEMO__) void import("../demo/bar").then((m) => m.demoBar());
 }
 setRerender(render);

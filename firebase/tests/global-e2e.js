@@ -177,7 +177,7 @@ async function callFn(name, token, data) {
     ok("現場リーダー：今日やること（OJT）。コンディションとスタッフの記録は出ない", /1 \/ 10/.test(await ld.textContent("main")) && !(await ld.$("#condadmin")) && !(await ld.$("#staff")) && !/生活になれてきた/.test(await ld.textContent("main")));
     await shot(ld, "g10-leader-today");
     // 報連相（P1-5）
-    await mm.click('#nav [data-tab="today"]'); await mm.waitForSelector("#hrs [data-hr]"); ok("報連相のボタンが6つ", (await mm.$$("#hrs [data-hr]")).length === 6);
+    await mm.click('#nav [data-tab="today"]'); await mm.waitForSelector("#hrs [data-hr]"); ok("報連相のボタンが8つ", (await mm.$$("#hrs [data-hr]")).length === 8);
     await mm.click('#hrs [data-hr="1"]'); await mm.waitForSelector("#myhrs", { timeout: 10000 });
     await ja.click('#nav [data-tab="rules"]'); await ja.waitForSelector("#reports [data-seen]", { timeout: 10000 });
     ok("日本人スタッフに報告が届く（名前つき、日本語）", /手伝ってください/.test(await ja.textContent("#reports"))); await shot(ja, "g12-ja-report");

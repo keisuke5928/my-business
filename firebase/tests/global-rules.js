@@ -195,6 +195,10 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("OJTは、外国人スタッフ本人や日本人スタッフは記録できない", D(await put(`${t}/ojt/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", level: 3, by: "mm1", at: now })) && D(await put(`${t}/ojt/l02_mm1`, "ja", { uid: "mm1", lesson: "l02", level: 3, by: "ja1", at: now })));
   ok("OJTは外国人スタッフの分だけ、決まった段階だけ", D(await put(`${t}/ojt/l01_ja1`, "lead", { uid: "ja1", lesson: "l01", level: 1, by: "ld1", at: now })) && D(await put(`${t}/ojt/l03_mm1`, "lead", { uid: "mm1", lesson: "l03", level: 5, by: "ld1", at: now })));
   ok("OJT：本人は読める。ほかの外国人スタッフと日本人スタッフは読めない", A(await get(`${t}/ojt/l01_mm1`, "mm")) && D(await get(`${t}/ojt/l01_mm1`, "mm2")) && D(await get(`${t}/ojt/l01_mm1`, "ja")));
+  // 本人の見立て（23章8の1）
+  ok("本人の見立て：本人は自分の分をつけられる", A(await put(`${t}/selfs/l01_mm1`, "mm", { uid: "mm1", lesson: "l01", level: 3, at: now })));
+  ok("本人の見立て：ほかの人の分、決まった印のほか、ほかの項目はだめ", D(await put(`${t}/selfs/l01_mm2`, "mm", { uid: "mm2", lesson: "l01", level: 3, at: now })) && D(await put(`${t}/selfs/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", level: 4, at: now })) && D(await put(`${t}/selfs/l02_mm1`, "mm", { uid: "mm1", lesson: "l02", level: 2, at: now, note: "x" })) && D(await put(`${t}/selfs/l02_ld1`, "lead", { uid: "ld1", lesson: "l02", level: 2, at: now })));
+  ok("本人の見立て：読めるのは本人と担当者。現場リーダー、日本人スタッフ、ほかの外国人スタッフは読めない", A(await get(`${t}/selfs/l01_mm1`, "mm")) && A(await get(`${t}/selfs/l01_mm1`, "admin")) && D(await get(`${t}/selfs/l01_mm1`, "lead")) && D(await get(`${t}/selfs/l01_mm1`, "ja")) && D(await get(`${t}/selfs/l01_mm1`, "mm2")));
   await put(`${t}/lessonTr/l01_my`, "owner", { lesson: "l01", lang: "my", ver: 1, title: "မ" });
   ok("教材の訳はチームの人が読める。だれも書けない（サーバーだけ）", A(await get(`${t}/lessonTr/l01_my`, "mm")) && D(await put(`${t}/lessonTr/l02_my`, "admin", { title: "x" })) && D(await get(`${t}/lessonTr/l01_my`, "other")));
   // コンディション、同意、面談、見た記録（P0-3）
@@ -245,6 +249,7 @@ const A = (s) => s === 200, D = (s) => s === 403;
   ok("宿パックはアプリから書けない（担当者も、運営者の印の人も）", D(await put(`${t}/settings/pack`, "admin", { inn: "x", checked: true, lessons: [], at: now })) && D(await put(`${t}/settings/pack`, "lead", { inn: "x", checked: true, lessons: [], at: now })) && D(await del(`${t}/settings/pack`, "admin")) && D(await put(`${t}/settings/pack`, "opf", { inn: "x", checked: true, lessons: [], at: now })));
   // 報連相（P1-5）
   ok("外国人スタッフは報連相を送れる", A(await put(`${t}/reports/h1`, "mm", { kind: 0, by: "mm1", at: now })));
+  ok("報連相は「壊れています」「忘れ物」(7)まで。8はだめ", A(await put(`${t}/reports/h7`, "mm", { kind: 7, by: "mm1", at: now })) && D(await put(`${t}/reports/h8`, "mm", { kind: 8, by: "mm1", at: now })));
   ok("報連相は決まったボタンだけ。文は入れられない。ほかの人の名前では送れない", D(await put(`${t}/reports/h2`, "mm", { kind: 9, by: "mm1", at: now })) && D(await put(`${t}/reports/h2`, "mm", { kind: 1, by: "mm1", at: now, text: "302号室" })) && D(await put(`${t}/reports/h2`, "mm", { kind: 1, by: "mm2", at: now })) && D(await put(`${t}/reports/h2`, "ja", { kind: 1, by: "ja1", at: now })));
   ok("報連相：本人と日本の側は読める。ほかの外国人スタッフは読めない", A(await get(`${t}/reports/h1`, "mm")) && A(await get(`${t}/reports/h1`, "ja")) && A(await get(`${t}/reports/h1`, "lead")) && D(await get(`${t}/reports/h1`, "mm2")) && A(await list(t, "reports", "mm", ["by", "mm1"])));
   ok("日本の側は「見た」だけ付けられる", A(await patch(`${t}/reports/h1`, "ja", { seenAt: now, seenBy: "ja1" })) && D(await patch(`${t}/reports/h1`, "ja", { kind: 2 })) && D(await patch(`${t}/reports/h1`, "mm", { seenAt: now, seenBy: "mm1" })));

@@ -141,7 +141,9 @@
       "Saya tidak mengerti. Tolong ajari lagi",
       "Saya akan terlambat",
       "Ada masalah (saya membuat kesalahan)",
-      "Ada barang yang kurang"
+      "Ada barang yang kurang",
+      "Ada yang rusak (saya tidak menyentuhnya)",
+      "Saya menemukan barang tamu yang tertinggal"
     ],
     "hrsSent": "Terkirim",
     "hrsSeen": "Sudah dilihat",
@@ -239,7 +241,15 @@
     "changed": "Sudah berubah",
     "wayJa": "Hanya bahasa Jepang. Jika tidak mengerti, silakan tanya.",
     "instrPast": "Instruksi sebelumnya",
-    "instrAllDone": "Tidak ada instruksi untuk dilihat sekarang."
+    "instrAllDone": "Tidak ada instruksi untuk dilihat sekarang.",
+    "selfT": "Menurut kamu sendiri?",
+    "self1": "△ Masih ragu",
+    "self2": "○ Hampir bisa",
+    "self3": "◎ Bisa sendiri",
+    "selfNote": "Dipakai untuk mengecek bersama bagian yang berbeda dari catatan senior. Tidak dipakai untuk penilaian. Hanya kamu dan penanggung jawab yang bisa melihat.",
+    "selfDone": "Yang sudah bisa kamu lakukan",
+    "selfCheck": "Mari cek bersama senior",
+    "selfGood": "Senior melihat kamu sudah bisa sendiri"
   },
   "unchecked": [
     "cardGroups",
@@ -356,6 +366,14 @@
     "changed",
     "wayJa",
     "instrPast",
-    "instrAllDone"
+    "instrAllDone",
+    "selfT",
+    "self1",
+    "self2",
+    "self3",
+    "selfNote",
+    "selfDone",
+    "selfCheck",
+    "selfGood"
   ]
 }

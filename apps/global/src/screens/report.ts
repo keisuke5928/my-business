@@ -8,7 +8,7 @@ import { bi, plain, t, textBi, tl } from "../i18n";
 import { who } from "./cond";
 import jaLang from "../../config/lang/ja.json";
 
-const ICON = ["✅", "🙋", "❓", "⏰", "⚠", "📦"];
+const ICON = ["✅", "🙋", "❓", "⏰", "⚠", "📦", "🔧", "🧳"];
 const JA = (jaLang.strings.hrs as string[]).map((x) => plain(x).replace(/ /g, ""));
 const hm = (ms: number) => new Date(ms + 9 * 3600000).toISOString().slice(11, 16);
 let last = 0;

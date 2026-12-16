@@ -211,7 +211,7 @@ function retireSheet(m: Member): void {
   });
 }
 const CATJ: Record<string, string> = { work: "仕事", people: "職場の人", life: "生活", money: "お金、税金", visa: "ビザ、在留", body: "体、こころ", other: "そのほか" };
-const HRJ = ["終わった", "手伝って", "わからない", "遅れる", "問題があった", "物が足りない"];
+const HRJ = ["終わった", "手伝って", "わからない", "遅れる", "問題があった", "物が足りない", "壊れている", "忘れ物"];
 const lessonTitle = (id: string) => ALL_LESSONS.find((l) => l.id === id)?.title || id;
 const mo = (m: number | null) => (m === null ? "入社日なし" : `${m + 1}か月目`);
 export function adminRetired(): HTMLElement | null {

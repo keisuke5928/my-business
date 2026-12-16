@@ -37,6 +37,8 @@ export interface InstrRead { id: string; instr: string; uid: string; sender: str
 // ja：1回目（日本語だけ）の答え、own：2回目（本人の言葉）の答え（-1 は「わかりません」）。cat：伝わったか（lib/understand.ts）
 export interface LessonResult { id: string; uid: string; lesson: string; correct: number; total: number; at: number; ja?: number[]; own?: number[]; lang?: string; cat?: string }
 export interface Ojt { id: string; uid: string; lesson: string; level: 1 | 2 | 3; by: string; at: number; }
+// 本人の見立て（1△まだ不安、2○だいたい、3◎1人でできる。23章8の1）。本人が書く。読めるのは本人と担当者。評価には使わない
+export interface SelfRate { id: string; uid: string; lesson: string; level: 1 | 2 | 3; at: number; }
 export interface Streak { last: string; level: number; lowRun: number; }
 // 月1回のコンディション（P0-3）。本人だけが読める。担当者は人数（CondStat）だけ。名前つきは本人が同意したときだけ、サーバー（glbCondNamed）を通して見る
 export interface Condition { id: string; uid: string; month: string; a: number[]; talk: boolean; low: boolean; worse: boolean; at: number; }
@@ -64,7 +66,7 @@ export const S = {
   tab: "", me: null as Member | null, members: [] as Member[], rules: [] as Rule[], phrases: [] as Phrase[], questions: [] as Question[],
   understood: {} as Record<string, Record<string, number>>, consults: [] as Consult[], moods: [] as Mood[], troubles: [] as Trouble[], flags: [] as Flag[],
   aiLogs: [] as AiLog[], streak: null as Streak | null, instrs: [] as Instruction[], instrReads: [] as InstrRead[],
-  lessonRes: [] as LessonResult[], ojt: [] as Ojt[], lessonTr: {} as Record<string, LessonText>,
+  lessonRes: [] as LessonResult[], ojt: [] as Ojt[], selfs: [] as SelfRate[], lessonTr: {} as Record<string, LessonText>,
   conds: [] as Condition[], condStats: [] as CondStat[], priv: null as Priv | null, interviews: [] as Interview[], accessLogs: [] as AccessLog[],
   support: null as Support | null, payOk: null as PayOk | null, reports: [] as Report[], visas: [] as Visa[], places: [] as Place[], career: null as Career | null, briefSet: null as BriefSet | null, retired: [] as Retired[],
   fixes: [] as Fix[], ways: [] as Way[], ruleHist: [] as RuleHist[],
@@ -130,6 +132,7 @@ export function watchTeam(): void {
   const lr = col("lessonResults"), oc = col("ojt"), lead = S.role === "leader" || S.role === "admin";
   qOn<LessonResult>([lead ? query(lr) : query(lr, where("uid", "==", S.uid))], (v) => { S.lessonRes = v; });
   qOn<Ojt>([lead ? query(oc) : query(oc, where("uid", "==", S.uid))], (v) => { S.ojt = v; });
+  if (S.role === "mm" || S.role === "admin") qOn<SelfRate>([S.role === "admin" ? query(col("selfs")) : query(col("selfs"), where("uid", "==", S.uid))], (v) => { S.selfs = v; });
   subs.push(onSnapshot(col("lessonTr"), (s) => { const m: Record<string, LessonText> = {}; (s as unknown as Snap).docs.forEach((d) => { m[d.id] = d.data() as LessonText; }); S.lessonTr = m; rer(); }, () => {}));
   // コンディション、同意、面談（P0-3）。現場リーダーと日本人スタッフは読まない
   if (S.role === "mm") {

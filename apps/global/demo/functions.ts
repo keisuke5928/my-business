@@ -129,7 +129,7 @@ const handlers: Record<string, (d: Data) => Promise<unknown>> = {
     const [ojt, lr, ivs, cons, conds, reps, reads] = [by("ojt", "uid"), by("lessonResults", "uid"), by("interviews", "uid"), by("consults", "by"), by("conditions", "uid"), by("reports", "by"), by("instrReads", "uid")];
     const rec = buildRetired({ n: L("retired").length + 1, member: mem, leftAt, reason, names, ojt: ojt.map((x) => x.data), lessons: lr.map((x) => x.data), interviews: ivs.map((x) => x.data), consults: cons.map((x) => x.data), conds: conds.map((x) => x.data), reports: reps.map((x) => x.data), now: Date.now() });
     store.set(`${base}/retired/${store.newId()}`, rec as unknown as Data);
-    for (const s of [ojt, lr, ivs, conds, reps, reads]) for (const x of s) store.delete(x.path);
+    for (const s of [ojt, lr, ivs, conds, reps, reads, by("selfs", "uid")]) for (const x of s) store.delete(x.path);
     for (const x of cons) store.set(x.path, { by: "", nick: "", anon: true, retired: true, text: maskText(String(x.data.text || ""), names), ja: maskText(String(x.data.ja || ""), names) }, true);
     for (const p of ["private", "visas", "streaks", "understood"]) store.delete(`${base}/${p}/${uid}`);
     store.delete(`${base}/members/${uid}`); store.set(`_claims/${uid}`, {});

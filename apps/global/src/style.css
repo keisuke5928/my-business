@@ -332,3 +332,14 @@ details.past>summary{list-style:none}
 details.past>summary::-webkit-details-marker{display:none}
 details.past>summary::before{content:"▸";margin-right:6px}
 details.past[open]>summary::before{content:"▾"}
+/* 仕事らしい画面（23章3の2）：上に宿の名前と「業務用」 */
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.workpl{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:.78rem;color:var(--muted)}
+.workpl .wpname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:11em}
+.workpl .wptag{border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-weight:600;color:var(--ink);white-space:nowrap}
+/* 本人の見立て（23章8の1） */
+.choices.self{grid-template-columns:1fr;gap:6px}
+#myselfsum{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+#myselfsum h3{font-size:.9rem;margin:0 0 4px}
+#myselfsum .selfpart.ok h3{color:var(--ok, var(--main))}
+#myselfsum li{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline}
