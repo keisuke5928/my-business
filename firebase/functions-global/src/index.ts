@@ -244,9 +244,10 @@ export const glbRetire = onCall({ timeoutSeconds: 120 }, async (req) => {
   const [mems, ojt, lr, ivs, cons, conds, reps, reads, done] = await Promise.all([db().collection(`${base}/members`).get(), q("ojt", "uid"), q("lessonResults", "uid"), q("interviews", "uid"), q("consults", "by"), q("conditions", "uid"), q("reports", "by"), q("instrReads", "uid"), db().collection(`${base}/retired`).get()]);
   const names = mems.docs.map((x) => String(x.get("nick") || ""));
   const rec = buildRetired({ n: done.size + 1, member: ms.data() as Record<string, unknown>, leftAt, reason, names, ojt: rows(ojt), lessons: rows(lr), interviews: rows(ivs), consults: rows(cons), conds: rows(conds), reports: rows(reps), now: Date.now() });
+  const selfs = await q("selfs", "uid"); // 本人の見立ては残さない（本人ひとりの答え）
   const w = db().bulkWriter();
   void w.create(db().collection(`${base}/retired`).doc(), rec as unknown as Record<string, unknown>);
-  for (const s of [ojt, lr, ivs, conds, reps, reads]) for (const x of s.docs) void w.delete(x.ref);
+  for (const s of [ojt, lr, ivs, conds, reps, reads, selfs]) for (const x of s.docs) void w.delete(x.ref);
   // 相談は残す。名前とのつながりを外し、名前と数字を消す
   for (const x of cons.docs) void w.update(x.ref, { by: "", nick: "", anon: true, retired: true, text: maskText(String(x.get("text") || ""), names), ja: maskText(String(x.get("ja") || ""), names) });
   for (const p of ["private", "visas", "streaks", "understood"]) void w.delete(db().doc(`${base}/${p}/${uid}`));

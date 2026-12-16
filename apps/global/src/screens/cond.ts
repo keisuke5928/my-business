@@ -79,7 +79,10 @@ export function staffDue(): { m: Member; due: ReturnType<typeof dueInterviews> }
 }
 export function adminTodo(): HTMLElement {
   const d = today(), items: HTMLElement[] = [];
-  const li = (text: string, onclick: (() => void) | null, cls = "") => h("li", { class: cls }, onclick ? h("button", { class: "link", onclick }, text) : text);
+  // 1行目に何をするか、2行目にくわしいこと。押すと、その人の画面やタブを開く
+  const li = (text: string, onclick: (() => void) | null, cls = "", sub = "") => { const body = [h("span", { class: "t" }, text), sub ? h("span", { class: "s" }, sub) : null];
+    return h("li", { class: cls }, onclick ? h("button", { class: "row-btn", onclick }, ...body, h("span", { class: "go", "aria-hidden": "true" }, "›")) : h("div", { class: "row-btn" }, ...body)); };
+  const md = (ymd: string) => /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? `${Number(ymd.slice(5, 7))}月${Number(ymd.slice(8))}日` : ymd;
   const nc = S.consults.filter((c) => c.status === "new").length, nq = S.questions.filter((q) => !q.answerJa).length;
   const ncr = S.consults.filter((c) => c.status === "new" && c.crisis).length;
   if (ncr) items.push(li(`安全に関わる言葉がある相談が ${ncr}件 あります。今日中に、本人の安全を確かめてください（名前なしのときは、だれかは分かりません）。`, goTab("consults"), "hot"));
@@ -87,8 +90,10 @@ export function adminTodo(): HTMLElement {
   const cur = S.condStats.find((s) => s.month === monthOf(Date.now()));
   if (cur?.follow) items.push(li(`今月のコンディションで、支えが要りそうな人が ${cur.follow}人 います。だれかは分かりません。下の声かけ例を使ってください。`, () => document.getElementById("condadmin")?.scrollIntoView(), "hot"));
   // 面談は1人1行。いちばん新しい時期だけ出し、前の時期は数だけ（長い一覧にしない）
-  for (const { m, due } of staffDue()) { const x = due[due.length - 1], more = due.length - 1; items.push(li(`${who(m)}：${x.title}の面談（${x.date}ごろ）${x.planned ? `。予定 ${x.planned}` : x.overdue ? "。予定がまだです" : ""}${more ? `（前の時期の面談も ${more}つ、まだです）` : ""}`, () => staffSheet(m), due.some((y) => y.overdue) ? "hot" : "")); }
-  for (const v of S.interviews.filter((v) => !v.done && v.step < 0 && v.date >= d && v.date <= addDays(d, 7))) items.push(li(`${who(member(v.uid))}：面談の予定 ${v.date}`, () => { const m = member(v.uid); if (m) staffSheet(m); }));
+  for (const { m, due } of staffDue()) { const x = due[due.length - 1], more = due.length - 1;
+    items.push(li(`${who(m)}：${x.title}の面談`, () => staffSheet(m), due.some((y) => y.overdue) ? "hot" : "",
+      `${md(x.date)}ごろ${x.planned ? `・予定 ${md(x.planned)}` : x.overdue ? "・予定がまだです" : ""}${more ? `・前の時期の面談も ${more}つ` : ""}`)); }
+  for (const v of S.interviews.filter((v) => !v.done && v.step < 0 && v.date >= d && v.date <= addDays(d, 7))) items.push(li(`${who(member(v.uid))}：面談の予定`, () => { const m = member(v.uid); if (m) staffSheet(m); }, "", md(v.date)));
   // 住民税が給料から引かれ始める見込みの人（4月〜7月）。金額は出さない
   for (const m of mmMembers().filter((m) => taxNoticeOn(m.startDate, d))) items.push(li(`${who(m)}：${taxStartYear(m.startDate!)}年6月ごろから住民税が引かれ始める見込みです。手取りが減ることを、前もって伝えてください（金額は役所の通知で確かめる）。`, () => staffSheet(m)));
   // 在留期限（本人が「担当者にも知らせる」にした人だけ）。番号は持たない
@@ -122,11 +127,11 @@ export function adminCond(): HTMLElement {
     try { named = { ...(await call<unknown, NonNullable<typeof named>>("glbCondNamed", { team: S.team, month })), owner: S.uid }; rerender(); } catch (e) { toast("読めませんでした"); busy(btn, false); }
   } }, "名前を見る（同意した人だけ）");
   return h("section", { class: "card", id: "condadmin" }, h("h2", null, "月1回のコンディション（人数だけ）"),
-    tip(`外国人スタッフ ${mmMembers().length}人のうち、今月答えた人 ${cur?.answered || 0}人。${NOT_EVAL}`),
+    tip(`「よくない」は、4問のどれかに「よくない」がある人。「下がった」は、先月より合計が2以上下がった人。${NOT_EVAL}`),
+    h("p", { class: "sub" }, `今月答えた人 ${cur?.answered || 0}人（外国人スタッフ ${mmMembers().length}人のうち）`),
     last.length ? h("table", { class: "moodtable" }, h("tr", null, h("th", null, "月"), h("th", null, "答えた"), h("th", null, "よくない"), h("th", null, "下がった"), h("th", null, "話したい")),
       last.map((s) => h("tr", null, h("td", null, s.month.slice(5) + "月"), h("td", null, String(s.answered)), h("td", { class: s.low ? "low" : "" }, String(s.low)), h("td", { class: s.worse ? "low" : "" }, String(s.worse)), h("td", { class: s.talk ? "low" : "" }, String(s.talk)))))
       : h("p", { class: "empty" }, "まだありません。"),
-    tip("「よくない」は、4問のどれかに「よくない」がある人。「下がった」は、先月より合計が2以上下がった人。"),
     cur ? h("h3", null, "今月、問いごとの「よくない」の人数") : null,
     cur ? h("ol", { class: "bars" }, QJ.map((q, i) => { const n = ((cur as unknown as Record<string, number[]>)[`q${i + 1}`] || [0, 0, 0])[0];
       return h("li", null, h("span", { class: "lbl" }, q), h("span", { class: "bar" }, h("i", { style: `width:${cur.answered ? (n / cur.answered) * 100 : 0}%` })), h("span", { class: "num" }, `${n}/${cur.answered}`)); })) : null,
@@ -206,7 +211,7 @@ function retireSheet(m: Member): void {
   });
 }
 const CATJ: Record<string, string> = { work: "仕事", people: "職場の人", life: "生活", money: "お金、税金", visa: "ビザ、在留", body: "体、こころ", other: "そのほか" };
-const HRJ = ["終わった", "手伝って", "わからない", "遅れる", "問題があった", "物が足りない"];
+const HRJ = ["終わった", "手伝って", "わからない", "遅れる", "問題があった", "物が足りない", "壊れている", "忘れ物"];
 const lessonTitle = (id: string) => ALL_LESSONS.find((l) => l.id === id)?.title || id;
 const mo = (m: number | null) => (m === null ? "入社日なし" : `${m + 1}か月目`);
 export function adminRetired(): HTMLElement | null {
@@ -246,12 +251,12 @@ export function leaderToday(): HTMLElement {
   const unread = unreadInstrs(S.uid);
   const ojt = mmMembers().map((m) => ({ m, n: S.ojt.filter((o) => o.uid === m.id && o.level === 3).length })).sort((a, b) => a.n - b.n);
   const short = (s: string) => { const p = plain(s).replace(/\s+/g, " "); return p.length > 30 ? p.slice(0, 30) + "…" : p; };
-  return h("div", { class: "view" }, h("h1", null, "今日やること"), briefAlerts(), briefToday(goTab("instr")), fixInbox(), staffReports(),
-    h("section", { class: "card", id: "ltodo" }, h("h2", null, "指示"),
-      unread.length ? h("ol", { class: "plain todo" },
-        unread.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("instr") }, `「${short(x.i.easy || x.i.ja)}」まだ読んでいない人が ${x.n}人。直接、声をかけてください。`))))
-        : h("p", { class: "empty" }, "読まれていない指示は、ありません。")),
-    h("section", { class: "card" }, h("h2", null, "スタッフの理解度（指示書は直近7日）"),
-      ojt.length ? h("ol", { class: "plain" }, ojt.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("learn") }, who(x.m)), " ", staffLine(x.m.id)))) : h("p", { class: "empty" }, "まだ外国人スタッフがいません。")),
-    tip(`${NOT_EVAL}コンディション、相談、面談は、担当者だけが見ます。`));
+  return h("div", { class: "view", id: "ltoday" }, h("h1", null, "今日やること"), briefAlerts(), briefToday(goTab("instr")), fixInbox(), staffReports(),
+    // 読まれていない指示があるときだけ出す（ないときは空のカードを出さない）
+    !unread.length ? null : h("section", { class: "card", id: "ltodo" }, h("h2", null, "まだ読まれていない指示"),
+      h("ol", { class: "plain todo" },
+        unread.map((x) => h("li", null, h("button", { class: "row-btn", onclick: goTab("instr") }, h("span", { class: "t" }, `「${short(x.i.easy || x.i.ja)}」`), h("span", { class: "s" }, `まだ読んでいない人が ${x.n}人。直接、声をかけてください。`), h("span", { class: "go", "aria-hidden": "true" }, "›")))))
+    ),
+    h("section", { class: "card" }, h("h2", null, "スタッフの理解度（指示書は直近7日）"), tip(`${NOT_EVAL}コンディション、相談、面談は、担当者だけが見ます。`),
+      ojt.length ? h("ol", { class: "plain" }, ojt.map((x) => h("li", null, h("button", { class: "link", onclick: goTab("learn") }, who(x.m)), " ", staffLine(x.m.id)))) : h("p", { class: "empty" }, "まだ外国人スタッフがいません。")));
 }

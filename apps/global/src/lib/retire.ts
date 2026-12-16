@@ -39,7 +39,7 @@ const num = (v: unknown) => (typeof v === "number" ? v : 0);
 // 消す前の記録から、名前を外した退職者の記録を作る（日付は月まで、入社何か月目で持つ）
 export function buildRetired(x: { n: number; member: Row; leftAt: string; reason: Reason; names: string[]; ojt: Row[]; lessons: Row[]; interviews: Row[]; consults: Row[]; conds: Row[]; reports: Row[]; now: number }): RetiredRec {
   const start = isYmd(x.member.startDate) ? (x.member.startDate as string) : undefined;
-  const reports = [0, 0, 0, 0, 0, 0]; for (const r of x.reports) { const k = num(r.kind); if (k >= 0 && k < 6) reports[k]++; }
+  const reports = [0, 0, 0, 0, 0, 0, 0, 0]; for (const r of x.reports) { const k = num(r.kind); if (k >= 0 && k < 8) reports[k]++; }
   return {
     label: `退職者${x.n}`, lang: String(x.member.lang || ""), startMonth: start ? start.slice(0, 7) : "", leftMonth: x.leftAt.slice(0, 7), months: monthNo(start, x.leftAt), reason: x.reason,
     ojt: x.ojt.filter((o) => o.level === 3).map((o) => ({ lesson: String(o.lesson || ""), m: monthNo(start, num(o.at)) })),

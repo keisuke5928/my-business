@@ -53,6 +53,8 @@ export function seed(): void {
       store.set(`teams/${TEAM}/instrReads/demo-p${i + 1}_demo-mm2`, { instr: `demo-p${i + 1}`, uid: "demo-mm2", sender: "demo-admin", seenAt: at + 600000, ...(unsure ? { unsureAt: at + 600000 } : {}), ...(ok ? { okAt: at + 1800000 } : {}) });
     });
     for (const [l, ago] of [["l07", 12], ["l09", 6]] as const) store.set(`teams/${TEAM}/ojt/${l}_demo-mm2`, { uid: "demo-mm2", lesson: l, level: 3, by: "demo-leader", at: Date.now() - ago * DAYMS });
+    // 本人の見立て（23章8の1）：l04 は本人◎でOJTはまだ（いっしょに確かめる）、l09 は本人△でOJTは1人でできた（できていると伝える）
+    for (const [l, level] of [["l07", 3], ["l04", 3], ["l09", 1], ["l01", 2]] as const) store.set(`teams/${TEAM}/selfs/${l}_demo-mm2`, { uid: "demo-mm2", lesson: l, level, at: Date.now() - DAYMS });
   }
   // 見本：みんなで育てるマニュアル（23章2）。外国人Bが出した直しが、リーダーと担当者の画面に1件届いている。掃除の教材には「この宿のやり方」が1つ入っている
   if (!store.get(`teams/${TEAM}/fixes/demo-f1`)) {

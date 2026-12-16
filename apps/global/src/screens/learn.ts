@@ -30,6 +30,14 @@ const asked = new Set<string>();
 
 const resOf = (lesson: string, uid = S.uid): LessonResult | undefined => S.lessonRes.filter((r) => r.lesson === lesson && r.uid === uid).sort((a, b) => b.at - a.at)[0];
 const ojtOf = (lesson: string, uid = S.uid): Ojt | undefined => S.ojt.find((o) => o.lesson === lesson && o.uid === uid);
+// 本人の見立て（23章8の1）。ずれは2つだけ見る：本人◎でOJTがまだ（いっしょに確かめる）、本人△でOJTは1人でできた（できていると伝える）
+const SELF_KEY: Key[] = ["notYet", "self1", "self2", "self3"];
+const SELF_JA = ["", "△ まだ不安", "○ だいたいできる", "◎ 1人でできる"];
+const selfOf = (lesson: string, uid = S.uid) => S.selfs.find((x) => x.lesson === lesson && x.uid === uid);
+const gapOf = (lesson: string, uid = S.uid): "check" | "good" | "" => {
+  const me = selfOf(lesson, uid)?.level || 0, o = ojtOf(lesson, uid)?.level || 0;
+  return me === 3 && o < 3 ? "check" : me === 1 && o === 3 ? "good" : "";
+};
 const who = (uid: string): string => { const ms = mmMembers(), i = ms.findIndex((m) => m.id === uid); return i < 0 ? "" : ms[i].nick || `外国人スタッフ ${i + 1}`; };
 const viewLang = (): string => (S.role === "mm" ? curLang() : "ja");
 // 本人の言葉の訳。教材を直して ver が上がったら、古い訳は使わない
@@ -60,9 +68,11 @@ function listView(): HTMLElement {
       tip(mm ? bi(t("lessonBasic")) : rb(cfg.note)),
       !mm && !cfg.checked ? h("p", { class: "tag warn" }, "中身は確認中です。宿のやり方に合わせて使ってください。") : null),
     mm ? h("section", { class: "card", id: "myskills" }, h("h2", null, bi(t("mySkills"))),
-      h("ol", { class: "bars prog" }, ([[t("ojt3"), done3], [t("check"), quizOk]] as const).map(([k, n]) => h("li", null, h("span", { class: "lbl" }, bi(k)), h("span", { class: "bar" }, h("i", { style: `width:${(n / ALL_LESSONS.length) * 100}%` })), h("span", { class: "num" }, `${n}/${ALL_LESSONS.length}`))))) : null,
+      h("ol", { class: "bars prog" }, ([[t("ojt3"), done3], [t("check"), quizOk]] as const).map(([k, n]) => h("li", null, h("span", { class: "lbl" }, bi(k)), h("span", { class: "bar" }, h("i", { style: `width:${(n / ALL_LESSONS.length) * 100}%` })), h("span", { class: "num" }, `${n}/${ALL_LESSONS.length}`)))),
+      mySelf()) : null,
     lead ? toTeach() : null,
     lead ? skillMap() : null,
+    S.role === "admin" ? selfGaps() : null,
     h("ul", { class: "cards lessons" }, ALL_LESSONS.map((x) => {
       const r = resOf(x.id), o = ojtOf(x.id), tr = trOfLesson(x);
       return h("li", null, h("button", { class: "card lesson", "data-lesson": x.id, onclick: () => { state.open = x.id; rerender(); window.scrollTo(0, 0); } },
@@ -111,6 +121,7 @@ function lessonView(l: LessonSrc): HTMLElement {
       r ? catTag(r) : null,
       o ? h("span", { class: `tag lv lv${o.level}` }, mm ? textBi(t(OJT_KEY[o.level])) : OJT_JA[o.level]) : null,
       S.role === "leader" || S.role === "admin" ? null : fixButton(`lesson:${l.id}`, l.steps)),
+    mm ? selfPick(l) : null,
     btnBi(t("check"), { class: "btn wide", id: "lquiz", onclick: () => runCheck(l.quiz.map((q, i) => ({ ...q, tr: tr?.quiz[i] })), (x) => {
       // 1回目（日本語だけ）と2回目（本人の言葉）の答えを両方残す。日本の側は「どこだけ教えればいいか」を見る
       const d: Record<string, unknown> = { uid: S.uid, lesson: l.id, correct: x.correct, total: l.quiz.length, at: Date.now(), ja: x.ja, lang: x.own ? viewLang() : "ja", cat: x.cat };
@@ -160,6 +171,36 @@ function skillMap(): HTMLElement {
           h("span", { class: "cno" }, String(i + 1)), h("span", { class: "cname" }, lessonShort(l.id, l.title)), r ? h("i", { "data-cat": catOf(r) }, CAT_MARK[catOf(r)]) : null); })))) : h("p", { class: "empty" }, "外国人スタッフは、まだいません。"),
     h("details", null, h("summary", null, "番号と教材"), h("ol", { class: "legend" }, ALL_LESSONS.map((l, i) => h("li", null, `${i + 1}. ${plain(l.title)}`)))));
 }
+// ---------- 本人の見立て（23章8の1） ----------
+const lessonName = (l: LessonSrc): (HTMLElement | null)[] => { const tr = trOfLesson(l); return [tr ? h("span", { class: "l1", lang: viewLang() }, tr.title) : null, h("span", { class: tr ? "ja sub" : "" }, rb(l.title))]; };
+function selfPick(l: LessonSrc): HTMLElement {
+  const cur = selfOf(l.id)?.level || 0;
+  const save = (level: 1 | 2 | 3) => { void setDoc(ref(`selfs/${l.id}_${S.uid}`), { uid: S.uid, lesson: l.id, level, at: Date.now() }).then(() => rerender()).catch(() => toast("保存できませんでした")); };
+  return h("section", { class: "lsec", id: "myself" }, h("h3", null, bi(t("selfT"))),
+    h("div", { class: "choices self" }, ([1, 2, 3] as const).map((lv) => btnBi(t(SELF_KEY[lv]), { class: `btn ${cur === lv ? "" : "ghost"}`, "data-self": String(lv), "aria-pressed": cur === lv ? "true" : "false", onclick: () => save(lv) }))),
+    tip(bi(t("selfNote"))));
+}
+function mySelf(): HTMLElement | null {
+  const done = ALL_LESSONS.filter((l) => ojtOf(l.id)?.level === 3 && gapOf(l.id) !== "good"), check = ALL_LESSONS.filter((l) => gapOf(l.id) === "check"), good = ALL_LESSONS.filter((l) => gapOf(l.id) === "good");
+  if (!done.length && !check.length && !good.length) return null;
+  const part = (id: string, key: Key, ls: LessonSrc[], cls: string) => ls.length ? h("div", { id, class: `selfpart ${cls}` }, h("h3", null, bi(t(key))), h("ol", { class: "plain small" }, ls.map((l) => h("li", { "data-lesson": l.id }, `${l.icon} `, ...lessonName(l))))) : null;
+  return h("div", { id: "myselfsum" }, part("selfdone", "selfDone", done, "ok"), part("selfgood", "selfGood", good, "ok"), part("selfcheck", "selfCheck", check, ""));
+}
+// 担当者だけ：本人の見立てと先輩の記録のちがい。ずれのある教材だけ
+function selfGaps(): HTMLElement {
+  const ms = mmMembers(), rows = ms.map((m) => ({ m, g: ALL_LESSONS.filter((l) => gapOf(l.id, m.id)), n: S.selfs.filter((x) => x.uid === m.id).length }));
+  const any = rows.some((r) => r.g.length);
+  return h("section", { class: "card", id: "selfgaps" }, h("h2", null, "本人の見立てとのちがい"),
+    tip(h("p", null, "外国人スタッフは、教材ごとに自分で ◎（1人でできる）○（だいたい）△（まだ不安）をつけます。OJTの記録とずれがある教材だけを出します。"),
+      h("ol", { class: "legend" }, h("li", null, "1. 本人は◎、OJTはまだ：いっしょにやって確かめる。"), h("li", null, "2. 本人は△、OJTは1人でできた：できていると伝える。")),
+      h("p", null, "本人の画面には、先に「できるようになったこと」を出します。現場リーダーには見せません。"), h("p", null, NOT_EVAL)),
+    !ms.length ? h("p", { class: "empty" }, "外国人スタッフは、まだいません。")
+      : !any ? h("p", { class: "ok" }, S.selfs.length ? "いま、ずれはありません。" : "まだ見立てがありません。")
+      : h("ol", { class: "plain" }, rows.filter((r) => r.g.length).map(({ m, g, n }) => h("li", { "data-gapuid": m.id }, h("b", null, who(m.id)), h("span", { class: "sub" }, `（見立て ${n}本）`),
+        g.map((l) => { const k = gapOf(l.id, m.id), o = ojtOf(l.id, m.id)?.level || 0;
+          return h("p", { class: "small", "data-gap": `${m.id}:${l.id}` }, `${l.icon} ${plain(l.title)}：本人 ${SELF_JA[selfOf(l.id, m.id)?.level || 0]}／OJT ${o ? OJT_JA[o] : "まだ"} → ${k === "check" ? "いっしょにやって確かめる" : "できていると伝える"}`); })))));
+}
+
 function ojtSheet(uid: string, l: LessonSrc): void {
   sheet((close) => {
     const save = async (level: 0 | 1 | 2 | 3) => {

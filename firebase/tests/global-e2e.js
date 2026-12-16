@@ -103,7 +103,7 @@ async function callFn(name, token, data) {
 
     // 現場リーダー：決まりは足せる。相談と気分は見えない
     const ld = await newPage(); await join(ld, codes.leader); await agree(ld);
-    ok("現場リーダーは「今日やること」から始まる", !!(await ld.$("#ltodo"))); await ld.click('#nav [data-tab="rules"]');
+    ok("現場リーダーは「今日やること」から始まる", !!(await ld.$("#ltoday"))); await ld.click('#nav [data-tab="rules"]');
     ok("現場リーダーは決まりを足せる画面", !!(await ld.$("#addrule")));
     ok("現場リーダーには相談とチームのタブがない", !(await ld.$('#nav [data-tab="consults"]')) && !(await ld.$('#nav [data-tab="team"]')));
 
@@ -173,11 +173,11 @@ async function callFn(name, token, data) {
     ok("スタッフの記録を開いた記録が残る", /スタッフの面談の記録/.test(await ad.textContent("#access")));
     await mm.click('#nav [data-tab="today"]'); await mm.waitForSelector("#stage", { timeout: 10000 });
     ok("本人に、何日目かと面談の記録が出る", /35/.test(await mm.textContent("#stage")) && /生活になれてきた/.test(await mm.textContent("#stage")));
-    await ld.click('#nav [data-tab="today"]'); await ld.waitForSelector("#ltodo", { timeout: 10000 });
+    await ld.click('#nav [data-tab="today"]'); await ld.waitForSelector("#ltoday", { timeout: 10000 });
     ok("現場リーダー：今日やること（OJT）。コンディションとスタッフの記録は出ない", /1 \/ 10/.test(await ld.textContent("main")) && !(await ld.$("#condadmin")) && !(await ld.$("#staff")) && !/生活になれてきた/.test(await ld.textContent("main")));
     await shot(ld, "g10-leader-today");
     // 報連相（P1-5）
-    await mm.click('#nav [data-tab="today"]'); await mm.waitForSelector("#hrs [data-hr]"); ok("報連相のボタンが6つ", (await mm.$$("#hrs [data-hr]")).length === 6);
+    await mm.click('#nav [data-tab="today"]'); await mm.waitForSelector("#hrs [data-hr]"); ok("報連相のボタンが8つ", (await mm.$$("#hrs [data-hr]")).length === 8);
     await mm.click('#hrs [data-hr="1"]'); await mm.waitForSelector("#myhrs", { timeout: 10000 });
     await ja.click('#nav [data-tab="rules"]'); await ja.waitForSelector("#reports [data-seen]", { timeout: 10000 });
     ok("日本人スタッフに報告が届く（名前つき、日本語）", /手伝ってください/.test(await ja.textContent("#reports"))); await shot(ja, "g12-ja-report");

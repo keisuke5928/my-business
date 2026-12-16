@@ -141,7 +141,9 @@
       "I do not understand. Please teach me again",
       "I will be late",
       "There was a problem (I made a mistake)",
-      "Something is missing"
+      "Something is missing",
+      "Something is broken (I did not touch it)",
+      "I found something a guest left behind"
     ],
     "hrsSent": "Sent",
     "hrsSeen": "Seen",
@@ -237,7 +239,17 @@
     "fixSent": "Sent. A leader will check it and add it to the manual.",
     "innWays": "How this inn does it",
     "changed": "Changed",
-    "wayJa": "Japanese only. If you don't understand, please ask."
+    "wayJa": "Japanese only. If you don't understand, please ask.",
+    "instrPast": "Past instructions",
+    "instrAllDone": "No instructions to check now.",
+    "selfT": "How do you see yourself?",
+    "self1": "△ Not sure yet",
+    "self2": "○ Mostly OK",
+    "self3": "◎ I can do it alone",
+    "selfNote": "This is used to check, together, where your view and your senior's record differ. It is not used for evaluation. Only you and the person in charge can see it.",
+    "selfDone": "Things you can do now",
+    "selfCheck": "Let's check these with your senior",
+    "selfGood": "Your senior sees that you can do these alone"
   },
   "unchecked": [
     "cardGroups",
@@ -352,6 +364,16 @@
     "fixSent",
     "innWays",
     "changed",
-    "wayJa"
+    "wayJa",
+    "instrPast",
+    "instrAllDone",
+    "selfT",
+    "self1",
+    "self2",
+    "self3",
+    "selfNote",
+    "selfDone",
+    "selfCheck",
+    "selfGood"
   ]
 }

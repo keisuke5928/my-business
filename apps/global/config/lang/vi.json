@@ -141,7 +141,9 @@
       "Tôi không hiểu. Hãy chỉ lại cho tôi",
       "Tôi sẽ đến muộn",
       "Đã có vấn đề (tôi đã làm sai)",
-      "Thiếu đồ"
+      "Thiếu đồ",
+      "Có đồ bị hỏng (tôi chưa chạm vào)",
+      "Tôi thấy đồ khách để quên"
     ],
     "hrsSent": "Đã gửi",
     "hrsSeen": "Đã xem",
@@ -237,7 +239,17 @@
     "fixSent": "Đã gửi. Trưởng nhóm sẽ xem và thêm vào hướng dẫn.",
     "innWays": "Cách làm ở khách sạn này",
     "changed": "Đã thay đổi",
-    "wayJa": "Chỉ có tiếng Nhật. Nếu không hiểu, hãy hỏi."
+    "wayJa": "Chỉ có tiếng Nhật. Nếu không hiểu, hãy hỏi.",
+    "instrPast": "Chỉ dẫn trước đây",
+    "instrAllDone": "Bây giờ không có chỉ dẫn cần xem.",
+    "selfT": "Bạn tự thấy thế nào?",
+    "self1": "△ Vẫn chưa chắc",
+    "self2": "○ Gần như làm được",
+    "self3": "◎ Tự làm một mình được",
+    "selfNote": "Dùng để cùng xem chỗ khác nhau giữa bạn và ghi chép của tiền bối. Không dùng để đánh giá. Chỉ bạn và người phụ trách xem được.",
+    "selfDone": "Những việc bạn đã làm được",
+    "selfCheck": "Nên cùng tiền bối xem lại",
+    "selfGood": "Tiền bối thấy bạn đã tự làm được"
   },
   "unchecked": [
     "cardGroups",
@@ -352,6 +364,16 @@
     "fixSent",
     "innWays",
     "changed",
-    "wayJa"
+    "wayJa",
+    "instrPast",
+    "instrAllDone",
+    "selfT",
+    "self1",
+    "self2",
+    "self3",
+    "selfNote",
+    "selfDone",
+    "selfCheck",
+    "selfGood"
   ]
 }
