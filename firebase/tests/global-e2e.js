@@ -28,11 +28,18 @@ async function callFn(name, token, data) {
 (async () => {
   await wipe();
   const browser = await chromium.launch(), errors = [];
+  const pages = [];
   const newPage = async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage();
-    p.on("pageerror", (e) => errors.push(e.message)); await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort()); return p;
+    p.on("pageerror", (e) => errors.push(e.message)); await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort()); pages.push(p); return p;
   };
   const join = async (p, code) => { await p.goto(APP); await p.waitForSelector("#code", { timeout: 20000 }); await p.fill("#code", code); await p.click("#join"); await p.waitForSelector("#agree", { timeout: 20000 }); };
+  // ふりがな（rt）を除いた文
+  // たたんだカードを開き、中身が見えるまで待つ（描き直しと重なったときは、もう一度開く）
+  const openFold = async (p, id, inner) => { for (let i = 0; i < 5; i++) { await p.$eval(id, (d) => { d.open = true; }); if (await p.waitForSelector(inner, { timeout: 2000 }).catch(() => null)) return; } throw new Error(`${id} が開かない`); };
+  // 担当者の「記録と設定」（コードなど）は、たたんで出す（12月16日から）
+  const openMore = async (p) => { await p.waitForSelector("#adminmore", { timeout: 15000 }); await openFold(p, "#adminmore", "#code-mm"); };
+  const noRt = (p, sel) => p.$eval(sel, (e) => { const c = e.cloneNode(true); c.querySelectorAll("rt").forEach((r) => r.remove()); return c.textContent; });
   const agree = async (p) => { await p.check("#agree"); await p.click("#start"); await p.waitForSelector("#nav button", { timeout: 10000 }); };
   try {
     // 運営者がチームを作る
@@ -70,7 +77,8 @@ async function callFn(name, token, data) {
     ok("はじめはやさしい日本語（ふりがなつき）", (await mm.$$("ruby rt")).length > 0);
     await mm.click('[data-lang="my"]'); await mm.waitForSelector('[data-lang="my"].on');
     ok("同意はミャンマー語と日本語", /မစခင်/.test(await mm.textContent("main")) && /はじめる/.test(await mm.textContent("main")));
-    await agree(mm); await mm.waitForSelector(".rule.fresh");
+    // 外国人スタッフは「今日」から始まる（12月12日から）。決まりのタブへ
+    await agree(mm); await mm.click('#nav [data-tab="rules"]'); await mm.waitForSelector(".rule.fresh");
     ok("新しい決まりが4つ", (await mm.$$(".rule.fresh")).length === 4); await shot(mm, "g2-mm");
     await mm.click("[data-ok]"); await mm.waitForTimeout(800); ok("わかった", (await mm.$$(".rule.fresh")).length === 3);
     await mm.click("[data-ask]"); await mm.fill("#qtext", "ဘယ်မှာ ထားရမလဲ"); await mm.click("#qsend"); await mm.waitForTimeout(1500);
@@ -78,14 +86,16 @@ async function callFn(name, token, data) {
     await mm.click('#nav [data-tab="today"]'); await mm.click('[data-mood="1"]'); await mm.waitForFunction(() => /ပြောပြပြီး/.test(document.querySelector("main").textContent), null, { timeout: 10000 });
     ok("気分は1日1回", !(await mm.$("[data-mood]")));
     // 月1回のコンディション（P0-3）
+    await openFold(mm, "#cond", "#cond [data-cq]"); // 12月12日から、たたんで出す
     await mm.waitForSelector("#cond [data-cq]"); ok("今月の調子：4問", (await mm.$$("#cond [data-cq]")).length === 4);
     for (const [i, v] of [[0, 3], [1, 1], [2, 2], [3, 3]]) await mm.click(`#cond [data-cq="${i}"] [data-cv="${v}"]`);
     await mm.check("#condtalk"); await mm.click("#condsend"); await mm.waitForSelector("#conddone", { timeout: 10000 });
     ok("今月の調子を答えると、答えた印と、つらいときの案内が出る", !!(await mm.$("#cond .warnbox")) && !(await mm.$("#condsend")));
-    ok("評価や処分に使わないと、本人の画面に出る", /評価や\s*処分には\s*使いません/.test(await mm.textContent("#cond"))); await shot(mm, "g8-mm-cond");
+    ok("評価や処分に使わないと、本人の画面に出る", /評価や\s*処分には\s*使いません/.test(await noRt(mm, "#cond"))); await shot(mm, "g8-mm-cond");
     await mm.click("#rubybtn"); ok("ふりがなを消せる", await mm.evaluate(() => document.documentElement.classList.contains("noruby")));
     await mm.click("#rubybtn");
     // 相談の種類と、危ない言葉の窓口（P1-10）
+    await openFold(mm, "#consult", "#ccats"); // 相談も、たたんで出す
     await mm.click('#ccats [data-ccat="visa"]'); await mm.waitForSelector("#catwins");
     ok("相談の種類を選ぶと、その窓口が出る（ビザは在留の窓口）", !!(await mm.$('#catwins [data-win="imm"]')) && !(await mm.$("#crisis")));
     await mm.fill("#ctext", "ခေါင်းကိုက်တယ်"); ok("ふつうの相談では、急ぎの窓口は出ない", !(await mm.$("#crisis")));
@@ -107,11 +117,12 @@ async function callFn(name, token, data) {
     ok("現場リーダーは決まりを足せる画面", !!(await ld.$("#addrule")));
     ok("現場リーダーには相談とチームのタブがない", !(await ld.$('#nav [data-tab="consults"]')) && !(await ld.$('#nav [data-tab="team"]')));
 
-    // 指示とクイズ（P0-1）
-    await ja.click('#nav [data-tab="instr"]'); await ja.fill("#itext", "手が空いたら、適当に3階のリネンをまとめといて"); await ja.click("#iconv");
+    // 指示（P0-1）。答え合わせ（クイズ）は12月12日にやめた（docs 23章1の7の17）
+    // ふだんは指示書のひな形。自由に書く指示は「自由に書いて送る」を開く
+    await ja.click('#nav [data-tab="instr"]'); await ja.click("#freeinstr summary"); await ja.fill("#itext", "手が空いたら、適当に3階のリネンをまとめといて"); await ja.click("#iconv");
     await ja.waitForSelector("#ipreview", { timeout: 20000 });
     ok("指示：あいまいな言葉を知らせる", /適当に/.test(await ja.textContent("#iamb")));
-    ok("指示：クイズができる", !!(await ja.$("#iquiz"))); await shot(ja, "g4-ja-instr");
+    ok("指示：クイズは作らない（答え合わせはやめた）", !(await ja.$("#iquiz"))); await shot(ja, "g4-ja-instr");
     await ja.click("#isend"); await ja.waitForFunction(() => !document.querySelector("#ipreview") && document.querySelector("[data-instr]"), null, { timeout: 10000 });
     ok("日本人スタッフには、クイズの結果を出さない", /送りました/.test(await ja.textContent("[data-instr]")) && !/クイズ \d/.test(await ja.textContent("[data-instr]")));
     await ja.fill("#itext", "卵アレルギーのお客様の料理の出し方"); await ja.click("#iconv"); await ja.waitForSelector("#ipreview", { timeout: 20000 });
@@ -119,44 +130,47 @@ async function callFn(name, token, data) {
     await ja.click("text=やめる");
     await mm.click('#nav [data-tab="rules"]'); await mm.waitForSelector("#instrbanner", { timeout: 10000 }); ok("外国人スタッフに新しい指示の知らせ", true);
     await mm.click("#instrbanner"); await mm.waitForSelector("[data-iok]"); await shot(mm, "g5-mm-instr");
-    await mm.click("[data-iok]"); await mm.waitForSelector('#quizbox [data-choice]'); await mm.click('[data-choice="0"]');
-    ok("クイズの答え合わせが出る", !!(await mm.waitForSelector("#quizfb", { timeout: 5000 })));
-    await mm.click("#quiznext"); await mm.waitForFunction(() => !document.querySelector("[data-iok]"), null, { timeout: 10000 });
+    await mm.click("[data-iok]"); ok("「わかった」を押すだけで、答え合わせは出ない", !(await mm.$("#quizbox")));
+    await mm.waitForFunction(() => !document.querySelector("[data-iok]"), null, { timeout: 10000 });
     ok("わかったになり、知らせが消える", !(await mm.$("[data-iok]")) && !(await mm.$('#nav [data-tab="today"] .badge')));
 
     // 教材（P0-2）
     await mm.click('#nav [data-tab="learn"]'); await mm.waitForSelector("[data-lesson]");
     ok("教材が10本ある", (await mm.$$("[data-lesson]")).length === 10);
-    await mm.click('[data-lesson="l01"]'); await mm.waitForFunction(() => /စမ်းသပ်/.test(document.querySelector("main").textContent), null, { timeout: 20000 });
-    ok("教材が本人の言葉に訳される", true); await shot(mm, "g6-mm-lesson");
+    await mm.click('[data-lesson="l01"]'); await mm.waitForSelector('[data-open="l01"] h1.l1[lang="my"]', { timeout: 20000 });
+    // 訳は前もって作ったもの（config/lessonTr）を使う。なければサーバーが作る
+    ok("教材が本人の言葉に訳される", /[\u1000-\u109F]/.test(await mm.textContent('[data-open="l01"] h1.l1'))); await shot(mm, "g6-mm-lesson");
     // 2回の確かめ：1回目は日本語だけ（ここでは「わかりません」を2回）、2回目は本人の言葉で正しく答える → 日本語が課題
-    await mm.click("#lquiz"); await mm.click("#chknext"); await mm.click('[data-choice="dk"]'); await mm.click('[data-choice="dk"]');
-    await mm.click("#chknext"); await mm.click('[data-choice="1"]'); await mm.click("#quiznext"); await mm.click('[data-choice="0"]'); await mm.click("#quiznext");
+    // 問いの数と答えは教材の設定から読む（教材に問いが足されても動くように）
+    const L01 = require("../../apps/global/config/lessons.json").lessons.find((l) => l.id === "l01").quiz.map((q) => q.answer);
+    await mm.click("#lquiz"); for (let i = 0; i < L01.length; i++) await mm.click('#quizbox [data-choice="dk"]');
+    await mm.click("#chknext"); for (const a of L01) { await mm.click(`#quizbox [data-choice="${a}"]`); await mm.click("#quiznext"); }
     ok("確かめの結果が本人の言葉で出る（日本語が課題、「わかりません」と言えた）", !!(await mm.waitForSelector('#chkres[data-cat="lang"]', { timeout: 10000 })) && /နားမလည်ပါ/.test(await mm.$eval("#chkres", (e) => e.textContent)));
     await shot(mm, "g6b-mm-check"); await mm.click("#chkclose");
-    await mm.waitForFunction(() => /✓ 2\/2/.test(document.querySelector("main").textContent), null, { timeout: 10000 }); ok("教材のクイズの結果が残る", true);
+    await mm.waitForFunction(() => (n) => new RegExp(`✓ ${n}/${n}`).test(document.querySelector("main").textContent), L01.length, { timeout: 10000 }); ok("教材のクイズの結果が残る", true);
     await ld.click('#nav [data-tab="learn"]'); await ld.waitForSelector("#skillmap [data-cell]", { timeout: 10000 });
     ok("現場リーダーにスキルマップ（確かめの印つき）", !!(await ld.waitForSelector('[data-cell$=":l01"] i[data-cat="lang"]', { timeout: 10000 })));
     ok("現場リーダーに「教えるところ」が出る（教材ごと、日本語が課題）", !!(await ld.$('#toteach [data-teach="l01"]')) && /日本語が課題 1人/.test(await ld.$eval("#toteach", (e) => e.textContent))); await shot(ld, "g7a-leader-toteach");
     await ld.click('[data-cell$=":l01"]'); await ld.click('#ojtsheet [data-lv="3"]'); await ld.waitForSelector('[data-cell$=":l01"].lv3', { timeout: 10000 });
     ok("現場リーダーがOJTを記録できる", true); await shot(ld, "g7-leader-skill");
-    await mm.click("#lback"); await mm.waitForSelector("#myskills"); await mm.waitForFunction(() => /1 \/ 10/.test(document.querySelector("#myskills").textContent), null, { timeout: 10000 }); ok("本人の「できること」に出る", true);
+    await mm.click("#lback"); await mm.waitForSelector("#myskills"); await mm.waitForFunction(() => /1\s*\/\s*10/.test(document.querySelector("#myskills").textContent), null, { timeout: 10000 }); ok("本人の「できること」に出る", true);
+    ok("本人の「できるようになったこと」に教材が出る（23章8の1）", !!(await mm.$('#selfdone [data-lesson="l01"]')));
     await ja.click('#nav [data-tab="learn"]'); await ja.waitForSelector("[data-lesson]");
     ok("日本人スタッフは教材とコツを見られる。スキルマップは見えない", !!(await ja.$("#guide")) && !(await ja.$("#skillmap")));
 
     // 担当者
-    const ad = await newPage(); ad.on("dialog", (d) => d.accept()); await join(ad, codes.admin); await agree(ad); await ad.waitForSelector("#code-mm", { timeout: 15000 });
+    const ad = await newPage(); ad.on("dialog", (d) => d.accept()); await join(ad, codes.admin); await agree(ad); await openMore(ad);
     ok("担当者：コードが見える", (await ad.textContent("#code-mm")) === codes.mm);
     await ad.click('#nav [data-tab="instr"]'); await ad.waitForSelector("[data-instr]", { timeout: 10000 });
-    ok("担当者：指示の結果（読んだ、わかった、クイズ）", /わかった 1\/1/.test(await ad.textContent("[data-instr]")) && /クイズ 100%/.test(await ad.textContent("[data-instr]")));
-    await ad.click('#nav [data-tab="team"]'); await ad.waitForSelector("#code-mm");
+    ok("担当者：指示の結果（読んだ、わかった）", /わかった 1\/1/.test(await ad.textContent("[data-instr]")));
+    await ad.click('#nav [data-tab="team"]'); await openMore(ad);
     ok("気分は人数だけ", /よくない/.test(await ad.textContent("main")) && !/ミン/.test(await ad.textContent("main")));
     // コンディション、スタッフ、面談、見た記録（P0-3）
     ok("担当者：コンディションは人数だけ", /今月答えた人 1人/.test(await ad.textContent("#condadmin")) && !(await ad.$("#namedlist")));
     ok("担当者：今日やることに「支えが要りそうな人」（だれかは出ない）", /支えが要りそうな人が 1人/.test(await ad.textContent("#todo")));
     const named = async () => { await ad.reload(); await ad.waitForSelector("#condnamed", { timeout: 15000 }); await ad.click("#condnamed"); await ad.waitForSelector("#namedlist", { timeout: 10000 }); return ad.textContent("#namedlist"); };
     let nl = await named(); ok("「話したい」の人は名前が出る。答えは、同意がないので出ない", /話したい/.test(nl) && /答えは見せない/.test(nl));
-    await mm.click('#nav [data-tab="today"]'); await mm.check("#condname"); await mm.waitForTimeout(800);
+    await mm.click('#nav [data-tab="today"]'); await openFold(mm, "#cond", "#condname"); await mm.check("#condname"); await mm.waitForTimeout(800);
     nl = await named(); ok("本人が「名前つきで見せていい」を選ぶと、答えも見える", /よくない/.test(nl) && !/答えは見せない/.test(nl));
     await mm.uncheck("#condname"); await mm.waitForTimeout(800);
     nl = await named(); ok("本人が取り消すと、すぐに答えは見えなくなる", /答えは見せない/.test(nl));
@@ -174,7 +188,7 @@ async function callFn(name, token, data) {
     await mm.click('#nav [data-tab="today"]'); await mm.waitForSelector("#stage", { timeout: 10000 });
     ok("本人に、何日目かと面談の記録が出る", /35/.test(await mm.textContent("#stage")) && /生活になれてきた/.test(await mm.textContent("#stage")));
     await ld.click('#nav [data-tab="today"]'); await ld.waitForSelector("#ltoday", { timeout: 10000 });
-    ok("現場リーダー：今日やること（OJT）。コンディションとスタッフの記録は出ない", /1 \/ 10/.test(await ld.textContent("main")) && !(await ld.$("#condadmin")) && !(await ld.$("#staff")) && !/生活になれてきた/.test(await ld.textContent("main")));
+    ok("現場リーダー：今日やること（OJT）。コンディションとスタッフの記録は出ない", /1\s*\/\s*10/.test(await ld.textContent("main")) && !(await ld.$("#condadmin")) && !(await ld.$("#staff")) && !/生活になれてきた/.test(await ld.textContent("main")));
     await shot(ld, "g10-leader-today");
     // 報連相（P1-5）
     await mm.click('#nav [data-tab="today"]'); await mm.waitForSelector("#hrs [data-hr]"); ok("報連相のボタンが8つ", (await mm.$$("#hrs [data-hr]")).length === 8);
@@ -184,30 +198,34 @@ async function callFn(name, token, data) {
     await ja.click("#reports [data-seen]"); await mm.waitForFunction(() => / မြင်ပြီး|見ました/.test(document.querySelector("#myhrs")?.textContent || ""), null, { timeout: 10000 });
     ok("「見た」を押すと本人に「見ました」と出る", !(await ja.$("#reports")));
     // 給与明細ガイド、住民税、窓口（P0-4）
-    await mm.click('#nav [data-tab="life"]'); await mm.waitForSelector("#payslip", { timeout: 10000 });
+    await mm.click('#nav [data-tab="life"]'); await mm.waitForSelector("#payslip", { timeout: 10000, state: "attached" });
+    // 「生活」のカードは、たたんで出す。開けた形は描き直しても残る
+    await mm.$$eval("#payslip, #guide, #pcards, #career, #help, #visa", (ds) => ds.forEach((d) => { d.open = true; }));
     ok("給与明細ガイドは、担当者が確かめるまで「担当者に聞いて」", !!(await mm.$("#paywait")) && !(await mm.$("[data-term]")));
     ok("公的な窓口が出る（電話とページ）", (await mm.$$("[data-win]")).length >= 4 && !!(await mm.$('[data-win="fresc"] a[href^="tel:"]')));
     ok("住民税：始まる年の見込みが出る（金額は出ない）", new RegExp(String(Number(jst(35).slice(0, 4)) + 1)).test(await mm.textContent("#tax")) && !/円/.test(await mm.textContent("#tax")));
-    await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector("#payapprove", { timeout: 10000 }); await ad.click("#payapprove"); await ad.waitForSelector("#payok", { timeout: 10000 });
+    await ad.click('#nav [data-tab="consults"]'); await openFold(ad, "#payset", "#payapprove"); await ad.click("#payapprove"); await ad.waitForSelector("#payok", { timeout: 10000 });
+    await openFold(ad, "#supset", "#supname");
     await ad.fill("#supname", "見本登録支援機関"); await ad.fill("#suptel", "000-1111-2222"); await ad.click("#supsave"); await ad.waitForTimeout(800);
     await mm.waitForSelector("[data-term]", { timeout: 10000 });
-    ok("担当者が確かめると、言葉の説明が出る（ミャンマー語、未確認の印つき）", (await mm.$$("[data-term]")).length === 14 && /基本給/.test(await mm.textContent("#payslip")) && !!(await mm.$("#payslip .tag.warn")));
+    // 「未確認」の札は担当者だけに出す（12月13日から）
+    ok("担当者が確かめると、言葉の説明が出る（ミャンマー語。未確認の札は本人には出さない）", (await mm.$$("[data-term]")).length === require("../../apps/global/config/payslip.json").terms.length && /基本給/.test(await mm.textContent("#payslip")) && !(await mm.$("#payslip .tag.warn")));
     ok("宿が登録した登録支援機関が出る", /見本登録支援機関/.test(await mm.textContent("#supportorg"))); await shot(mm, "g11-mm-life");
     // 地域生活ガイドと指さしカード（P1-7）
     ok("地域ガイドは、のせる前は「まだありません」", !!(await mm.$("#guideempty")));
-    await ad.click('#nav [data-tab="consults"]'); await ad.waitForSelector("#pladd", { timeout: 10000 });
-    await ad.selectOption("#plkind", "hospital"); await ad.fill("#plname", "見本クリニック"); await ad.fill("#pltel", "0000-11-2222"); await ad.fill("#plhours", "9:00〜17:00"); await ad.fill("#plurl", "https://example.com/map"); await ad.click("#pladd");
+    await ad.click('#nav [data-tab="consults"]'); await openFold(ad, "#guideset", "#pladd"); await ad.selectOption("#plkind", "hospital"); await ad.fill("#plname", "見本クリニック"); await ad.fill("#pltel", "0000-11-2222"); await ad.fill("#plhours", "9:00〜17:00"); await ad.fill("#plurl", "https://example.com/map"); await ad.click("#pladd");
     await mm.waitForSelector("#guide [data-place]", { timeout: 10000 });
     ok("担当者がのせると、外国人スタッフの「生活」に出る（電話と地図）", /見本クリニック/.test(await mm.textContent("#guide")) && !!(await mm.$('#guide a[href^="tel:"]')));
     await mm.click('[data-cgroup="hospital"] summary'); await mm.click('[data-pcard="h3"]'); await mm.waitForSelector("#showsheet");
     ok("指さしカードを押すと、日本語が大きく出る", /ここが痛いです/.test(await mm.textContent("#showsheet .big"))); await shot(mm, "g15-mm-card"); await mm.click("#showsheet .btn:not(.ghost)");
     // キャリア（P1-8）
     ok("キャリア：説明がないときは「担当者に聞いて」", !!(await mm.$("#careerwait")) && /\d+\s*\/\s*10/.test(await mm.textContent("#careerskill")));
+    await openFold(ad, "#careerset", "#cartext");
     await ad.fill("#cartext", "転職もできます"); await ad.click("#carsave"); await ad.waitForTimeout(800);
     ok("転職の話は保存できない", !!(await mm.$("#careerwait")));
     await ad.fill("#cartext", "1. 宿の中で：1年ごろ、新しい人に教える役をお願いします。"); await ad.click("#carsave");
     await mm.waitForSelector("#career .pre", { timeout: 15000 });
-    ok("担当者が書くと、訳と最終更新が出る（訳は未確認）", !!(await mm.$('#career .pre[lang="my"]')) && !!(await mm.$("#career .tag.warn")) && /\d{4}-\d{2}-\d{2}/.test(await mm.textContent("#career"))); await shot(mm, "g16-mm-career");
+    ok("担当者が書くと、訳と最終更新が出る", !!(await mm.$('#career .pre[lang="my"]')) && /\d{4}-\d{2}-\d{2}/.test(await mm.textContent("#career"))); await shot(mm, "g16-mm-career");
     // 在留期限のリマインダー（P1-9）
     await mm.fill("#visaexp", jst(-50)); await mm.click("#visasave"); await mm.waitForSelector("#visaalert", { timeout: 10000 });
     ok("在留期限が近いと、本人に知らせが出る（あと50日）", /50/.test(await mm.textContent("#visaalert")));
@@ -230,7 +248,7 @@ async function callFn(name, token, data) {
     ok("日本人スタッフには相談のタブがない", !(await ja.$('#nav [data-tab="consults"]')));
 
     // コードを作り直すと、前のコードでは入れない
-    await ad.click('#nav [data-tab="team"]'); await ad.click("text=コードを作り直す");
+    await ad.click('#nav [data-tab="team"]'); await openMore(ad); await ad.click("text=コードを作り直す");
     await ad.waitForFunction((c) => document.querySelector("#code-mm") && document.querySelector("#code-mm").textContent !== c, codes.mm, { timeout: 10000 });
     ok("作り直す前のコードでは入れない", (await callFn("glbJoin", op, { code: codes.mm })).status !== 200);
     ok("横にはみ出さない", !(await mm.evaluate(() => document.documentElement.scrollWidth > innerWidth)) && !(await ad.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
@@ -276,7 +294,10 @@ async function callFn(name, token, data) {
     ok("相談は残り、名前とのつながりが外れる", (await ad.$$(".consult")).length >= 2 && !/名前の入力なし/.test(await ad.textContent("main")));
     await mm.reload(); await mm.waitForTimeout(3000);
     ok("退職した人は、チームの中を見られない", !(await mm.$('#nav [data-tab="life"]')));
-  } catch (e) { results.push(["NG", "途中で止まった", e.message.split("\n")[0]]); }
+  } catch (e) { if (OUT) for (const [i, p] of pages.entries()) await p.screenshot({ path: `${OUT}/stop-${i}.png` }).catch(() => {});
+    if (process.env.E2E_DEBUG) console.error(e.message);
+    if (process.env.E2E_DEBUG) for (const p of pages) console.error(await p.evaluate(() => [...document.querySelectorAll("details[id]")].map((d) => `${d.id}:${d.open}`).join(" ")).catch(() => ""));
+    results.push(["NG", "途中で止まった", `${e.message.split("\n")[0]} ${((e.stack || "").match(/global-e2e\.js:(\d+)/) || [])[0] || ""}`]); }
   ok("画面のエラーなし", errors.length === 0, errors.slice(0, 2).join(" | "));
   await browser.close();
   for (const [s, n, x] of results) console.log(`${s}  ${n}${x !== "" ? "  (" + x + ")" : ""}`);
